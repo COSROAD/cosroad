@@ -8,6 +8,12 @@
    Vercel 환경변수: RC_TMAP_KEY */
 const TMAP = (process.env.RC_TMAP_KEY || process.env.TMAP_KEY || '').trim();
 
+/* ★★ v325(78-E): **사용 횟수 제한** 한 벌 (78-B 결함 6) — 이 창구는 로그인도 빈도 제한도
+   없이 열려 있어 남이 마구 부르면 **사장님 티맵 사용량이 깎인다**(v267 이 로그인 없는 진단
+   창구를 지운 것과 **같은 꼴**). 숫자·까닭은 `lib/rate-limit.js` 에 모아 두었다.
+   ★ **CORS `'*'` 는 그대로 둔다** — 바로 아래 쪽지대로 카톡 인앱 브라우저 때문이다. */
+import { rlGuard } from '../lib/rate-limit.js';
+
 export default async function handler(req, res) {
   /* 카카오톡 인앱 브라우저는 origin을 다르게 보내 허용목록 방식이 CORS로 막힌다.
      쿠키·인증을 안 쓰는 공개 API라 전체 허용(*)이 안전하다. */
@@ -22,6 +28,10 @@ export default async function handler(req, res) {
   if (!TMAP) {
     return res.status(500).json({ ok: false, message: '서버에 티맵 키(RC_TMAP_KEY)가 없습니다.' });
   }
+
+  /* ★ 키를 쓰기 **전에** 센다 — 넘으면 티맵을 부르지 않는다(사용량이 깎이지 않게) */
+  const rl = await rlGuard(req, 'rc-quick');
+  if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });
 
   try {
     /* 좌표는 소수점 6자리로 정리해 보냄 (공식 샘플 형식, 구식 검증기 대비) */

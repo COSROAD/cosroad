@@ -65,7 +65,34 @@ console.log('① api/rc-check.js — 지웠다');
   ck('RC_TMAP_KEY 를 rc-quick 이 쓴다 (지우면 안 된다)', /process\.env\.RC_TMAP_KEY/.test(quick), true);
   /* 줄끝(CRLF/LF)만 다를 수 있으니 CR 을 떼고 비교한다 — git 은 LF 로 보관한다 */
   const noCR = (t) => t.split(String.fromCharCode(13)).join('');
-  ck('rc-quick 은 한 글자도 안 바꿨다', noCR(quick) === noCR(show('api/rc-quick.js')), true);
+  /* ★★ v325(78-E): 이 파일에 **사용 횟수 제한**이 들어갔다(78-B 결함 6 — 로그인·빈도 제한
+     없이 열려 있어 사장님 티맵 사용량이 깎이던 자리). 그래서 「안 바꿨다」는 **v267 의 약속**은
+     **그 커밋에서** 재고(작업트리로 재면 뒤 회차마다 거짓으로 깨진다 · CLAUDE.md 검사 묶음 규칙),
+     「지금은 무엇이 더 들어갔나」는 **아래 줄**이 작업트리로 잰다 — 둘을 구별해서 적는다. */
+  const T267 = require('./thisref.js');
+  const QUICK267 = T267.thisRef(267)
+    ? cp.execSync('git -C ' + COS_ROOT + ' show ' + T267.thisRef(267) + ':api/rc-quick.js',
+        { maxBuffer: 1 << 24 }).toString()
+    : quick;
+  ck('rc-quick 은 한 글자도 안 바꿨다 (v267 커밋에서)',
+    noCR(QUICK267) === noCR(show('api/rc-quick.js')), true);
+  /* ★ 「무엇이 더 들어갔나」는 **코드 줄**로 센다 — 쪽지(주석)와 빈 줄을 뺀 뒤
+     v267 판에 없던 줄만 모으면 **딱 셋**이어야 한다(import 1 + 문지기 2). */
+  {
+    const codeLines = (t) => noCR(t)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split(String.fromCharCode(10))
+      .map((x) => x.trim())
+      .filter((x) => x && x.indexOf('//') !== 0);
+    const was = codeLines(show('api/rc-quick.js'));
+    const addedLines = codeLines(quick).filter((x) => was.indexOf(x) < 0);
+    ck('  지금 더 들어간 코드 줄은 **셋**(import 1 + 문지기 2)', addedLines.length, 3);
+    ck('    그 셋이 사용 횟수 제한 줄이다',
+      addedLines.join(' | '),
+      "import { rlGuard } from '../lib/rate-limit.js';"
+      + " | const rl = await rlGuard(req, 'rc-quick');"
+      + ' | if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });');
+  }
   const left = fs.readdirSync(DIR + 'api')
     .filter((f) => /RC_SA_EMAIL|RC_SA_KEY/.test(fs.readFileSync(DIR + 'api/' + f, 'utf8')));
   ck('RC_SA_EMAIL·RC_SA_KEY 를 쓰는 api 파일', left.join(',') || '없음', '없음');
@@ -144,9 +171,15 @@ console.log('\n3-2. 저장소 맨 위 옛 사본 둘 — 지웠다 (v267 보정1
   }
   /* 헷갈리지 말 것 — api/rc-quick.js 는 **실제 티맵 서버**다 */
   ck('api/rc-quick.js 는 그대로 있다', fs.existsSync(DIR + 'api/rc-quick.js'), true);
-  ck('  한 글자도 안 바뀌었다', (() => {
+  /* ★ v325(78-E): 위 ②와 같은 까닭 — 「안 바뀌었다」는 **v267 커밋에서** 잰다 */
+  ck('  한 글자도 안 바뀌었다 (v267 커밋에서)', (() => {
       const noCR = (t) => t.split(String.fromCharCode(13)).join('');
-      return noCR(fs.readFileSync(DIR + 'api/rc-quick.js', 'utf8')) === noCR(show('api/rc-quick.js')); })(), true);
+      const T = require('./thisref.js');
+      const now = T.thisRef(267)
+        ? cp.execSync('git -C ' + COS_ROOT + ' show ' + T.thisRef(267) + ':api/rc-quick.js',
+            { maxBuffer: 1 << 24 }).toString()
+        : fs.readFileSync(DIR + 'api/rc-quick.js', 'utf8');
+      return noCR(now) === noCR(show('api/rc-quick.js')); })(), true);
   ck('앱이 부르는 티맵 주소는 그대로', /cosroad\.vercel\.app\/api\/rc-quick/.test(NEW), true);
   ck('맨 위에 남은 .js 파일', fs.readdirSync(DIR).filter((f) => /\.js$/.test(f)).join(','), 'sw.js');
 }

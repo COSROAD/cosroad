@@ -3,6 +3,9 @@
 // 응답: C005.row[] = { BAR_CD, PRDLST_NM(제품명), BSSH_NM(제조사·업소명), PRDLST_DCNM(식품유형), ... }
 // 결과코드: INFO-000 정상 / INFO-200 데이터 없음
 // 키는 Vercel 환경변수 FOODSAFETY_KEY 에만 둔다.
+//
+// ★ v325(78-E): 사용 횟수 제한 한 벌을 쓴다 (lib/rate-limit.js · 78-B 결함 6).
+import { rlGuard } from '../lib/rate-limit.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -15,6 +18,11 @@ export default async function handler(req, res) {
   if (!/^[0-9]{8,14}$/.test(code)) {
     return res.status(400).json({ ok: false, message: '바코드는 숫자 8~14자리여야 합니다.' });
   }
+
+  /* ★ v325(78-E): **사용 횟수 제한** — 식품안전나라 키를 쓰는데 빈도 제한이 없었다.
+     ★ 물류·택배의 **연속 스캔**을 막지 않게 넉넉히 잡았다(`lib/rate-limit.js`). */
+  const rl = await rlGuard(req, 'barcode-info');
+  if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });
 
   const KEY = (process.env.FOODSAFETY_KEY || '').trim();
   if (!KEY) {

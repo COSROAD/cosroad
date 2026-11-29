@@ -35,6 +35,16 @@
    로드잡은 자기 엔드포인트를 부른다). */
 const ALLOWED = ['https://cosroad.com', 'https://www.cosroad.com', 'https://cosroad.vercel.app'];
 
+/* ★★ v325(78-E): **사용 횟수 제한 + 하루 전체 상한** (78-B 결함 6 · 돈이 드는 창구).
+   왜 — 여기는 허용 출처(Origin) 하나만 보고 있었는데 **Origin 은 브라우저 밖에서 마음대로
+     적을 수 있다**(v266 에 `send-sms` 가 그래서 뚫렸다). 앱에도 기기별 하루 30건 제한이
+     있지만 그 값은 **브라우저 안**(localStorage)이라 고쳐 쓰면 우회된다.
+   비용 어림(짐작 · 78-E 에서 실제 지식 문서 40,470자로 계산): 한 번 **38~53원**
+     (입력 2.4~3.4만 토큰 × $1/1M + 출력 500 × $5/1M · 프롬프트 캐싱 안 씀).
+   → `lib/rate-limit.js` 에서 **IP 1분 6 · 1시간 20** · **하루 전체 200**(모든 IP 합)을 본다.
+     하루 200 은 최악 **7,600~10,600원/일**이고, 평소에는 앱 문답표에서 끝나 닿지 않는다. */
+import { rlGuard } from '../lib/rate-limit.js';
+
 const MODEL = 'claude-haiku-4-5';
 const MAX_TOKENS = 500;
 const MAX_Q = 500;
@@ -94,6 +104,11 @@ export default async function handler(req, res) {
     if (!KEY) {
       return res.status(200).json({ ok: false, message: 'AI 준비 중' });
     }
+
+    /* ★ 돈을 쓰기 **바로 전에** 센다 — 길이 검사까지 지난 뒤라 쓸데없이 세지 않는다.
+       넘으면 Anthropic 을 **부르지 않는다**(요금이 나가지 않게). */
+    const rl = await rlGuard(req, 'helper-chat');
+    if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',

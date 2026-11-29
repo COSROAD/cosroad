@@ -76,6 +76,9 @@
 // 키는 Vercel 환경변수에만 둔다: DATA_GO_KR_KEY (정부24) / BIZINFO_KEY (기업마당)
 // ────────────────────────────────────────────────────────────────────────────
 
+/* ★ v325(78-E): 사용 횟수 제한 한 벌 (lib/rate-limit.js · 78-B 결함 6) */
+import { rlGuard } from '../lib/rate-limit.js';
+
 /* 업종별 키워드 — 제목 + 분야 + 기관 문자열을 대상으로 서버에서 필터 */
 const BIZ_KEYWORDS = {
   academy:   ['교육', '학원', '교습', '돌봄', '아동', '청소년', '통학'],
@@ -533,6 +536,12 @@ export default async function handler(req, res) {
   if (biz && !BIZ_KEYWORDS[biz]) {
     return res.status(400).json({ ok: false, message: '지원하지 않는 업종입니다.' });
   }
+
+  /* ★ v325(78-E): **사용 횟수 제한** — 기업마당·공공데이터 키를 쓰는데 로그인도 빈도
+     제한도 없었다(78-B 결함 6). 키를 쓰기 **전에** 센다. 숫자는 `lib/rate-limit.js` 에 있다.
+     ★ CORS '*' 는 **그대로** — 읽기만 하는 공개 조회다. */
+  const rl = await rlGuard(req, 'support-info');
+  if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });
 
   try {
     const out = (src === 'bizinfo') ? await loadBizinfo(biz, q, region) : await loadGov24(biz, q, region);

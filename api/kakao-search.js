@@ -1,3 +1,9 @@
+/* ★★ v325(78-E): **사용 횟수 제한** (78-B 결함 6) — 카카오 REST 키·네이버 키를 쓰는데
+   로그인도 빈도 제한도 없었다. 숫자는 `lib/rate-limit.js` 에 근거와 함께 모아 두었다.
+   ★ **엑셀 가져오기**가 «회원» 1명당 1~4회를 순차로 부르므로(78-E 실측) 한도를 그보다 훨씬 위로 잡았다.
+   ★ CORS `'*'` 는 **그대로** — 카톡 인앱 브라우저·홈페이지에서도 쓰는 공개 조회다. */
+import { rlGuard } from '../lib/rate-limit.js';
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -13,6 +19,10 @@ export default async function handler(req, res) {
     res.status(500).json({ error: '서버에 카카오 키(KAKAO_REST_KEY)가 없습니다. Vercel 환경변수를 확인하세요.' });
     return;
   }
+
+  /* ★ 키를 쓰기 **전에** 센다 — 넘으면 카카오·네이버를 부르지 않는다 */
+  const rl = await rlGuard(req, 'kakao-search');
+  if (rl) { res.status(rl.code).json({ error: rl.message }); return; }
 
   try {
     /* 주소 검색은 종전대로 한 번만 (카카오 문서상 x·y·sort는 keyword.json 전용) */
