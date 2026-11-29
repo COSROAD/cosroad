@@ -87,6 +87,7 @@ const smsBox = (S) => S.boxes.filter((b) => !b.at);
 const logHas = (S, s) => (S.logs || []).some((l) => l.indexOf(s) >= 0);
 
 /* ── 소스 ───────────────────────────────────────────────────────────────── */
+const { thisRef, srcAt } = require('./thisref.js');   /* 회차 커밋 찾기 한 벌 */
 const LF = (x) => x.replace(/\r\n/g, '\n');
 const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
 const AT = LF(fs.readFileSync(COS_ROOT + '/lib/alimtalk-core.js', 'utf8'));
@@ -335,10 +336,15 @@ console.log(NL + '════ ⑧ 앱은 안 바뀐다 · 버전 · 문답');
   ck('  앱이 하원 알림을 보내는 길 0(v319 약속 그대로)',
     (APP.match(/tplLeaveCodeFor|TPL_LEAVE_BY_BIZ/g) || []).length, 0);
 
-  /* 버전 — `index.html`(HELP_QA)이 바뀌었으니 321 */
-  ck('★ `APP_VERSION` 321', (/const APP_VERSION = (\d+);/.exec(APP) || [])[1], '321');
+  /* 버전 — `index.html`(HELP_QA)이 바뀌었으니 321.
+     ★★ **그 회차 커밋에서** 잰다(`srcAt`) — 작업트리로 재면 **뒷 회차가 판을 올릴 때마다**
+       거짓으로 깨진다(v322 가 322 로 올리자 실제로 그랬다 · CLAUDE.md 검사 묶음 규칙). */
+  const R76 = thisRef(321);
+  const APP76 = srcAt(R76);
+  ck('★ `APP_VERSION` 321', (/const APP_VERSION = (\d+);/.exec(APP76) || [])[1], '321');
   ck('★ `version.json` 321',
-    JSON.parse(fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version, 321);
+    JSON.parse(srcAt(R76, 'version.json')).version, 321);
+  console.log('      (잰 자리: ' + (R76 || '작업트리') + ')');
 
   /* HELP_QA — 수는 그대로(81) · 하원 답에 「알림톡」이 들어갔다 */
   const qaN = (src) => {
@@ -347,9 +353,9 @@ console.log(NL + '════ ⑧ 앱은 안 바뀐다 · 버전 · 문답');
     while (d > 0 && j < src.length) { const c = src[j]; if (c === '[') d++; else if (c === ']') d--; j++; }
     return (src.slice(i, j - 1).match(/t:\s*['"]/g) || []).length;
   };
-  ck('★ 문답 수 81(더하지 않고 **답만** 고쳤다)', qaN(APP), 81);
-  const qa = APP.slice(APP.indexOf("t:'하원(귀가) 알림 켜기·끄기'") - 400,
-                       APP.indexOf("t:'하원(귀가) 알림 켜기·끄기'") + 1400);
+  ck('★ 문답 수 81(더하지 않고 **답만** 고쳤다)', qaN(APP76), 81);
+  const qa = APP76.slice(APP76.indexOf("t:'하원(귀가) 알림 켜기·끄기'") - 400,
+                       APP76.indexOf("t:'하원(귀가) 알림 켜기·끄기'") + 1400);
   ck('★ 하원 문답에 「귀가 알림톡」', qa.indexOf('귀가 알림톡') >= 0, true);
   ck('★ 「안 되면 문자로 다시」가 있다', qa.indexOf('문자로 다시') >= 0, true);
   ck('  「승인 심사 중」은 없앴다', qa.indexOf('승인 심사 중') >= 0, false);

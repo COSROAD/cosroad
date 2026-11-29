@@ -357,6 +357,17 @@ export default async function handler(req, res) {
      ★ v297: 로그인 갈래 안에 있던 것을 **핸들러 범위로 올렸다**(출석 기기도 같이 쓰려고) —
        그래서 `org`·`deviceId` 를 **인자로** 받는다.
      반환: null 통과 / 'device' 다른 기기 */
+  /* ★★ v322(78-A2): 403 device 문구를 **사실대로** 바꿨다 — 주어만 다르고 뜻은 하나다.
+     v321 까지는 「등록된 기기가 아니에요. 관리자에게 기기 풀기를 요청하세요.」였는데,
+     **왜 그런지**(= 다른 기기·다른 브라우저가 먼저 묶였다)가 없어서 사장님도 원인을 못 찾았다
+     (78-A: PC 에서 크롬↔엣지를 번갈아 쓰면 저장소가 달라 서로를 막는다).
+     ★ 묶기·비교 규칙은 **한 줄도 안 바꿨다** — 문구만이다. */
+  const DEVICE_MSG_DRIVER = '이 차량은 다른 기기나 다른 브라우저에서 먼저 로그인돼 있어요. '
+    + '처음 로그인한 그 브라우저로 들어오거나, 관리자에게 「기기 풀기」를 요청하세요.';
+  const DEVICE_MSG_HELPER = '이 직원은 다른 기기나 다른 브라우저에서 먼저 로그인돼 있어요. '
+    + '처음 로그인한 그 브라우저로 들어오거나, 관리자에게 「기기 풀기」를 요청하세요.';
+  const DEVICE_MSG_KIOSK  = '이 업체의 출석 기기는 다른 기기나 다른 브라우저에서 먼저 로그인돼 있어요. '
+    + '처음 로그인한 그 브라우저로 들어오거나, 관리자에게 「기기 풀기」를 요청하세요.';
   async function bindDevice(docId, org, deviceId, fields) {
     const devRef = A.db.collection('driverDevices').doc(docId);
     const ds = await devRef.get();
@@ -948,7 +959,7 @@ export default async function handler(req, res) {
           const why = await bindDevice(org + '_hlp_' + staffId, org, deviceId, { helper: true, staffId: staffId });
           if (why) {
             await writeLogin(org, hcar, false, 'device', deviceId, loc);
-            return fail(res, 403, '등록된 기기가 아니에요. 관리자에게 기기 풀기를 요청하세요.', 'device');
+            return fail(res, 403, DEVICE_MSG_HELPER, 'device');
           }
         } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
         try {
@@ -995,7 +1006,7 @@ export default async function handler(req, res) {
         const why = await bindDevice(org + '_' + carId, org, deviceId, { carId: carId });
         if (why) {
           await writeLogin(org, carId, false, 'device', deviceId, loc);
-          return fail(res, 403, '등록된 기기가 아니에요. 관리자에게 기기 풀기를 요청하세요.', 'device');
+          return fail(res, 403, DEVICE_MSG_DRIVER, 'device');
         }
       } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
 
@@ -1113,7 +1124,7 @@ export default async function handler(req, res) {
         const why = await bindDevice(org + '_kiosk', org, deviceId, { kiosk: true });
         if (why) {
           await writeLogin(org, '', false, 'device', deviceId, loc);
-          return fail(res, 403, '등록된 기기가 아니에요. 관리자에게 기기 풀기를 요청하세요.', 'device');
+          return fail(res, 403, DEVICE_MSG_KIOSK, 'device');
         }
       } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
       let ktoken;

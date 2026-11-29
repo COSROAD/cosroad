@@ -247,13 +247,14 @@ const sms = (S) => (S.calls || []).filter((c) => /aligo|alimtalk/i.test(String(c
       cp.execSync('git -C ' + COS_ROOT + ' diff --name-only ' + OLD_REF
         + (THIS_REF ? ' ' + THIS_REF : '') + ' -- api',
         { maxBuffer: 1 << 24 }).toString().trim(), 'api/driver-auth.js');
+    /* ★ 아래 둘은 **그 회차가 한 약속**이다 → `srcAt(THIS_REF)` 로 **그 커밋의 글**을 읽는다
+       (v319 가 하원 알림 때문에 `pinCheckin` 을, v322 가 403 문구 때문에 `kioskLogin` 을
+        **일부러** 고쳤다 — 작업트리로 재면 그때마다 거짓으로 깨진다 · 커밋 전에는 작업트리). */
+    const S2R = srcAt(THIS_REF, 'api/driver-auth.js');
     ck('  기기 로그인(`kioskLogin`)은 안 건드렸다',
-      S2.slice(S2.indexOf("action === 'kioskLogin'"), S2.indexOf("action === 'kioskCheckin'"))
+      S2R.slice(S2R.indexOf("action === 'kioskLogin'"), S2R.indexOf("action === 'kioskCheckin'"))
         === SRC_OLD_DRV.slice(SRC_OLD_DRV.indexOf("action === 'kioskLogin'"), SRC_OLD_DRV.indexOf("action === 'kioskCheckin'")),
       true);
-    /* ★ 이 줄은 **그 회차가 한 약속**이다 → `srcAt(THIS_REF)` 로 **그 커밋의 글**을 읽는다
-       (v319 가 하원 알림 때문에 `pinCheckin` 을 일부러 고쳤다 · 커밋 전에는 작업트리). */
-    const S2R = srcAt(THIS_REF, 'api/driver-auth.js');
     ck('  관리자 판(`pinCheckin`)도 안 건드렸다',
       S2R.slice(S2R.indexOf("action === 'pinCheckin'")) === SRC_OLD_DRV.slice(SRC_OLD_DRV.indexOf("action === 'pinCheckin'")), true);
   }

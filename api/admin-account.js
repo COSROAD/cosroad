@@ -471,6 +471,12 @@ export default async function handler(req, res) {
           out[c] = out[c] || {};
           out[c].deviceBound = true;
           out[c].deviceAt = v.boundAt || null;
+          /* ★★ v322(78-A2): **묶인 기기의 4자리**만 내려보낸다 — `sha256(원문).slice(0,4)`.
+             · 원문(`v.deviceId`)은 **절대 안 내려보낸다** — 그것을 알면 그 기기를 **흉내 낼 수 있다**.
+             · 꼴을 `driverLogins.deviceId`(= `sha256(원문).slice(0,12)`)와 **같게** 맞춘다 →
+               아래 「최근 로그인」 4자리와 **눈으로 맞댈 수 있다**(78-A 진단 설계 4-2).
+             · 자료를 새로 모으지 않는다 — **이미 있는 값을 줄여 보내는 것**뿐이다. */
+          out[c].deviceHash = v.deviceId ? sha256(String(v.deviceId)).slice(0, 4) : '';
         });
         /* 최근 로그인 기록 — 차량당 5건. 색인 없이 쓰려고 org 로만 걸러 받아서 자른다. */
         const ls = await A.db.collection('driverLogins').where('org', '==', org)
@@ -484,7 +490,12 @@ export default async function handler(req, res) {
             out[c].logins.push({ at: v.at || 0, atKst: v.atKst || '', ok: !!v.ok, why: v.why || '',
                                  lat: (v.lat === undefined ? null : v.lat),
                                  lng: (v.lng === undefined ? null : v.lng),
-                                 acc: (v.acc === undefined ? null : v.acc) });
+                                 acc: (v.acc === undefined ? null : v.acc),
+                                 /* ★★ v322(78-A2): 기기 4자리 — `driverLogins.deviceId` 는 **이미**
+                                    `sha256(원문).slice(0,12)` 로 저장돼 있다(원문은 안 남긴다) →
+                                    그 앞 **4자리만** 자른다(새 자료 0 · 새 계산 0).
+                                    다섯 줄이 **서로 다르면** 78-A 의 「매번 새 번호」가 확정된다. */
+                                 dev: String(v.deviceId || '').slice(0, 4) });
           }
         });
       } catch (e) {
