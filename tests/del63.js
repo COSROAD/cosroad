@@ -490,8 +490,15 @@ const DUMP = (over) => {
     /* 연결 막기 — 공용 함수 **한 벌씩** */
     ck('★ `carLinkBlock` 한 벌', (NEW_SRC.match(/^function carLinkBlock\(/mg) || []).length, 1);
     ck('★ `staffLinkBlock` 한 벌', (NEW_SRC.match(/^function staffLinkBlock\(/mg) || []).length, 1);
-    ck('  차량은 `inCarEitherLeg` 로 센다(등원·하원 한 벌 · v273)',
-      /inCarEitherLeg\(m, car\.id\)/.test(bodyOf(NEW_SRC, 'carLinkBlock')), true);
+    /* ★★ v326(79-C): **`inCarBase`** 로 바뀌었다 — `inCarEitherLeg` 가 「모든 요일 차량
+       합집합」이 되었고(요일별 설정), 이 안내는 **차량관리에서 고칠 수 있는 것**(기본 배정)만
+       가리켜야 한다. v273 의 약속(「등원·하원 **둘 다** 센다」)은 **그대로**다 — 아래 대조. */
+    ck('  차량은 `inCarBase` 로 센다(v326 — 기본 배정만)',
+      /inCarBase\(m, car\.id\)/.test(bodyOf(NEW_SRC, 'carLinkBlock')), true);
+    ck('  ★ 대조 — `inCarBase` 는 **등원·하원 둘 다** 본다(v273 약속 그대로)',
+      /String\(m\.carId\|\|''\)===c \|\| dropCarOf\(m\)===c/.test(bodyOf(NEW_SRC, 'inCarBase')), true);
+    ck('  ★ 대조 — `inCarEitherLeg` 는 **합집합**이 되었다',
+      /dayCarsAll\(m\)\.indexOf\(c\) >= 0/.test(bodyOf(NEW_SRC, 'inCarEitherLeg')), true);
     /* 61 기본 원칙 */
     ck('  (61-1) 안내의 수는 `fmtNum`',
       /fmtNum\(n\)\+TUnit\(\)/.test(bodyOf(NEW_SRC, 'carLinkBlock')), true);

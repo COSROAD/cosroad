@@ -31,7 +31,10 @@ const CODE = codeOnly(APP);
 
 /* 앱의 요일별 한 벌을 **소스에서 그대로 떠서** 돌린다(가짜 전역 몇 개만 끼운다) */
 function loadByDay(biz, carsArg, coursesArg) {
-  const names = ['byDayUsable', 'byDayOf', 'dayCourseOf', 'dayCarOf', 'dayPlace', 'dayCarsAll',
+  /* ★ v326(79-C): `dayCarsAll` 이 **`legCarsAll` 을 부르게** 바뀌었다(다리별 모으기 한 벌) —
+     안 떠 오면 `ReferenceError` 로 **묶음이 아예 안 돈다**(실제로 그랬다). */
+  const names = ['byDayUsable', 'byDayOf', 'dayCourseOf', 'dayCarOf', 'dayPlace',
+    'legCarsAll', 'dayCarsAll',
     'isDayDiffDrop', 'byDayCount', 'hasAnyByDay', 'byDayList', 'byDayParseText', 'byDayToText',
     'byDayBadge', 'byDayBadgeText', 'dropCarOf'];
   let body = '';
