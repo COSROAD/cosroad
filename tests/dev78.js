@@ -318,16 +318,20 @@ console.log(NL + '════ ⑧ 버전 · 로그아웃 짝');
 
 console.log(NL + '════ ⑨ 도우미 문답(HELP_QA) — 답과 **검색어**를 같이 고쳤나');
 {
-  /* 문답 하나를 **글자 그대로** 떠서 본다(배열 괄호 셈) */
+  /* 문답 하나를 **글자 그대로** 떠서 본다(배열 괄호 셈)
+     ★★ v327(79-D): **그 회차 커밋의 글**로 읽는다 — 「이 회차는 더하지 않고 답만 고쳤다」는
+       **v322 를 두고 한 약속**이라, 작업트리로 재면 **뒷 회차가 문답을 더할 때마다 거짓으로
+       깨진다**(79-D 가 셋을 더해 81→84 가 되며 실제로 깨졌다 · CLAUDE.md `srcAt` 쪽지). */
+  const QA_SRC = LF(T.srcAt(process.env.COS_SRC_NEW_REF || T.thisRef(322)));
   const qaItems = (function () {
-    const m = /HELP_QA\s*=\s*\[/.exec(APP);
+    const m = /HELP_QA\s*=\s*\[/.exec(QA_SRC);
     let i = m.index + m[0].length, d = 1, j = i;
-    while (d > 0 && j < APP.length) { const c = APP[j]; if (c === '[') d++; else if (c === ']') d--; j++; }
-    const body = APP.slice(i, j - 1);
+    while (d > 0 && j < QA_SRC.length) { const c = QA_SRC[j]; if (c === '[') d++; else if (c === ']') d--; j++; }
+    const body = QA_SRC.slice(i, j - 1);
     /* `{role:` 으로 갈라 한 칸씩 — 제목(`t:`)이 있는 것만 센다 */
     return body.split(/\{role:/).slice(1).map((x) => '{role:' + x).filter((x) => /t:\s*['"]/.test(x));
   })();
-  ck('문답 수 81(새로 더하지 않고 **답만** 고쳤다)', qaItems.length, 81);
+  ck('문답 수 81(v322 회차에는 더하지 않고 **답만** 고쳤다)', qaItems.length, 81);
   const itemOf = (t) => qaItems.find((x) => x.indexOf("t:'" + t + "'") >= 0) || '';
   const A1 = itemOf('기사 로그인 만들어 주기 (업체 번호 + PIN)');
   const A2 = itemOf('「지금은 들어갈 수 없어요」가 나와요');

@@ -218,7 +218,9 @@ const ask = (S, tok) => call(SRC.admin, S, { action: 'issueOrgCode', org: ORG },
       while (d > 0 && j < src.length) { const c = src[j]; if (c === '[') d++; else if (c === ']') d--; j++; }
       return (src.slice(i, j - 1).match(/t:\s*['"]/g) || []).length;
     };
-    ck('문답 수 81 그대로', qaN(APP), 81);
+    /* ★★ v327(79-D): **그 회차 커밋의 글**로 센다(작업트리로 재면 뒷 회차에 깨진다) */
+    ck('문답 수 81 그대로(v324 회차)',
+      qaN(LF(T.srcAt(process.env.COS_SRC_NEW_REF || T.thisRef(324)))), 81);
     ck('새 기기 저장 칸 0', /setItem\('tkd_orgcode|setItem\('tkd_expired/.test(CODE), false);
   }
 

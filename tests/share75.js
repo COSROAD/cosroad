@@ -233,9 +233,13 @@ console.log('\n════ ⑧ 규칙·서버 0줄 · 버전 · 공통 원칙')
   ck('  `break-word` 를 **쓰지** 않는다(한글을 낱글자로 쪼갠다)',
     /break-word/.test(F('share/view.css').replace(/\/\*[\s\S]*?\*\//g, '')), false);
   ck('  그 까닭은 쪽지에 적어 두었다', /break-word/.test(F('share/view.css')), true);
-  /* 문답표 — 사람에게 보이는 변화라 한 줄 더했다 */
-  const seg = APP.slice(APP.indexOf('var HELP_QA=['), APP.indexOf('\n];', APP.indexOf('var HELP_QA=[')));
-  ck('★ 문답이 하나 늘었다(80 → 81)', (seg.match(/\{role:/g) || []).length, 81);
+  /* 문답표 — 사람에게 보이는 변화라 한 줄 더했다
+     ★★ v327(79-D): **그 회차 커밋의 글**(`APP75`)로 센다 — 「v320 에 하나 늘었다」는
+       그 회차를 두고 한 약속이라, **작업트리**로 재면 뒷 회차가 문답을 더할 때마다 깨진다
+       (79-D 가 셋을 더해 81→84 가 되며 실제로 깨졌다 · CLAUDE.md `srcAt` 쪽지). */
+  const _qaSrc = LF(APP75);
+  const seg = _qaSrc.slice(_qaSrc.indexOf('var HELP_QA=['), _qaSrc.indexOf('\n];', _qaSrc.indexOf('var HELP_QA=[')));
+  ck('★ 문답이 하나 늘었다(80 → 81 · v320 회차)', (seg.match(/\{role:/g) || []).length, 81);
   ck('  새 문답에 세 주소가 적혀 있다',
     /cosroad\.com\/notice/.test(seg) && /cosroad\.com\/invoice/.test(seg)
       && /cosroad\.com\/payslip/.test(seg), true);

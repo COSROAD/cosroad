@@ -185,7 +185,10 @@ function main2() {
       while (d > 0 && j < src.length) { const c = src[j]; if (c === '[') d++; else if (c === ']') d--; j++; }
       return (src.slice(i, j - 1).match(/t:\s*['"]/g) || []).length;
     };
-    ck('문답 수 81 그대로(답만 고쳤다)', qaN(APP), 81);
+    /* ★★ v327(79-D): **그 회차 커밋의 글**로 센다 — 「v323 회차에는 더하지 않았다」는
+       약속이라 작업트리로 재면 뒷 회차가 문답을 더할 때마다 깨진다(79-D 가 셋 더함). */
+    ck('문답 수 81 그대로(v323 회차에는 답만 고쳤다)',
+      qaN(LF(T.srcAt(process.env.COS_SRC_NEW_REF || T.thisRef(323)))), 81);
     /* 로그아웃 짝 — 이번에 **지웠을 뿐** 새로 만든 전역·칸·리스너가 없다 */
     ck('새 기기 저장 칸 0(`localStorage.setItem` 새 키 0)',
       /setItem\('tkd_(dup|pindup)/.test(CODE), false);
