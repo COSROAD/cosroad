@@ -119,5 +119,6 @@ run install74c.js  node install74c.js
 run share75.js     node share75.js
 run leave76.js     node leave76.js
 run dev78.js       node dev78.js
+run dup78c.js      node dup78c.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 103 · 103 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 104 · 104 · 0)"

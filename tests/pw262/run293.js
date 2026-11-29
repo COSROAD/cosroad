@@ -250,12 +250,20 @@ const press = (p, kind, pin) => p.evaluate(async (a) => {
     });
     say(open1 === true, '판이 열렸다'.padEnd(44) + String(open1));
     say(open2 === false, '★ 뒤로가기로 닫혔다'.padEnd(44) + String(open2));
+    /* ★★ v323(78-C): 「🔍 PIN 겹침 찾기」 단추를 **지웠다**(사장님 결정 11-29) —
+       그 함수는 평문 «회원» PIN 을 씨앗으로 써서 v296(해시 옮기기) 뒤로는 늘
+       「없어요」라고 답했다(78-B 실측). 그래서 이 칸은 **「없다」를 재는 칸**으로 바꾼다.
+       ★ v293 이 그때 **무엇을 만들었는지**는 `tests/pad293.js` ⑤ 가 **그 커밋 글**로 잰다. */
     const dup = await p.evaluate(() => {
       switchAdminTab('cars');
       const b2 = [...document.querySelectorAll('button')].find((x) => /PIN 겹침 찾기/.test(x.textContent || ''));
-      return b2 ? String(b2.getAttribute('onclick') || '') : '(없음)';
+      const pad = [...document.querySelectorAll('button')]
+        .filter((x) => /PIN 출퇴근 체크/.test(x.textContent || '')).length;
+      return { dup: b2 ? String(b2.getAttribute('onclick') || '') : '(없음)', pad: pad };
     });
-    say(/pinDupScanRun/.test(dup), '★ 겹침 찾기 단추가 있다'.padEnd(44) + dup);
+    say(dup.dup === '(없음)', '★ 겹침 찾기 단추가 **없다**(v323 에 지웠다)'.padEnd(44) + dup.dup);
+    /* 대조 — 옆에 있던 「🔢 PIN 출퇴근 체크」 단추는 **그대로** 있다(빈 화면을 센 것이 아니다) */
+    say(dup.pad === 1, '대조: 「🔢 PIN 출퇴근 체크」 단추는 그대로'.padEnd(44) + dup.pad + '개');
     say(p.__errs.length === 0, '오류 0'.padEnd(44) + (p.__errs[0] || 'OK'));
     await p.close();
   }

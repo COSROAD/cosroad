@@ -297,8 +297,12 @@ for (const biz of ['academy', 'public', 'logistics', 'delivery']) {
 
 console.log(NL + '════ ⑧ 버전 · 로그아웃 짝');
 {
-  ck('`APP_VERSION` 322', (/const APP_VERSION = (\d+);/.exec(APP) || [])[1], '322');
-  ck('`version.json` 322', JSON.parse(fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version, 322);
+  /* ★★ **그 회차 커밋에서** 잰다 — 작업트리로 재면 **뒷 회차가 판을 올릴 때마다** 깨진다
+     (v323 이 323 으로 올리자 실제로 그랬다 · leave76·kiosk70 과 **같은 함정** · CLAUDE.md 규칙). */
+  const R322 = T.thisRef(322);
+  ck('`APP_VERSION` 322', (/const APP_VERSION = (\d+);/.exec(T.srcAt(R322)) || [])[1], '322');
+  ck('`version.json` 322', JSON.parse(T.srcAt(R322, 'version.json')).version, 322);
+  console.log('      (잰 자리: ' + (R322 || '작업트리') + ')');
   /* ★ 로그아웃 짝 — `tkd_drvdev` 는 **기기 설정 칸**이라 지우지 않는다 */
   ck('★★ 로그아웃이 `tkd_drvdev` 를 **안 지운다**',
     /removeItem\(\s*['"]tkd_drvdev/.test(APP) || /removeItem\(DRVDEV_KEY\)/.test(APP), false);

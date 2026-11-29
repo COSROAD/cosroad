@@ -348,8 +348,13 @@ const driveView = (p) => p.evaluate(() => {
       const sheet = document.getElementById('staffEditSheet');
       const btns = sheet ? Array.from(sheet.querySelectorAll('button')) : [];
       const unb = btns.filter((x) => /기기 풀기/.test(x.textContent || ''));
+      /* ★ v323(78-C): 안내 글이 「폰을 바꿨으면」 → **「기기나 브라우저를 바꿨으면」** 으로 바뀌었다
+         (같은 폰이어도 크롬↔엣지는 다른 기기로 센다 — 78-A 혼란의 원인).
+         이 묶음이 보려는 것은 **「무엇에 쓰는지 한 줄 안내가 있는가」**(v282 의 약속)라서
+         뜻이 같은 새 글을 받는다 — 옛 글도 함께 받아 두면 어느 쪽이든 통과해 **약속이 흐려진다**. */
       return { 창: !!sheet, 단추: unb.length, 글: unb.length ? (unb[0].textContent||'').trim() : '',
-               안내: /폰을 바꿨으면/.test((sheet ? sheet.textContent : '') || '') };
+               안내: /기기나 브라우저<\/b>를 바꿨으면|기기나 브라우저를 바꿨으면/
+                 .test((sheet ? sheet.innerHTML : '') || '') };
     });
     say(r.창 && r.단추 === 1, '직원 수정 창에 단추 하나 ★'.padEnd(46) + r.단추 + '개 ' + r.글);
     say(r.안내, '무엇에 쓰는지 한 줄 안내'.padEnd(46) + r.안내);

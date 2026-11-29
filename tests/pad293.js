@@ -243,7 +243,14 @@ async function press(p, kind, pin) {
 
   console.log('\n════ ⑤ 「🔍 PIN 겹침 찾기」 — 찾아서 보여 주고 **자동으로 안 바꾼다**');
   {
-    const a = phone(makeServer(), {});
+    /* ★★ v323(78-C)에 이 기능을 **지웠다**(사장님 결정 11-29) — 평문 «회원» PIN 을 씨앗으로 써서
+       v296(해시 옮기기) 뒤로는 늘 「없어요」라고 답했기 때문이다(78-B 실측).
+       그래서 ⑤는 **v293 커밋의 글**로 잰다 — 「그 회차가 한 약속」은 그 커밋에서 재는 것이 맞다
+       (작업트리로 재면 지운 뒤로 `pinDupScan is not defined` 로 깨진다 · CLAUDE.md 검사 묶음 규칙).
+       ★ 「지금은 없다」는 **아래 ⑤-2** 가 작업트리로 따로 잰다(둘을 구별해서 적는다). */
+    const T293 = require('./thisref.js');
+    const SRC293 = T293.srcAt(T293.thisRef(293));
+    const a = phone(makeServer(), { src: SRC293 });
     /* «회원» 둘이 같은 PIN · 직원 PIN('2222')과도 겹치게 만든다 */
     a.R.ev("members=[{id:1,name:'가하은',pin:'1111',carId:'car1',courseId:'c1',days:['월']},"
          + "{id:2,name:'나다움',pin:'1111',carId:'car1',courseId:'c1',days:['월']},"
@@ -256,8 +263,21 @@ async function press(p, kind, pin) {
     ck('★ 자료를 **바꾸지 않는다**(쓰기 0)',
       a.SRV.writes.filter((w) => w.indexOf('data/members') >= 0).length, 0);
     ck('  «회원» PIN 이 그대로', a.R.ev("String(members[0].pin)+members[1].pin+members[2].pin"), '111111112222');
-    ck('  단추가 근태 블록 아래에 있다',
-      /onclick="pinDupScanRun\(\)"/.test(NEW_SRC), true);
+    ck('  단추가 근태 블록 아래에 있다 (v293 커밋에서)',
+      /onclick="pinDupScanRun\(\)"/.test(SRC293), true);
+  }
+
+  console.log('\n════ ⑤-2 그 기능은 **지금은 없다** (v323/78-C 에 지웠다 — 작업트리로 잰다)');
+  {
+    /* 쪽지(주석)를 뺀 **코드만** 센다 — 왜 지웠는지 적은 글에는 그 이름이 남아 있다 */
+    const code = NEW_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    ck('★ `pinDupScan`·`pinDupScanRun` 0회(코드)', (code.match(/pinDupScan/g) || []).length, 0);
+    ck('★ 단추 `onclick="pinDupScanRun()"` 0회', /onclick="pinDupScanRun\(\)"/.test(NEW_SRC), false);
+    ck('★ 결과 칸 `pin-dup-result` 0회', /pin-dup-result/.test(NEW_SRC), false);
+    /* 대조 — 겹침을 **저장할 때 막는 길**은 그대로 남아 있다(그래서 지울 수 있었다) */
+    ck('대조: `pinDupWho` 는 그대로 있다', (code.match(/pinDupWho/g) || []).length >= 3, true);
+    ck('대조: 「🔢 PIN 출퇴근 체크」 단추도 그대로',
+      NEW_SRC.indexOf("openPinCheckin(\\'work\\')") >= 0, true);
   }
 
   console.log('\n' + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass + '건'

@@ -203,6 +203,15 @@ const look = async (p, tab) => {
       window.__api = [];
       kioskCodeIssue();
       await new Promise((r2) => setTimeout(r2, 350));
+      /* ★★ v323(78-C): 코드가 **이미 있으면** 확인 창이 먼저 뜬다(그 자리에서 묶인 기기가
+         끊어지기 때문이다 — 78-B 결함 3). 이 묶음이 보려는 것은 「단추를 눌러도 **그 화면이**
+         다시 그려지는가」(v313 의 약속)이므로, 창이 떠 있으면 **확인을 눌러** 그 길을 이어 간다.
+         ★ 창이 뜨는 때/안 뜨는 때와 「취소하면 요청 0」은 `run323.js` 가 따로 잰다. */
+      const cm = document.getElementById('confirm-modal');
+      if (cm && cm.style.display !== 'none') {
+        confirmOk();
+        await new Promise((r2) => setTimeout(r2, 350));
+      }
       const card = [...document.querySelectorAll('.status-card')]
         .find((e) => /🎫 출석 전용 기기/.test(e.textContent)) || null;
       return { api: window.__api.slice(), tab: currentAdminTab, still: !!card,
