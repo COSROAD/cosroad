@@ -225,7 +225,7 @@ console.log('\n════ ③ 기사 「하차 완료」가 **먼저**면 하�
 console.log('\n════ ④ 하원이 **먼저**면 기사 하차 알림톡이 안 나간다 (`skipped:left`)');
 {
   const SORG = 'academy_OWNER1';
-  const base = (attTime) => {
+  const base = (attTime, leaveSent) => {
     const S = SE.makeState({ now: NOW });
     S.tokens = { drvTok: { uid: 'drv_' + SORG + '_car1', driver: true, org: SORG, carId: 'car1' },
                  ownerTok: { uid: OWNER, firebase: { sign_in_provider: 'password' } } };
@@ -236,13 +236,21 @@ console.log('\n════ ④ 하원이 **먼저**면 기사 하차 알림톡�
     S.docs['orgs/' + SORG + '/drivers/drv_' + SORG + '_car1'] = { carId: 'car1', ownerUid: OWNER };
     S.docs['orgs/' + SORG + '/data/members'] = { value: JSON.stringify(MEM) };
     if (attTime) S.docs['orgs/' + SORG + '/data/attendanceTime'] = { value: JSON.stringify(attTime) };
+    /* ★★ v328(79-E): 판정 근거가 **「그날 귀가 알림이 실제로 나갔나」**(`leaveSent/{업체}`)로
+       바뀌었다 — v327 까지는 **하원 PIN 기록**만 봤다. 그래서 하원 알림을 **안 켠 업체**에서는
+       귀가 알림도 안 가고 하차 알림도 건너뛰어 **보호자가 아무 소식도 못 받았다**.
+       v319 의 약속(「하원이 **먼저** 가면 하차 알림톡이 안 나간다」)은 **그대로**다 —
+       다만 「먼저 갔다」를 PIN 이 아니라 **나간 표시**로 센다(아래 ㉠·㉡·㉣이 그 표다). */
+    if (leaveSent) {
+      S.docs['leaveSent/' + SORG] = { day: KDATE, ids: { 1: true }, updatedAt: 1 };
+    }
     return S;
   };
   const body = (over) => Object.assign({ org: SORG, receiver: '010-1111-1111',
     tpl_code: 'UJ_4933', name: '가하은', message: '하차했습니다', biz: 'academy' }, over || {});
 
-  /* ㉠ 하원이 이미 찍혔으면 — 보내지 않고 `skipped:'left'` */
-  const S = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } });
+  /* ㉠ 귀가 알림이 **실제로 나갔으면** — 보내지 않고 `skipped:'left'`(v319 약속 그대로) */
+  const S = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } }, true);
   const r = await SE.call(SE.SRC.alim, S, body({ memberId: '1' }), 'drvTok');
   ck('㉠ 200 `skipped:left`', r.code + '/' + (r.body || {}).skipped, '200/left');
   ck('   알리고로 나간 것 **0건**', (S.aligo || []).length, 0);
@@ -254,15 +262,22 @@ console.log('\n════ ④ 하원이 **먼저**면 기사 하차 알림톡�
   ck('   알리고 1건', (S2.aligo || []).length, 1);
 
   /* ㉢ `memberId` 가 **없는 옛 앱**은 종전 그대로 나간다(배포 틈) */
-  const S3 = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } });
+  const S3 = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } }, true);
   const r3 = await SE.call(SE.SRC.alim, S3, body({}), 'drvTok');
   ck('㉢ 옛 앱(`memberId` 없음)은 종전 그대로', r3.code + '/' + (S3.aligo || []).length, '200/1');
 
-  /* ㉣ **남의 «회원» id** 를 적어 보내면 그 길로 안 간다(`memberOwnsRcv`) —
-     2번 «회원» 이 하원했어도 1번 번호로 보내는 요청은 막히지 않는다(남의 기록을 못 쓴다) */
-  const S4 = base({ [KDATE]: { 2: { t: '08:10', out: '17:05' } } });
+  /* ★★ ㉣ v328(79-E): **하원 PIN 기록은 있는데 귀가 알림이 안 나간 날**(= 하원 알림을 끈 업체)
+     → 하차 알림은 **나간다**. v327 까지는 여기서도 건너뛰어 **아무 소식도 안 갔다**. */
+  const S4b = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } }, false);
+  const r4b = await SE.call(SE.SRC.alim, S4b, body({ memberId: '1' }), 'drvTok');
+  ck('★★ ㉣ 귀가 알림이 안 나간 날은 **하차 알림이 나간다**',
+    r4b.code + '/' + String((r4b.body || {}).skipped) + '/' + (S4b.aligo || []).length, '200/undefined/1');
+
+  /* ㉤ **남의 «회원» id** 를 적어 보내면 그 길로 안 간다(`memberOwnsRcv`) —
+     2번 «회원» 의 귀가 알림이 나갔어도 1번 번호로 보내는 요청은 막히지 않는다(남의 기록을 못 쓴다) */
+  const S4 = base(null, true);
   const r4 = await SE.call(SE.SRC.alim, S4, body({ memberId: '2' }), 'drvTok');
-  ck('㉣ 번호 주인이 아닌 id 는 안 통한다', r4.code + '/' + (S4.aligo || []).length, '200/1');
+  ck('㉤ 번호 주인이 아닌 id 는 안 통한다', r4.code + '/' + (S4.aligo || []).length, '200/1');
 
   /* ㉤ 하차 템플릿이 아니면 이 가드를 안 지난다(등원 알림톡은 그대로) */
   const S5 = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } });

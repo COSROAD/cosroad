@@ -13,8 +13,11 @@
 
 import {
   admin, openGate, fail, whoIsCalling, canSendFor, callerCarScope, orgPhones, rateHit,
-  orgLimits, phoneDigits, sha256, TPL_ALLOWED
+  orgLimits, phoneDigits, sha256, TPL_ALLOWED, leaveSentToday
 } from '../lib/send-guard.js';
+/* ★ v328(79-E): 요일별 설정 한 벌 — **앱 79-B 한 벌과 같은 이름·같은 뜻**.
+   여기서 쓰는 것은 `dropNeedsNotify`(혼자 하차 또는 그날 다른 곳 하차)와 `todayDay` 둘이다. */
+import * as DP from '../lib/day-plan.js';
 /* ★★ v297(60-B4b): 본문·버튼·알리고 호출을 `lib/alimtalk-core.js` **한 벌**로 모았다 —
    출석 전용 기기(서버가 보낸다)와 **같은 글·같은 코드**를 쓰기 위한 것이다.
    ★ 앱이 보낸 `message` 가 있으면 **그것을 그대로** 쓴다(글자는 같다 · 배포 직후 옛 앱 호환) —
@@ -26,38 +29,30 @@ import { buildAlimtalkMessage, alimtalkForm, postAlimtalk } from '../lib/alimtal
    그 뒤 기사가 「하차 완료」를 누르면 **같은 사람에게 그날 두 번째 알림**이 간다.
    ★ 이 가드는 **서버에만** 둘 수 있다 — 기사는 규칙상 `data/attendanceTime` 을 못 읽는다.
    ★ 앱이 `memberId` 를 함께 보내고, 서버는 **그 차량 «회원» 인지**(`callerCarScope`) 확인한 뒤
-     그 사람 칸의 `out` 을 본다. 있으면 `{ ok:true, skipped:'left' }` — 하차 완료 표시는 그대로 남는다.
-   ★ `memberId` 가 **없는 옛 앱**은 종전 그대로 보낸다(배포 틈을 막는다 · 교훈 ⑳). */
+     판정한다. 건너뛰면 `{ ok:true, skipped:'left' }` — 하차 완료 표시는 그대로 남는다.
+   ★ `memberId` 가 **없는 옛 앱**은 종전 그대로 보낸다(배포 틈을 막는다 · 교훈 ⑳).
+   ★★ v328(79-E): 보는 자리가 **바뀌었다** — 「하원 PIN 기록」이 아니라
+     **「그날 귀가 알림이 실제로 나갔나」**(`leaveSentToday`) + **「그래도 또 보내야 하나」**
+     (`DP.dropNeedsNotify`)다. 까닭은 아래 판정 자리의 쪽지에 적었다.
+     그래서 v327 까지 쓰던 `kstDateStr2`·`leftAlready` 는 **없앴다**(부르는 곳 0). */
 const DROPOFF_TPLS = ['UJ_4933', 'UJ_4932'];
-function kstDateStr2(ms) {
-  const d = new Date((ms || Date.now()) + 9 * 3600 * 1000);
-  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0')
-       + '-' + String(d.getUTCDate()).padStart(2, '0');
-}
 /* 그 `memberId` 가 **지금 보내는 그 번호의 주인**인가 — 남의 «회원» id 를 적어 보내
    남의 기록을 들여다보지 못하게 한다(앱은 늘 같은 사람의 id·번호를 함께 보낸다).
    ★ 위 `callerCarScope`·`orgPhones` 가 **번호**를 그 차량 «회원» 로 이미 좁혔으므로,
      「그 번호가 이 id 의 번호인가」만 더 보면 범위가 같아진다. */
+/* ★ v328(79-E): 번호 주인이면 **그 «회원» 레코드를 돌려준다**(없으면 null) —
+   아래 판정이 `aloneDrop`·`byDay` 를 봐야 하므로 명단을 **두 번 읽지 않는다**. */
 async function memberOwnsRcv(A, org, memberId, rcv) {
   try {
     const snap = await A.db.collection('orgs').doc(org).collection('data').doc('members').get();
-    if (!snap.exists) return false;
+    if (!snap.exists) return null;
     const list = JSON.parse(String((snap.data() || {}).value || '[]'));
-    if (!Array.isArray(list)) return false;
+    if (!Array.isArray(list)) return null;
     const m = list.find((x) => x && String(x.id) === String(memberId));
-    if (!m) return false;
-    return phoneDigits(m.phone) === rcv || phoneDigits(m.phone2) === rcv;
-  } catch (e) { return false; }
-}
-async function leftAlready(A, org, memberId) {
-  try {
-    const snap = await A.db.collection('orgs').doc(org).collection('data').doc('attendanceTime').get();
-    if (!snap.exists) return false;
-    const map = JSON.parse(String((snap.data() || {}).value || '{}'));
-    const day = (map && map[kstDateStr2()]) || {};
-    const v = day[String(memberId)];
-    return !!(v && typeof v === 'object' && v.out);
-  } catch (e) { return false; }
+    if (!m) return null;
+    const mine = (phoneDigits(m.phone) === rcv || phoneDigits(m.phone2) === rcv);
+    return mine ? m : null;
+  } catch (e) { return null; }
 }
 
 export default async function handler(req, res) {
@@ -108,10 +103,25 @@ export default async function handler(req, res) {
     /* ★★ v319(73-B): 하차 알림톡인데 **그날 하원 알림이 이미 갔으면** 보내지 않는다.
        ★ `memberId` 는 **지금 보내는 번호의 주인**이어야 한다(`memberOwnsRcv`) — 번호는 위
          `callerCarScope`·`orgPhones` 가 그 차량 «회원» 로 이미 좁혔으므로 범위가 같아진다
-         (남의 «회원» id 를 적어 보내 남의 기록을 들여다보지 못하게). */
+         (남의 «회원» id 를 적어 보내 남의 기록을 들여다보지 못하게).
+       ━━ ★★★ v328(79-E) 에 **판정을 바꿨다** ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+       v327 까지는 **「하원 PIN 기록이 있으면」**(`attendanceTime[오늘][id].out`) 건너뛰었다.
+       그런데 귀가 알림은 `data/org.leaveNotify === true` 일 때만 나가고 **기본은 꺼짐**이다 →
+       **하원 알림을 안 켠 업체**에서 아이가 하원 PIN 을 누르면 귀가 알림도 안 가고 하차 알림도
+       건너뛰어 **보호자가 아무 소식도 못 받았다**(묶음이 v327 판으로 재현한다).
+       → 이제 **둘을 함께** 본다:
+         ① 「그날 귀가 알림이 **실제로 나갔나**」(`SG.leaveSentToday` — 서버만 읽고 쓰는 자리)
+         ② 「그래도 **또 보내야 하나**」(`DP.dropNeedsNotify` — 혼자 하차 또는 그날 다른 곳 하차)
+       **①이 참이고 ②가 거짓일 때만** 건너뛴다(응답 `skipped:'left'` 는 **그대로** — 옛 앱이
+       그 글자로 「이미 하원 알림이 갔어요」를 띄운다 · 교훈 ⑳ 배포 틈).
+       ★ 업종은 읽지 않는다 — 이 갈래는 **하차 템플릿**(`DROPOFF_TPLS` = 학원·공공)에서만 돌고,
+         `byDay`·`aloneDrop` 칸도 그 두 업종만 저장한다(`lib/day-plan.js byDayUsable` 쪽지).
+       ★ 요일은 **서버 KST**(`DP.todayDay()`) — 앱이 보낸 값을 믿지 않는다. */
     const mid = String(b.memberId || '').trim();
     if (mid && DROPOFF_TPLS.includes(String(tpl_code || ''))) {
-      if (await memberOwnsRcv(A, org, mid, rcv) && await leftAlready(A, org, mid)) {
+      const mine = await memberOwnsRcv(A, org, mid, rcv);
+      if (mine && await leaveSentToday(A, org, mid)
+          && !DP.dropNeedsNotify(mine, DP.todayDay())) {
         return res.status(200).json({ ok: true, skipped: 'left' });
       }
     }

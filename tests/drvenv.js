@@ -265,10 +265,22 @@ function makeHandler(src, S) {
      `sms-core`·`alimtalk-core` 가 `aligoFetch` 를 쓴다. 안 붙이면 그 이름이 없어
      **조용히 터진다**(v315 의 `runTransaction` 과 같은 꼴 · ㊳). `nsOf` 가 상대경로 import 를
      지우므로, 바깥 자리에 이렇게 선언해 두면 IIFE 안에서도 보인다. */
+  const DP_IMP = /^import \* as DP from '\.\.\/lib\/day-plan\.js';$/m;
   let nsPre = '';
   if (AT_IMP.test(src) || SMS_IMP.test(src)) {
     nsPre += require('fs').readFileSync('' + COS_ROOT + '/lib/aligo-fetch.js', 'utf8')
                .replace(/^export /mg, '') + String.fromCharCode(10);
+  }
+  /* ★★ v328(79-E): 요일별 한 벌(`lib/day-plan.js`)을 **이름공간보다 먼저** 바깥에 붙인다 —
+     `lib/send-guard.js` 가 `dayCarsAll`·`dpTodayDay` 를 쓰고, `nsOf` 가 그 파일의 상대경로
+     import 를 **지우기** 때문이다. 안 붙이면 그 이름이 없어 **조용히 터진다**
+     (v319 의 `aligoFetch` · v315 의 `runTransaction` 과 **같은 꼴** · CLAUDE.md ㊳).
+     ★ `day-plan.js` 는 import 가 하나도 없어 `export` 만 떼면 그대로 돈다.
+     ★ `dpTodayDay` 는 send-guard 가 쓰는 **별명**이다 — 손으로 엮어 준다. */
+  if (SG_IMP.test(src) || DP_IMP.test(src)) {
+    nsPre += nsOf('lib/day-plan.js', 'DP')
+           + 'const dayCarsAll = DP.dayCarsAll, dpTodayDay = DP.todayDay;'
+           + String.fromCharCode(10);
   }
   if (SG_IMP.test(src)) nsPre += nsOf('lib/send-guard.js', 'SG');
   if (AT_IMP.test(src)) nsPre += nsOf('lib/alimtalk-core.js', 'AT');
@@ -277,6 +289,7 @@ function makeHandler(src, S) {
     .replace(SG_IMP, '/* lib/send-guard.js 는 위에 붙였다 */')
     .replace(AT_IMP, '/* lib/alimtalk-core.js 는 위에 붙였다 */')
     .replace(SMS_IMP, '/* lib/sms-core.js 는 위에 붙였다 */')
+    .replace(DP_IMP, '/* lib/day-plan.js 는 위에 붙였다 */')
     .replace(PER_IMP, '/* lib/period.js 는 위에 붙였다 */')
     .replace(PRC_IMP, '/* lib/price.js 는 위에 붙였다 */')
     .replace(/^import \{[^}]*\} from 'firebase-admin\/app';$/m, "const { initializeApp, getApps, cert } = __fb.app;")

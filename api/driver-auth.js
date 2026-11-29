@@ -33,6 +33,10 @@ import * as AT from '../lib/alimtalk-core.js';
    관리자 판도 **같은 글**이어야 한다. 그림 글자 거르기·알리고 호출은 `lib/sms-core.js` **한 벌**이고
    `api/send-sms.js` 도 그것을 쓴다(표를 두 벌로 베끼면 한쪽만 고쳐져 어긋난다 — otp-core 교훈). */
 import * as SMS from '../lib/sms-core.js';
+/* ★ v328(79-E): 요일별 설정 한 벌 — **앱 79-B 한 벌과 같은 이름·같은 뜻**.
+   여기서 쓰는 곳은 **하나**다: 하차 완료를 **오늘 탄 차** 문서에서 찾기(`_dropCar`) —
+   79-C 가 `carState/{오늘 차}` 에 적으므로 서버도 **같은 문서**를 봐야 한다. */
+import * as DP from '../lib/day-plan.js';
 
 /* v266: 안 쓰는 주소 셋(roadjob.co.kr·www.roadjob.co.kr·roadcrew.kr)을 뺐다.
    0단계 조사에서 배포된 roadjob.co.kr 을 받아 확인한 결과, 로드잡은 자기 서버
@@ -671,7 +675,15 @@ export default async function handler(req, res) {
                 하원 시각은 **새 칸 `outTime`**, 어느 다리인지는 `leg`, 남은 간격은 `gapLeft` —
                 **더하기만** 한다. 하원 누름도 `first:false` 라 옛 앱은 지금과 똑같이 돈다. */
              leg: leg, outTime: outTime, gapLeft: gapLeft, gapNeed: LEAVE_MIN_GAP_MIN,
-             _id: String(me.id), _dropCar: String(me.carIdDrop || me.carId || ''),
+             /* ★★ v328(79-E): **오늘 하원 차량**이다(`dayCarOf(…,'drop')`) — v327 까지는
+                `me.carIdDrop || me.carId`(**기본** 하원차)였다. 79-C 부터 하차 완료는
+                **오늘 탄 차** 문서(`carState/{오늘 차}`)에 적히므로, 기본 차량을 보면
+                요일별 하원 «회원» 에게 **「기사 하차가 먼저 갔다」를 놓친다**(엉뚱한 문서를 본다).
+                ★ 요일은 **서버 KST**(`DP.todayDay()`) — 폰 시계를 믿지 않는다.
+                ★ 업종은 안 넘긴다 — 이 길은 **«회원» PIN** 전용이고 그 PIN 은 학원·공공만 쓴다
+                  (v314: 물류·택배 기기는 «회원» PIN 을 안 받는다) · `byDay` 칸도 그 둘만 저장한다. */
+             _id: String(me.id), _dropCar: DP.dayCarOf(me, DP.todayDay(), 'drop'),
+             _m: me,
              _phones: phones, _invoice: String(me.invoice || ''), _courier: String(me.courier || '') };
   }
 
@@ -743,6 +755,13 @@ export default async function handler(req, res) {
       if (!okSent) console.log('[leave] 하원 알림 실패 (문자·알림톡 둘 다)');
       if (okSent) sent++;                              /* 실패는 삼킨다 — 하원은 이미 찍혔다 */
     }
+    /* ★★ v328(79-E): **정말 나갔을 때만** 「그날 귀가 알림 나감」 표시를 남긴다.
+       그 표시를 `api/send-alimtalk.js` 가 보고 기사 하차 알림을 건너뛸지 정한다.
+       v327 까지는 **하원 PIN 기록**을 보고 건너뛰어, 하원 알림을 안 켠 업체에서
+       **보호자가 아무 소식도 못 받았다**(이 회차에 고친 그 결함).
+       ★ 「정말 썼을 때만 표시를 찍는다」 — v275 보정1 교훈과 같은 자리다
+         (한 명이라도 나갔으면 그 «회원» 에게는 알린 것이다). */
+    if (sent > 0) { try { await SG.markLeaveSent(A, org, mr._id); } catch (e) {} }
     return sent;
   }
 

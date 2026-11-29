@@ -129,6 +129,25 @@ function makeHandler(src, S) {
   /* ★ 지우지 말고 **바꿔 끼운다** — 지우면 getApps·cert 가 없어 admin() 이 터지고,
      그 터짐이 「서버 관리자 키 형식이 올바르지 않아요」(500) 로 둔갑해 전부 500 이 된다. */
   let pre = '';
+  /* ★★ v328(79-E): 요일별 한 벌(`lib/day-plan.js`)을 **send-guard 보다 먼저** 붙인다 —
+     send-guard 가 `dayCarsAll`·`dpTodayDay` 를 쓰고(`orgPhones` 의 합집합),
+     `api/send-alimtalk.js` 는 `import * as DP` 로 쓴다. 안 붙이면 그 이름이 없어
+     **조용히 터진다**(v319 `aligoFetch` · v315 `runTransaction` 과 같은 꼴 · CLAUDE.md ㊳).
+     ★ **괄호 안에 가둔다** — send-guard 가 `todayDay` 를 **다시 내보내므로**(`const todayDay =
+       dpTodayDay`) 같은 자리에 풀어 놓으면 **같은 이름을 두 번 선언**해 틀이 안 돈다. */
+  const DP_IMP = /^import \* as DP from '\.\.\/lib\/day-plan\.js';$/m;
+  const GUARD_SRC_0 = (S.guardSrc || read('lib/send-guard.js'));
+  if (IMP.test(src) || DP_IMP.test(src)) {
+    const dpNames = [];
+    const dpRaw = read('lib/day-plan.js');
+    dpRaw.replace(/^export (?:async )?function ([A-Za-z0-9_]+)/mg, (m, n) => { dpNames.push(n); return m; });
+    dpRaw.replace(/^export const ([A-Za-z0-9_]+)/mg, (m, n) => { dpNames.push(n); return m; });
+    pre += 'const DP = (function(){' + String.fromCharCode(10)
+         + dpRaw.replace(/^export /mg, '') + String.fromCharCode(10)
+         + 'return { ' + [...new Set(dpNames)].map((n) => n + ': ' + n).join(', ') + ' };'
+         + String.fromCharCode(10) + '})();' + String.fromCharCode(10)
+         + 'const dayCarsAll = DP.dayCarsAll, dpTodayDay = DP.todayDay;' + String.fromCharCode(10);
+  }
   if (IMP.test(src)) {
     /* S.guardSrc 를 주면 그것을 쓴다 — 「옛 상한 숫자로도 같은 시나리오를 돌려 본다」용 (v266 보정1).
        안 주면 늘 디스크의 실제 파일을 읽는다(기본 동작은 그대로). */
@@ -136,12 +155,15 @@ function makeHandler(src, S) {
        그 파일도 **앞에 붙여** 한 덩어리로 만든다(옛 판에는 그 import 가 없어 아무것도 안 붙는다).
        drvenv.js 가 api 쪽에서 하는 것과 같은 방법이다. */
     const PER_IMP = /^import \{[^}]*\} from '\.\/period\.js';$/m;
-    const guardSrc0 = (S.guardSrc || read('lib/send-guard.js'));
+    /* v328(79-E): 요일별 한 벌도 상대경로 import 다 — 위에서 이미 괄호에 가둬 붙였다 */
+    const DPL_IMP = /^import \{[^}]*\} from '\.\/day-plan\.js';$/m;
+    const guardSrc0 = GUARD_SRC_0;
     if (PER_IMP.test(guardSrc0)) {
       pre += read('lib/period.js').replace(/^export /mg, '') + String.fromCharCode(10);
     }
     pre += guardSrc0
       .replace(PER_IMP, '/* lib/period.js 는 위에 붙였다 */')
+      .replace(DPL_IMP, '/* lib/day-plan.js 는 위에 붙였다 */')
       .replace(/^import \{[^}]*\} from 'firebase-admin\/app';$/m, "const { initializeApp, getApps, cert } = __fb.app;")
       .replace(/^import \{[^}]*\} from 'firebase-admin\/auth';$/m, "const { getAuth } = __fb.auth;")
       .replace(/^import \{[^}]*\} from 'firebase-admin\/firestore';$/m, "const { getFirestore } = __fb.fs;")
@@ -172,6 +194,7 @@ function makeHandler(src, S) {
     .replace(AT_IMP, '/* lib/alimtalk-core.js 는 위에 붙였다 */')
     .replace(SMSC_IMP, '/* lib/sms-core.js 는 위에 붙였다 */')
     .replace(IMP, '/* lib/send-guard.js 는 위에 붙였다 */')
+    .replace(DP_IMP, '/* lib/day-plan.js 는 위에 붙였다 */')
     .replace(/^import \{[^}]*\} from 'firebase-admin\/app';$/m, "const { initializeApp, getApps, cert } = __fb.app;")
     .replace(/^import \{[^}]*\} from 'firebase-admin\/auth';$/m, "const { getAuth } = __fb.auth;")
     .replace(/^import \{[^}]*\} from 'firebase-admin\/firestore';$/m, "const { getFirestore } = __fb.fs;")

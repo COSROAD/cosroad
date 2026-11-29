@@ -37,6 +37,10 @@ function loadGuard(srcText, tag) {
      (옛 판에는 그 import 가 없어 이 파일이 있어도 아무 일이 없다) */
   fs.writeFileSync(path.join(dir, 'period.js'),
     fs.readFileSync('' + COS_ROOT + '/lib/period.js', 'utf8'));
+  /* ★ v328(79-E): send-guard 가 `./day-plan.js`(요일별 한 벌)도 쓴다 — 옆에 같이 둔다.
+     (옛 판에는 그 import 가 없어 이 파일이 있어도 아무 일이 없다 · `period.js` 와 같은 자리) */
+  fs.writeFileSync(path.join(dir, 'day-plan.js'),
+    fs.readFileSync('' + COS_ROOT + '/lib/day-plan.js', 'utf8'));
   const nm = path.join(dir, 'node_modules', 'firebase-admin');
   fs.mkdirSync(nm, { recursive: true });
   fs.writeFileSync(path.join(nm, 'package.json'), JSON.stringify({
@@ -115,7 +119,15 @@ const fakeA = {
   {
     const app = fs.readFileSync('' + COS_ROOT + '/index.html', 'utf8');
     ck('앱 dropCarOf 가 「carIdDrop || carId」', /m\.carIdDrop \|\| m\.carId/.test(app), true);
-    ck('서버도 「carIdDrop 비면 carId」', /String\(m\.carIdDrop \|\| ''\) \|\| pick/.test(NEW_SRC), true);
+    /* ★★ v328(79-E): 그 글이 **`lib/day-plan.js` 로 옮겨 갔다** — v273 의 약속
+       (「앱과 서버가 같은 뜻」)은 **그대로**이고, 이제 `orgPhones` 가 `dayCarsAll` 을 거쳐
+       그 한 벌을 본다(요일별 차량까지 합집합으로). 아래 셋이 그 길을 **이어서** 잰다.
+       ★ 뜻이 같은지는 `tests/dayplan79e.js` ① 이 **앱 함수와 서버 함수를 574칸 맞대어** 지킨다. */
+    const DP = fs.readFileSync('' + COS_ROOT + '/lib/day-plan.js', 'utf8');
+    ck('서버도 「carIdDrop 비면 carId」(한 벌이 옮겨 갔다)',
+      /String\(m\.carIdDrop \|\| m\.carId \|\| ''\)/.test(DP), true);
+    ck('  `orgPhones` 가 그 한 벌(합집합)을 쓴다', /dayCarsAll\(m\)\.indexOf/.test(NEW_SRC), true);
+    ck('  send-guard 가 `./day-plan.js` 를 가져온다', /from '\.\/day-plan\.js'/.test(NEW_SRC), true);
   }
 
   console.log('\n' + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass + '건'

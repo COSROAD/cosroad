@@ -258,9 +258,13 @@ const T0 = Date.UTC(2026, 10, 29, 3, 0, 0);     /* 2026-11-29 12:00 KST */
       names.filter((f) => /^api\//.test(f)).sort().join(','),
       APIS.map((a) => 'api/' + a + '.js').sort().join(','));
     /* ★ 새 파일은 **커밋 전에는 `git diff` 에 안 나온다**(추적 안 된 파일) →
-       아직 안 올린 파일 목록도 함께 본다(커밋 뒤에는 diff 쪽에 나온다). */
-    const untracked = cp.execSync('git -C ' + COS_ROOT + ' ls-files --others --exclude-standard',
-      { maxBuffer: 1 << 24 }).toString().trim().split('\n').filter(Boolean);
+       아직 안 올린 파일 목록도 함께 본다(커밋 뒤에는 diff 쪽에 나온다).
+       ★★ v328(79-E): **그 회차 커밋을 찾았으면 작업트리를 보지 않는다** —
+         보면 **뒷 회차가 새로 만든 lib**(79-E 의 `lib/day-plan.js`)가 섞여 거짓으로 깨진다
+         (실제로 그랬다 · CLAUDE.md 「양쪽을 커밋에 고정한다」의 그 자리). */
+    const untracked = THIS ? [] :
+      cp.execSync('git -C ' + COS_ROOT + ' ls-files --others --exclude-standard',
+        { maxBuffer: 1 << 24 }).toString().trim().split('\n').filter(Boolean);
     const libs = names.filter((f) => /^lib\//.test(f))
       .concat(untracked.filter((f) => /^lib\//.test(f)));
     ck('  바뀐·새로 만든 lib 는 **새 한 벌뿐**',
