@@ -193,10 +193,18 @@ console.log('\n════ 3. 함수 목록 — 새로 생긴 것만 늘었나 
        여기에 한 줄 더한다(안 더하면 v254 기록이 거짓 실패가 된다). v275 에서 두 개를 더했다. */
   const V269_GONE = ['savePdfInvoice'];
   const V270_GONE = ['sendUnpaidSMS'];
-  ck('없어진 함수는 v255·v260·v261·v263·v269·v270 이 지운 것뿐',
+  /* ★★ v325(79-B): 「📍 공유」를 **출발 알림 보내기**로 바꾸며 둘을 지웠다(78-B·79-A 6절) —
+     `copyShareText`(복사)·`sendSMS`(첫 «학부모» 한 명에게만 보냈다). 둘 다 글에
+     **아이 전원의 이름과 집 주소**가 들어 있어 받는 분이 남의 주소를 보게 됐다. */
+  const V325_GONE = ['copyShareText', 'sendSMS'];
+  ck('없어진 함수는 v255·v260·v261·v263·v269·v270·v325 이 지운 것뿐',
     gone.filter(x => V255_GONE.indexOf(x) < 0 && V260_GONE.indexOf(x) < 0 && V261_GONE.indexOf(x) < 0
-                  && V263_GONE.indexOf(x) < 0 && V269_GONE.indexOf(x) < 0 && V270_GONE.indexOf(x) < 0)
+                  && V263_GONE.indexOf(x) < 0 && V269_GONE.indexOf(x) < 0 && V270_GONE.indexOf(x) < 0
+                  && V325_GONE.indexOf(x) < 0)
         .join(',') || '없음', '없음');
+  /* ★ 대조 — 목록만 늘린 것이 아니라 **정말** 없어졌나 */
+  ck('  v325 가 지운 둘이 정말 없다',
+    V325_GONE.filter(x => gone.indexOf(x) >= 0).join(','), 'copyShareText,sendSMS');
   console.log('      없어진 함수: ' + (gone.join(',') || '없음'));
   console.log('      새 함수: ' + (added.join(',') || '없음') + ' (v254 는 0개 · v255 가 늘렸다)');
   ck('v252 의 pwr*·mcp* 는 그대로 있나',

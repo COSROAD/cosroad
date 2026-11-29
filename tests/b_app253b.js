@@ -342,11 +342,17 @@ const blocked = (R) => !!R.byId['testorg-blocked'];
        그래서 「없어진 함수」 목록에 그 둘을 더했다 — 모르고 사라진 것이 아니다. */
     const V269_GONE = ['savePdfInvoice'];
     const V270_GONE = ['sendUnpaidSMS'];
-    ck('없어진 함수는 v255·v260·v261·v263·v269·v270 이 지운 것뿐',
+    /* ★★ v325(79-B): 「📍 공유」가 **출발 알림 보내기**로 바뀌며 `copyShareText`·`sendSMS` 를
+       지웠다 — 둘 다 글에 **아이 전원의 이름·집 주소**가 들어 있었다(78-B·79-A 6절). */
+    const V325_GONE = ['copyShareText', 'sendSMS'];
+    ck('없어진 함수는 v255·v260·v261·v263·v269·v270·v325 이 지운 것뿐',
       a.filter(x => b.indexOf(x) < 0)
        .filter(x => V255_GONE.indexOf(x) < 0 && V260_GONE.indexOf(x) < 0 && V261_GONE.indexOf(x) < 0
-                 && V263_GONE.indexOf(x) < 0 && V269_GONE.indexOf(x) < 0 && V270_GONE.indexOf(x) < 0)
+                 && V263_GONE.indexOf(x) < 0 && V269_GONE.indexOf(x) < 0 && V270_GONE.indexOf(x) < 0
+                 && V325_GONE.indexOf(x) < 0)
        .join(',') || '없음', '없음');
+    ck('   v325 가 지운 둘도 **정말** 없어졌나(대조)',
+      V325_GONE.filter(x => a.indexOf(x) >= 0 && b.indexOf(x) < 0).join(','), 'copyShareText,sendSMS');
     ck('   그 둘이 **정말** 없어졌나(대조 — 목록만 늘린 게 아니다)',
       V269_GONE.concat(V270_GONE).filter(x => a.indexOf(x) >= 0 && b.indexOf(x) < 0).join(','),
       'savePdfInvoice,sendUnpaidSMS');

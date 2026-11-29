@@ -553,6 +553,20 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
     <div style="font-size:11px;color:#98A2B3;margin-top:3px;">💡 건물명 또는 도로명+번지까지 입력하세요 (예: 유원아파트 5동, 새말로 91) — 동 이름만 쓰면 위치가 부정확해요</div>
     <div id="member-drop-result" style="font-size:11px;color:#12B76A;margin-top:4px;display:none;"></div>
     </div>
+    <!-- ★★ v325(79-B): 요일별 설정 — **학원·공공만** · 접힘 한 줄(새 단추 0개).
+         「▸ 요일마다 다른가요?」를 누르면 **다니는 요일만** 한 줄씩 펼친다.
+         칸을 비우면 **기본과 같음**이다(보완 A — 하원 차량·하차 장소도 똑같다). -->
+    <div id="wrap-byday" style="display:none;margin-bottom:10px;">
+      <div id="byday-toggle" onclick="bydayToggle()"
+           style="font-size:12px;font-weight:700;color:#0E7090;cursor:pointer;padding:8px 0;user-select:none;"></div>
+      <div id="byday-box" style="display:none;"></div>
+    </div>
+    <!-- ★ v325(79-B): 「혼자 하차」 — 학원·공공만 · **기본 끔**.
+         쓰임은 하나다: 하차 알림 판정(79-E 서버). 기사 화면 단추는 늘리지 않는다. -->
+    <label id="wrap-alonedrop" style="display:none;align-items:center;gap:8px;background:#F9FAFB;border:1px solid #EAECF0;border-radius:9px;padding:10px 11px;margin-bottom:10px;cursor:pointer;">
+      <input type="checkbox" id="m-alonedrop" style="width:18px;height:18px;"/>
+      <span style="font-size:12px;font-weight:700;color:#344054;">🚶 혼자 하차 (보호자 마중 없음)</span>
+    </label>
     <div class="form-row" id="wrap-phones">
       <div id="wrap-phone1"><label class="form-label" id="lbl-phone">보호자 연락처1</label>
         <input class="form-input" type="tel" id="m-phone" placeholder="010-0000-0000"/>
@@ -595,7 +609,8 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
 <div class="modal-bg" id="share-modal">
   <div class="modal">
     <button class="modal-close" onclick="closeModal('share-modal')">✕</button>
-    <div class="modal-title" id="share-modal-title">📍 학부모 위치 공유</div>
+    <!-- ★ v325(79-B): 열 때 `showSharePanel` 이 업종 용어로 다시 채운다(여기 글은 첫 그림용) -->
+    <div class="modal-title" id="share-modal-title">🚐 출발 알림 보내기</div>
     <div class="modal-sub" id="share-modal-sub">현재 운행 정보를 학부모에게 공유합니다.</div>
     <div id="share-content"></div>
   </div>
@@ -706,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 324;
+const APP_VERSION = 325;
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -6791,8 +6806,8 @@ var HELP_QA=[
    a:'1. 운행 화면 → 「🔀 최적화」\n2. T맵 실시간 교통을 반영해 최적 순서로 정렬돼요\n3. 좌표 없는 지점이 있으면 이름이 안내돼요 — 그 지점 주소를 다시 검색 등록하세요'},
   {role:'all', keys:['티맵','tmap','5곳','출발','내비'], t:'T맵 5곳씩 이어가기',
    a:'1. 「T맵 출발 →」을 누르면 남은 순서의 앞 5곳만 안내돼요 (티맵 앱 제한)\n2. 도착할 때마다 완료 체크\n3. 다시 「T맵 출발」을 누르면 다음 5곳이 이어져요\n💡 경유지에 못 갔으면 "아리아, 경유지 취소"라고 말하면 다음 지점으로 넘어가요'},
-  {role:'all', keys:['공유','위치공유','카톡공유'], t:'오늘 코스·위치 공유',
-   a:'1. 운행 화면 위쪽 「📍 공유」\n2. 오늘 운행할 순서와 «회원» 목록이 글로 정리돼 미리보기로 떠요\n3. 「📋 운행 정보 복사 → 카카오톡 붙여넣기」로 복사한 뒤 카톡 방에 붙여넣으면 돼요\n4. 「📱 문자 보내기」를 누르면 «학부모» 연락처로 문자앱이 열려요\n5. 「🗺 네이버지도로 경로 확인」·「🗺 T맵으로 경로 확인」으로 경로를 지도에서 볼 수 있어요\n6. 실시간 GPS 위치 공유는 아직 준비 중이라, 지금은 운행 정보를 글로 보내는 방식이에요'},
+  {role:'all', keys:['공유','위치공유','카톡공유','출발알림'], t:'출발 알림 보내기 (옛 「📍 공유」)',
+   a:'1. 운행 화면 위쪽 「📍 공유」 — <b>「🚐 출발 알림 보내기」</b> 창이 열려요 (v325)\n2. 차량·요일·반·출발 시각·도착 예정이 보이고, 오늘 그 차 «회원» 수가 함께 나와요\n3. <b>«회원» 이름·주소는 «학부모»에게 보이지 않아요</b> — 전에는 오늘 타는 아이 <b>전원의 이름과 집 주소</b>가 글에 들어가 있었어요 (받는 분이 남의 집 주소를 보게 돼서 없앴어요)\n4. 전에 있던 「📋 복사」·「📱 문자 보내기」는 없앴어요 — 문자는 <b>첫 «학부모» 한 명에게만</b> 그 목록을 보내는 것이어서요\n5. <b>「📩 출발 알림 보내기」</b>는 카카오 알림톡 <b>승인 뒤에 켜져요</b> — 켜지면 오늘 그 차 «학부모»께 <b>한 번에</b> 나가고, 한 분에게 하루 한 번만 가요 (받는 번호·횟수는 서버가 정해요)\n6. 「🗺 네이버지도」·「🗺 T맵으로 경로 확인」은 그대로예요 — <b>기사님 길찾기</b>용이에요 (아래 「T맵 출발 →」는 경유지까지 넣어 띄우는 다른 단추예요)\n7. 실시간 위치 보기는 준비 중이에요 (77 회차)'},
   {role:'admin', keys:['명세서','거래명세'], t:'거래명세서 작성',
    a:'1. 물류 → 거래명세서 탭\n2. 날짜·거래처 선택 → 품목 선택(또는 바코드 스캔)\n3. 품목을 고르면 명세서 종류에 맞는 단가만 자동으로 들어와요 — 매입은 「입고가」, 매출은 「출고가」 (0원이면 단가는 비어 있어요)\n4. 「💾 저장」 → 목록에서 「📄 보기 · 인쇄 · 💬 카톡」(매출)과 「🧾 영수증」\n5. 저장 목록 위 「날짜로 보기」 달력을 열면 날짜마다 거래처·매출/매입·금액이 색으로 표시되고, 날짜를 누르면 그날 명세서만 모아 볼 수 있어요.\n6. 품목이 많으면 인쇄·PDF가 자동으로 여러 장으로 나뉘어요 (합계는 마지막 장에).'},
   {role:'admin', keys:['영수증','감열','프린터','rawbt','구매'], t:'영수증 인쇄 (감열 프린터)',
@@ -7322,6 +7337,324 @@ function isDropOnly(m, carId){
 // ── 픽업/하차(등원·하원) 구분 헬퍼 ──
 function isDropLeg(){ return driveLeg==='dropoff' && (getBizType()==='academy'||getBizType()==='public'); }
 /* 지금 방향에서 이 «회원»을 태우는 차량 — 등원이면 carId, 하원이면 dropCarOf */
+/* ══ 요일별 설정 한 벌 (v325 · 코스로드79-B) ═══════════════════════════════════
+   왜 — 학원은 **요일마다 다른 학원**으로 가는 «회원» 이 있어 그날 **장소·차량·코스**가 다를 수 있다
+     (사장님 11-29). 자료는 «회원» 레코드 **안쪽** `byDay` 한 칸에 **그날 다른 것만** 적는다.
+   ★★ **모든 칸은 「비면 기본」**이다 (79-B 보완 A) — 하원 차량도, 하차 장소도 마찬가지다.
+     「비면 그날 등원과 같음」으로 두면 **기본 하원 차량이 따로 있는 «회원»** 에서 뜻이 갈린다.
+     규칙을 **하나**로: 적지 않은 칸은 **기본값**(기존 칸)을 쓴다. 화면 글도 「기본과 같음」이다.
+   ★ 「그날」을 보는 자리는 **이 한 벌만** 쓴다 — 흩어 적으면 한쪽만 고쳐져 어긋난다
+     (v273 `dropCarOf` 가 그래서 한 벌이 되었다).
+   ★ **학원·공공만** 쓴다(`carIdDrop` 과 같은 기준) — 물류·택배는 칸도 값도 없다.
+   ★ 79-B 에서는 **회원 창·엑셀·표시**에서만 쓴다(운행 쪽 적용은 79-C). */
+function byDayUsable(){ var b=getBizType(); return b==='academy'||b==='public'; }
+/* 그 «회원» 의 그 요일 칸 — 없으면 null (학원·공공이 아니면 **늘** null) */
+function byDayOf(m, day){
+  if(!m || !byDayUsable()) return null;
+  var d=String(day||'');
+  var bd=m.byDay;
+  if(!bd || typeof bd!=='object') return null;
+  var e=bd[d];
+  return (e && typeof e==='object') ? e : null;
+}
+/* 그날 코스 — 비면 기본 */
+function dayCourseOf(m, day){
+  var e=byDayOf(m, day);
+  var v=e ? String(e.courseId||'') : '';
+  return v || String((m&&m.courseId)||'');
+}
+/* 그날 차량 — `leg` 는 'pick'(등원) 또는 'drop'(하원) · **비면 기본**(보완 A) */
+function dayCarOf(m, day, leg){
+  var e=byDayOf(m, day);
+  if(leg==='drop'){
+    var dv=e ? String(e.carIdDrop||'') : '';
+    return dv || dropCarOf(m);              /* 기본 하원 차량(= carIdDrop||carId) */
+  }
+  var pv=e ? String(e.carId||'') : '';
+  return pv || String((m&&m.carId)||'');
+}
+/* 그날 장소 — { loc, detail, lat, lon } · **비면 기본**(보완 A) */
+function dayPlace(m, day, leg){
+  var e=byDayOf(m, day);
+  if(leg==='drop'){
+    if(e && String(e.dropLoc||'')){
+      return { loc:String(e.dropLoc), detail:String(e.dropDetail||''),
+               lat:(e.dropLat!=null?e.dropLat:null), lon:(e.dropLon!=null?e.dropLon:null) };
+    }
+    /* 기본 하차 — 비면 기본 픽업(기존 규칙 그대로) */
+    var dl=String((m&&m.dropLocation)||'');
+    if(dl) return { loc:dl, detail:'', lat:(m.dropLat!=null?m.dropLat:null), lon:(m.dropLon!=null?m.dropLon:null) };
+    return { loc:String((m&&m.location)||''), detail:String((m&&m.addrDetail)||''),
+             lat:(m&&m.lat!=null?m.lat:null), lon:(m&&m.lon!=null?m.lon:null) };
+  }
+  if(e && String(e.pickLoc||'')){
+    return { loc:String(e.pickLoc), detail:String(e.pickDetail||''),
+             lat:(e.pickLat!=null?e.pickLat:null), lon:(e.pickLon!=null?e.pickLon:null) };
+  }
+  return { loc:String((m&&m.location)||''), detail:String((m&&m.addrDetail)||''),
+           lat:(m&&m.lat!=null?m.lat:null), lon:(m&&m.lon!=null?m.lon:null) };
+}
+/* 그 «회원» 이 **어느 요일이든** 타는 차량 전부(합집합) —
+   기사 폰 사본·서버 받는 범위가 보는 값이다(79-A2: 「범위는 넓게 · 판정은 그날로」).
+   ★ 79-B 에서는 만들어만 두고 쓰는 곳은 79-C(사본)·79-E(서버)다. */
+function dayCarsAll(m){
+  var out={};
+  if(!m) return [];
+  var add=function(v){ v=String(v||''); if(v) out[v]=1; };
+  add(m.carId); add(dropCarOf(m));
+  if(byDayUsable() && m.byDay && typeof m.byDay==='object'){
+    Object.keys(m.byDay).forEach(function(d){
+      var e=m.byDay[d]; if(!e||typeof e!=='object') return;
+      add(e.carId); add(e.carIdDrop);
+    });
+  }
+  return Object.keys(out);
+}
+/* 그날 하차 장소가 **기본과 다른가** — 하차 알림 판정의 기준(서버도 같은 뜻 · 79-E) */
+function isDayDiffDrop(m, day){
+  var e=byDayOf(m, day);
+  if(!e) return false;
+  var v=String(e.dropLoc||'');
+  if(!v) return false;
+  var base=String((m&&m.dropLocation)||'') || String((m&&m.location)||'');
+  return v !== base;
+}
+/* 요일별 칸을 **몇 개** 쓰나(화면 배지·엑셀) — 빈 칸만 있는 요일은 세지 않는다 */
+function byDayCount(m){
+  if(!m || !byDayUsable() || !m.byDay || typeof m.byDay!=='object') return 0;
+  var n=0;
+  Object.keys(m.byDay).forEach(function(d){
+    var e=m.byDay[d];
+    if(!e || typeof e!=='object') return;
+    if(String(e.courseId||'')||String(e.carId||'')||String(e.carIdDrop||'')
+       ||String(e.pickLoc||'')||String(e.dropLoc||'')) n++;
+  });
+  return n;
+}
+function hasAnyByDay(m){ return byDayCount(m) > 0; }
+/* 어느 요일에 설정이 있나 — 화면에 「화·목」처럼 보여 준다 */
+function byDayList(m){
+  if(!hasAnyByDay(m)) return [];
+  return DAYS.filter(function(d){
+    var e=m.byDay[d];
+    return e && typeof e==='object'
+      && (String(e.courseId||'')||String(e.carId||'')||String(e.carIdDrop||'')
+          ||String(e.pickLoc||'')||String(e.dropLoc||''));
+  });
+}
+/* ── 회원 창의 요일별 칸 (v325 · 79-B) ───────────────────────────────────────
+   ★ **다니는 요일만** 보여 준다(보완 7) · 요일 체크를 바꾸면 다시 그린다.
+   ★ 좌표는 기존 주소 검색(`searchAddrInto`)이 칸의 `data-lat`·`data-lon` 에 넣는 **그 방식**
+     그대로다 — 글자를 손으로 고치면 좌표가 지워진다(아래 리스너). 새 단추는 만들지 않고
+     기존 「📍 검색」 모양을 그대로 쓴다. */
+var _bydayOpen = false;        /* 접힘 상태 — 창을 닫으면 되돌린다 */
+var _bydayData = {};           /* 창을 열 때 떠 온 그 «회원» 의 byDay(저장 전까지 여기서 고친다) */
+function bydayToggle(){ _bydayOpen=!_bydayOpen; bydayRender(); }
+function bydayCheckedDays(){
+  return DAYS.filter(function(d){
+    var el=document.getElementById('d-'+dayIdMap[d]);
+    return el && el.checked;
+  });
+}
+/* 창을 열 때 한 번 — `byDay` 를 떠 오고 접힘을 닫는다 */
+function bydaySeed(m){
+  _bydayOpen=false;
+  _bydayData={};
+  if(m && m.byDay && typeof m.byDay==='object'){
+    DAYS.forEach(function(d){
+      var e=m.byDay[d];
+      if(e && typeof e==='object') _bydayData[d]=Object.assign({}, e);
+    });
+  }
+  bydayRender();
+}
+/* 화면에 적힌 값을 `_bydayData` 로 걷어 온다(다시 그리기 전에 부른다) */
+function bydayCollect(){
+  bydayCheckedDays().forEach(function(d){
+    var g=function(sfx){ var e=document.getElementById('bd-'+dayIdMap[d]+'-'+sfx); return e?String(e.value||'').trim():''; };
+    var ll=function(sfx){
+      var e=document.getElementById('bd-'+dayIdMap[d]+'-'+sfx);
+      if(!e) return { lat:null, lon:null };
+      var la=parseFloat(e.getAttribute('data-lat')), lo=parseFloat(e.getAttribute('data-lon'));
+      return { lat:(isFinite(la)&&la?la:null), lon:(isFinite(lo)&&lo?lo:null) };
+    };
+    var pick=ll('pick'), drop=ll('drop');
+    var e2={ courseId:g('course'), carId:g('car'), carIdDrop:g('dropcar'),
+             pickLoc:g('pick'), pickDetail:'', dropLoc:g('drop'), dropDetail:'' };
+    if(pick.lat!=null){ e2.pickLat=pick.lat; e2.pickLon=pick.lon; }
+    if(drop.lat!=null){ e2.dropLat=drop.lat; e2.dropLon=drop.lon; }
+    _bydayData[d]=e2;
+  });
+}
+function bydayRender(){
+  var wrap=document.getElementById('wrap-byday');
+  var box=document.getElementById('byday-box');
+  var tog=document.getElementById('byday-toggle');
+  var alone=document.getElementById('wrap-alonedrop');
+  if(!wrap||!box||!tog) return;
+  /* 학원·공공만 보인다 */
+  if(!byDayUsable()){ wrap.style.display='none'; if(alone) alone.style.display='none'; return; }
+  wrap.style.display=''; if(alone) alone.style.display='flex';
+  var days=bydayCheckedDays();
+  /* 지금 몇 개 적혀 있나 — 다니는 요일 가운데만 센다 */
+  var have=days.filter(function(d){
+    var e=_bydayData[d];
+    return e && (e.courseId||e.carId||e.carIdDrop||e.pickLoc||e.dropLoc);
+  });
+  tog.innerHTML=(_bydayOpen?'▾':'▸')+' 요일마다 다른가요? '
+    + (have.length ? '<span style="color:#B54708;">(지금: '+have.join('·')+' '+fmtNum(have.length)+'개)</span>'
+                   : '<span style="font-weight:400;color:#98A2B3;">(없음 — 모든 요일 기본)</span>');
+  if(!_bydayOpen){ box.style.display='none'; return; }
+  box.style.display='';
+  if(!days.length){
+    box.innerHTML='<div style="font-size:12px;color:#98A2B3;padding:8px 0;">먼저 위에서 '
+      +(getBizType()==='public'?'이용':'등원')+' 요일을 고르면 그 요일만 여기에 나와요.</div>';
+    return;
+  }
+  var courseOpts='<option value="">기본과 같음</option>'
+    + (courses||[]).map(function(c){ return '<option value="'+escapeMasterHtml(String(c.id))+'">'
+        +escapeMasterHtml(String(c.name||''))+'</option>'; }).join('');
+  var carOpts='<option value="">기본과 같음</option>'
+    + (cars||[]).map(function(c){ return '<option value="'+escapeMasterHtml(String(c.id))+'">'
+        +escapeMasterHtml(String(c.name||''))+'</option>'; }).join('');
+  var h='';
+  days.forEach(function(d){
+    var e=_bydayData[d]||{};
+    var i='bd-'+dayIdMap[d];
+    h+='<div style="border:1px solid #EAECF0;border-radius:10px;padding:9px 10px;margin-bottom:7px;background:#FCFCFD;">'
+     + '<div style="font-size:12px;font-weight:800;color:#344054;margin-bottom:6px;">'+d+'요일</div>'
+     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">'
+     +   '<select class="form-input" id="'+i+'-course" style="flex:1;min-width:110px;margin-bottom:0;font-size:12px;">'+courseOpts+'</select>'
+     +   '<select class="form-input" id="'+i+'-car" style="flex:1;min-width:100px;margin-bottom:0;font-size:12px;">'+carOpts+'</select>'
+     +   '<select class="form-input" id="'+i+'-dropcar" style="flex:1;min-width:100px;margin-bottom:0;font-size:12px;">'+carOpts+'</select>'
+     + '</div>'
+     + '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">'
+     +   '<input class="form-input" type="text" id="'+i+'-pick" placeholder="픽업 — 비우면 기본과 같음" '
+     +     'value="'+escapeMasterHtml(String(e.pickLoc||''))+'" '
+     +     'data-lat="'+(e.pickLat!=null?e.pickLat:'')+'" data-lon="'+(e.pickLon!=null?e.pickLon:'')+'" '
+     +     'style="margin-bottom:0;flex:1;font-size:12px;"/>'
+     +   '<button type="button" onclick="bydaySearch(\''+i+'-pick\')" style="padding:7px 10px;background:#1A6BFF;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">📍 검색</button>'
+     + '</div>'
+     + '<div id="'+i+'-pick-r" style="font-size:11px;color:#12B76A;margin-bottom:4px;display:none;"></div>'
+     + '<div style="display:flex;gap:6px;align-items:center;">'
+     +   '<input class="form-input" type="text" id="'+i+'-drop" placeholder="하차 — 비우면 기본과 같음" '
+     +     'value="'+escapeMasterHtml(String(e.dropLoc||''))+'" '
+     +     'data-lat="'+(e.dropLat!=null?e.dropLat:'')+'" data-lon="'+(e.dropLon!=null?e.dropLon:'')+'" '
+     +     'style="margin-bottom:0;flex:1;font-size:12px;"/>'
+     +   '<button type="button" onclick="bydaySearch(\''+i+'-drop\')" style="padding:7px 10px;background:#1A6BFF;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">📍 검색</button>'
+     + '</div>'
+     + '<div id="'+i+'-drop-r" style="font-size:11px;color:#12B76A;margin-top:4px;display:none;"></div>'
+     + '</div>';
+  });
+  h+='<div style="font-size:11px;color:#98A2B3;line-height:1.7;margin-bottom:4px;">'
+   + '💡 비워 두면 <b>기본과 같음</b>이에요 (코스·차량·장소 모두) · 장소를 적으면 '
+   + '<b>「📍 검색」으로 위치를 꼭 잡아</b> 주세요</div>';
+  box.innerHTML=h;
+  /* 고른 값 되돌려 넣기 + 글자를 고치면 좌표를 버린다(기본 장소 칸과 같은 태도) */
+  days.forEach(function(d){
+    var e=_bydayData[d]||{}, i='bd-'+dayIdMap[d];
+    var sc=document.getElementById(i+'-course'); if(sc) sc.value=String(e.courseId||'');
+    var s1=document.getElementById(i+'-car');    if(s1) s1.value=String(e.carId||'');
+    var s2=document.getElementById(i+'-dropcar'); if(s2) s2.value=String(e.carIdDrop||'');
+    ['-pick','-drop'].forEach(function(sfx){
+      var el=document.getElementById(i+sfx);
+      if(el) el.addEventListener('input', function(){
+        el.removeAttribute('data-lat'); el.removeAttribute('data-lon');
+        var r=document.getElementById(i+sfx+'-r'); if(r){ r.style.display='none'; r.innerHTML=''; }
+      });
+    });
+  });
+}
+/* 요일별 장소 「📍 검색」 — 기본 장소와 **같은 함수**를 쓴다(새 검색 길을 만들지 않는다) */
+function bydaySearch(inputId){ searchAddrInto(inputId, inputId+'-r', '⚠ 장소를 입력해주세요'); }
+
+/* ── 엑셀 「요일별설정」 한 칸 — 글자 ↔ byDay (v325 · 79-B) ───────────────────
+   꼴: `화>코스:3시반|등원차:2호차|하원차:3호차|픽업:피아노학원|하차:행복101동 ; 목>하차:할머니집`
+   · 요일은 `;` · 항목은 `|` · `항목:값` · **빈 항목은 기본**(보완 A)
+   · ★ 차량·코스는 **이름**으로 적는다(사람은 id 를 모른다) — 없는 이름이면 **그 줄을 안 올리고**
+     이름을 알려 준다(v273 「하원 차량」과 같은 태도 · 보완 E 와 같은 뜻).
+   · 공백·대소문자는 느슨하게 받는다 · 요일은 「화」·「화요일」 둘 다 받는다.
+   반환: { ok:true, byDay } | { ok:false, why:'사람에게 보여 줄 까닭' } */
+var BYDAY_KEYS = { '코스':'courseId', '등원차':'carId', '등원차량':'carId',
+                   '하원차':'carIdDrop', '하원차량':'carIdDrop',
+                   '픽업':'pickLoc', '픽업장소':'pickLoc', '하차':'dropLoc', '하차장소':'dropLoc' };
+function byDayParseText(txt, carList, courseList){
+  var out={};
+  var s=String(txt==null?'':txt).trim();
+  if(!s) return { ok:true, byDay:out };
+  var cars2=carList||cars||[], crs=courseList||courses||[];
+  var parts=s.split(';');
+  for(var i=0;i<parts.length;i++){
+    var seg=String(parts[i]||'').trim();
+    if(!seg) continue;
+    var gt=seg.indexOf('>');
+    if(gt<0) return { ok:false, why:'「요일>항목:값」 꼴이 아니에요 — '+seg.slice(0,20) };
+    var day=seg.slice(0,gt).trim().replace(/요일$/,'');
+    if(DAYS.indexOf(day)<0) return { ok:false, why:'요일을 알 수 없어요 — '+day };
+    var o={};
+    var items=seg.slice(gt+1).split('|');
+    for(var j=0;j<items.length;j++){
+      var it=String(items[j]||'').trim();
+      if(!it) continue;
+      var c=it.indexOf(':');
+      if(c<0) return { ok:false, why:'「항목:값」 꼴이 아니에요 — '+it.slice(0,20) };
+      var k=it.slice(0,c).trim().replace(/\s/g,''), v=it.slice(c+1).trim();
+      var key=BYDAY_KEYS[k];
+      if(!key) return { ok:false, why:'모르는 항목이에요 — '+k+' (코스·등원차·하원차·픽업·하차)' };
+      if(!v) continue;                               /* 빈 값은 기본 — 담지 않는다 */
+      if(key==='courseId'){
+        var cs=crs.find(function(x){ return String(x.name||'')===v; });
+        if(!cs) return { ok:false, why:'「'+v+'」 라는 코스가 없어요' };
+        o.courseId=String(cs.id);
+      } else if(key==='carId' || key==='carIdDrop'){
+        var cr=cars2.find(function(x){ return String(x.name||'')===v; });
+        if(!cr) return { ok:false, why:'「'+v+'」 라는 차량이 없어요' };
+        o[key]=String(cr.id);
+      } else {
+        o[key]=v;                                    /* 좌표는 뒤에서 찾는다(보완 E) */
+      }
+    }
+    if(Object.keys(o).length) out[day]=Object.assign(out[day]||{}, o);
+  }
+  return { ok:true, byDay:out };
+}
+/* 화면에 붙이는 「요일별 ○개」 한 벌 — 명단·차량 카드·상세·인쇄가 **같은 글**을 쓴다.
+   ★ **단추가 아니라 글자**다(기사 화면 단추를 늘리지 않는다 · 79-B 지시).
+   ★ 「혼자 하차」는 🚶 한 글자로 함께 보여 준다. */
+function byDayBadge(m, opt){
+  var n=byDayCount(m);
+  var alone=(m && m.aloneDrop===true && byDayUsable());
+  if(!n && !alone) return '';
+  var small=(opt&&opt.small);
+  var txt=[];
+  if(n) txt.push('📅 요일별 '+fmtNum(n)+'개 ('+byDayList(m).join('·')+')');
+  if(alone) txt.push('🚶 혼자 하차');
+  return '<span style="font-size:'+(small?'10px':'11px')+';color:#B54708;background:#FFFAEB;'
+    + 'border:1px solid #FEC84B;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap;">'
+    + txt.join(' · ') + '</span>';
+}
+/* 인쇄·상세의 **글자만** 쓰는 자리(태그를 못 넣는 곳) */
+function byDayBadgeText(m){
+  var n=byDayCount(m), out=[];
+  if(n) out.push('요일별 '+fmtNum(n)+'개('+byDayList(m).join('·')+')');
+  if(m && m.aloneDrop===true && byDayUsable()) out.push('혼자 하차');
+  return out.join(' · ');
+}
+/* byDay → 엑셀 한 칸 글자(내보내기 · **같은 문법**이라 왕복이 된다) */
+function byDayToText(m){
+  if(!hasAnyByDay(m)) return '';
+  var nameOf=function(list,id){ var x=(list||[]).find(function(y){ return String(y.id)===String(id); }); return x?String(x.name||''):''; };
+  return byDayList(m).map(function(d){
+    var e=m.byDay[d], it=[];
+    if(e.courseId)  it.push('코스:'+nameOf(courses,e.courseId));
+    if(e.carId)     it.push('등원차:'+nameOf(cars,e.carId));
+    if(e.carIdDrop) it.push('하원차:'+nameOf(cars,e.carIdDrop));
+    if(e.pickLoc)   it.push('픽업:'+e.pickLoc);
+    if(e.dropLoc)   it.push('하차:'+e.dropLoc);
+    return d+'>'+it.join('|');
+  }).join(' ; ');
+}
+/* ══ 요일별 설정 한 벌 끝 ══════════════════════════════════════════════════ */
 function legCarOf(m){ return isDropLeg() ? dropCarOf(m) : String((m&&m.carId)||''); }
 function legLoc(m){ return isDropLeg() ? (m.dropLocation||m.location) : m.location; }
 function legLat(m){ return isDropLeg() ? (m.dropLat!=null?m.dropLat:m.lat) : m.lat; }
@@ -7949,55 +8282,62 @@ function openTmap(){
 }
 
 // ── 학부모 공유 ──
+/* ★★ v325(79-B): 「📍 공유」를 **출발 알림 보내기**로 바꿨다 (78-B·79-A 6절 · 사장님 11-29).
+   ━ 없앤 것 넷 (까닭) ━
+   ① **아이 전원의 이름 + 집 주소 목록** — 받는 보호자가 **남의 집 주소**를 보게 됐다(가장 큰 문제).
+   ② 「📱 문자 보내기」 — 그 목록을 **첫 보호자 한 명에게만** 보냈다(`phones[0]`).
+   ③ 「📋 복사」 — 같은 글이 클립보드로 나가 어디로든 퍼졌다.
+   ④ 「⚠ 실시간 GPS … GitHub Pages 배포 후 지원」 — **사실과 다른 옛 문구**(지금 Pages 로 배포 중).
+   ━ 남긴 것 ━ 기사 길찾기(네이버·T맵)는 **보호자 공유와 무관**하므로 그대로 둔다
+     (운행 화면 아래 「T맵 출발 →」는 **경유지까지 넣어** 띄우는 다른 길이라 중복이 아니다 ·
+      네이버는 운행 화면에 없다 — 79-B 보고에 적었다).
+   ━ 새로 둔 자리 ━ **「📩 출발 알림 보내기」는 꺼진 채**다 —
+     `BIZ_DEPART_TEMPLATE_CODES` 가 **비면 꺼진다**(v319 `TPL_LEAVE_BY_BIZ` 와 **같은 꼴**).
+     알림톡 승인 코드가 들어오면 **그 한 줄만** 채우면 켜진다(화면·서버를 다시 고치지 않는다).
+   ★ 단추는 **4개 → 3개**(복사·문자 빼고 꺼진 보내기 하나) · 새로 만든 단추는 **0개**다. */
+var BIZ_DEPART_TEMPLATE_CODES = { academy:'', public:'' };   /* 77-D 승인 뒤 채운다(비면 꺼짐) */
+function departTplCode(){ return BIZ_DEPART_TEMPLATE_CODES[getBizType()] || ''; }
 function showSharePanel(){
   const active=getActiveStudents();
   const car=cars.find(c=>c.id===currentCarId)||cars[0];
   const course=courses.find(c=>c.id===currentCourseId)||courses[0];
-  const ordered=optimizedOrder||active;
+  /* ★ 글에는 **사람·주소를 넣지 않는다** — 차량·요일·반·시각까지만 */
   const shareText=`[${orgSettings.name}] 🚐 ${car.name} 운행 안내\n`+
     `📅 ${currentDay}요일 ${course.name} (${course.depart} 출발)\n`+
-    `📍 픽업 순서:\n`+ordered.map((s,i)=>{
-      const eta=etaMap[s.id]?` → 도착예정 ${etaMap[s.id]}`:''
-      return `  ${i+1}. ${s.name} (${fullLoc(s)})${eta}`;
-    }).join('\n')+
-    `\n${getBizType()==='public'?'🏢':'🏫'} ${orgSettings.destName} 도착예정: ${course.arrive}`;
+    `${getBizType()==='public'?'🏢':'🏫'} ${orgSettings.destName} 도착예정: ${course.arrive}`;
 
   const tmapUrl=`https://www.tmap.co.kr/tmap2/public/tmap.jsp?rGoName=${encodeURIComponent(orgSettings.destName)}&rGoX=${orgSettings.destLon}&rGoY=${orgSettings.destLat}`;
-
+  const _n=active.length;
+  const _on=!!departTplCode();
   document.getElementById('share-content').innerHTML=`
-    <div style="background:var(--gray-100);border-radius:var(--radius-sm);padding:12px;font-size:12px;color:var(--gray-700);white-space:pre-line;margin-bottom:14px;">${shareText}</div>
-    <div style="font-size:12px;font-weight:700;color:var(--gray-600);margin-bottom:8px;">📲 공유 방법 선택</div>
+    <div style="background:var(--gray-100);border-radius:var(--radius-sm);padding:12px;font-size:12px;color:var(--gray-700);white-space:pre-line;margin-bottom:10px;">${shareText}</div>
+    <div style="font-size:11px;color:#98A2B3;line-height:1.7;margin-bottom:12px;">
+      오늘 이 차 ${escapeMasterHtml(T('회원'))} <b>${fmtNum(_n)}명</b> — 이름·주소는 ${escapeMasterHtml(T('학부모'))}에게 보이지 않아요
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <button onclick="copyShareText()" style="padding:12px;background:var(--gray-100);border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;">📋 운행 정보 복사 → 카카오톡 붙여넣기</button>
-      <button onclick="sendSMS()" style="padding:12px;background:var(--success);color:white;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;">📱 문자 보내기</button>
+      <button ${_on?'':'disabled'} onclick="${_on?'sendDepartNotify()':''}"
+        style="padding:12px;background:${_on?'var(--success)':'#F2F4F7'};color:${_on?'white':'#98A2B3'};border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:${_on?'pointer':'not-allowed'};">
+        📩 출발 알림 보내기 (${fmtNum(_n)}명)</button>
+      ${_on?'':'<div style="font-size:11px;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:8px 10px;line-height:1.6;">카카오 알림톡 <b>승인 뒤에 켜집니다</b> — 승인되면 이 단추로 오늘 ' + escapeMasterHtml(T('학부모')) + '께 한 번에 보낼 수 있어요</div>'}
       <button onclick="openNaverMap()" style="padding:12px;background:#03C75A;color:white;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;">🗺 네이버지도로 경로 확인</button>
       <button onclick="window.open('${tmapUrl}','_blank')" style="padding:12px;background:#1C6EFE;color:white;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;">🗺 T맵으로 경로 확인</button>
-    </div>
-    <div style="margin-top:14px;padding:10px;background:var(--warning-light);border-radius:var(--radius-sm);font-size:11px;color:#92400E;">
-      ⚠ 실시간 GPS 위치 공유는 GitHub Pages 배포 후 지원됩니다.<br>현재는 운행 정보 텍스트 공유 방식으로 제공됩니다.
     </div>`;
   // 모달 제목·설명은 정적 HTML이라 열 때 업종 용어로 채운다 (학부모/담당자/보호자/받는분)
   var _guardian=T('학부모');
   var _shTitle=document.getElementById('share-modal-title');
-  if(_shTitle) _shTitle.textContent='📍 '+_guardian+' 위치 공유';
+  if(_shTitle) _shTitle.textContent='🚐 출발 알림 보내기';
   var _shSub=document.getElementById('share-modal-sub');
-  if(_shSub) _shSub.textContent='현재 운행 정보를 '+_guardian+'에게 공유합니다.';
+  if(_shSub) _shSub.textContent='오늘 운행 출발을 '+_guardian+'에게 알립니다.';
   document.getElementById('share-modal').classList.add('show');
   window._shareText=shareText;
   window._activeStudents=active;
 }
-
-function copyShareText(){
-  navigator.clipboard.writeText(window._shareText||'').then(()=>alert('✅ 복사되었습니다!\n카카오톡에 붙여넣기 하세요.')).catch(()=>{
-    const ta=document.createElement('textarea');ta.value=window._shareText;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);alert('✅ 복사되었습니다!');
-  });
-}
-
-function sendSMS(){
-  const phones=(window._activeStudents||[]).map(s=>s.phone).filter(Boolean);
-  if(phones.length===0){alert('연락처가 등록된 '+조사(T('학부모'),'이','가')+' 없습니다.');return;}
-  /* v311: 운행 안내 글은 화면·카톡 붙여넣기에도 쓰므로 **여기서만** 문자 글자표에 맞춘다 */
-  smsOpen([phones[0]], window._shareText||'');
+/* 77-D 에서 켜질 자리 — 지금은 **단추가 꺼져 있어 불릴 일이 없다**.
+   ★ 켤 때 지킬 것(설계 그대로): 받는 번호·상한·하루 한 번은 **서버**가 정하고, 앱은
+     «회원» id 목록만 보낸다(번호를 모아 보내지 않는다). */
+function sendDepartNotify(){
+  if(!departTplCode()){ showToast('아직 알림톡 승인 전이에요 — 승인되면 켜집니다'); return; }
+  showToast('출발 알림은 다음 회차(77-D)에 켜집니다');
 }
 
 function openNaverMap(){
@@ -9003,7 +9343,7 @@ function renderAdminMembers(){
       +'<input type="file" accept="image/*" style="display:none;" onchange="uploadMemberPhoto('+m.id+',this)"/>'
       +'</label></div></div>'
       +'<div class="member-info">'
-      +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+'</span></div>'
+      +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+byDayBadge(m,{small:true})+'</span></div>'
       +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(m.phone||'–')+'</span></div>'
       +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(m.phone2)+'</span></div>':'')
       +'</div><div class="days-row">'+dayDots+'</div>'
@@ -9057,7 +9397,7 @@ function filterAdminMembers(q){
       +'<input type="file" accept="image/*" style="display:none;" onchange="uploadMemberPhoto('+m.id+',this)"/>'
       +'</label></div></div>'
       +'<div class="member-info">'
-      +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+'</span></div>'
+      +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+byDayBadge(m,{small:true})+'</span></div>'
       +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(m.phone||'–')+'</span></div>'
       +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(m.phone2)+'</span></div>':'')
       +'</div><div class="days-row">'+dayDots+'</div>'
@@ -9145,10 +9485,11 @@ function downloadSampleExcel(){
   } else {
     // 학원·공공 (기본)
     data=[
-      ['이름','코스(수업반)','차량','하원 차량','픽업장소','보호자연락처1','보호자연락처2','등원요일','등록비','월정액','PIN','특이사항','하차장소'],
-      ['홍길동','3시30분반','1호차','','용현초 정문','010-1234-5678','010-9876-5432','월,화,수,목,금',50000,100000,'1234','정문 우측 대기','행복아파트 101동'],
-      ['김영희','5~6시반','2호차','1호차','행복유치원','010-2222-3333','','월,수,금',0,80000,'5678','',''],
-      ['이철수','3시30분반','1호차','','행복아파트 101동','010-4444-5555','','월,화,수,목,금',50000,100000,'9012','경비실 앞',''],
+      /* ★ v325(79-B): **맨 끝**에 「요일별설정」 한 칸(사장님 판단 ⑤ — 옛 파일·옛 순서가 그대로 올라간다) */
+      ['이름','코스(수업반)','차량','하원 차량','픽업장소','보호자연락처1','보호자연락처2','등원요일','등록비','월정액','PIN','특이사항','하차장소','요일별설정'],
+      ['홍길동','3시30분반','1호차','','용현초 정문','010-1234-5678','010-9876-5432','월,화,수,목,금',50000,100000,'1234','정문 우측 대기','행복아파트 101동',''],
+      ['김영희','5~6시반','2호차','1호차','행복유치원','010-2222-3333','','월,수,금',0,80000,'5678','','','화>코스:5~6시반|등원차:2호차|하차:행복아파트 101동 ; 목>하차:할머니집'],
+      ['이철수','3시30분반','1호차','','행복아파트 101동','010-4444-5555','','월,화,수,목,금',50000,100000,'9012','경비실 앞','',''],
     ];
     note=[
       ['항목','작성 방법','예시'],
@@ -9162,6 +9503,9 @@ function downloadSampleExcel(){
       ['하원 차량','하원만 다른 차량일 때 그 차량 이름 (비우면 등원과 같음)','2호차'],
       ['PIN','출석 4자리','1234'],
       ['특이사항','메모 (없으면 빈칸)','정문 우측 대기'],
+      /* ★ v325(79-B): 요일별 설정 — 적는 법을 보기와 함께 한 줄 */
+      ['요일별설정','요일마다 코스·차량·장소가 다를 때만 적어요 (비우면 모든 요일이 기본)\n요일은 ; 로, 항목은 | 로 구분해요. 차량·코스는 설정된 이름 그대로 적어요\n빈 항목은 기본과 같아요',
+       '화>코스:5~6시반|등원차:2호차|하차:행복아파트 101동 ; 목>하차:할머니집'],
     ];
     fname='회원명단_샘플양식.xlsx';
   }
@@ -9186,7 +9530,7 @@ function handleExcelFile(file){
       let added=0,skipped=0;
       var biz=getBizType();
       var courierMap={'CJ대한통운':'04','한진택배':'05','롯데택배':'08','우체국택배':'01','로젠택배':'06'};
-      var pending=[];
+      var pending=[];          /* ★ v325(79-B): 좌표 못 찾은 줄을 걸러내므로 `let` 처럼 다시 담는다 */
       /* v255: 기사 PIN 은 앱 자료에 없다(서버 해시) → 들어온 PIN 종류를 한 번에 서버에 묻는다.
          PIN 칸은 학원·공공 양식에만 있다(물류·택배 양식에는 없음 — 위 분기에서 pin='') */
       /* v273: 학원·공공 양식에 **「하원 차량」 칸이 생겼다**(「차량」 바로 뒤).
@@ -9195,6 +9539,10 @@ function handleExcelFile(file){
       var _hdr=(rows[0]||[]).map(function(h){ return String(h||'').replace(/\s/g,''); });
       var _hasDropCar=(biz!=='logistics'&&biz!=='delivery') && _hdr.indexOf('하원차량')>=0;
       var _sh=_hasDropCar?1:0;          /* 「하원 차량」 뒤쪽 칸들이 한 칸 밀린다 */
+      /* ★ v325(79-B): 「요일별설정」은 **머리글로 찾는다**(맨 끝이지만 자리를 세지 않는다) —
+         옛 엑셀에는 그 칸이 없으므로 `-1` 이 되어 **종전 그대로** 들어온다. */
+      var _bdCol=(biz==='academy'||biz==='public') ? _hdr.indexOf('요일별설정') : -1;
+      var _bdBad=[];                    /* 이름을 못 찾아 **안 올린** 줄(사람에게 알린다) */
       var _pinCol=(biz==='logistics'||biz==='delivery')?-1:(9+_sh);
       var _drvTaken=(_pinCol<0)?{}:await drvPinTakenSet(dataRows.map(function(r){ return r[_pinCol]; }));
       dataRows.forEach(r=>{
@@ -9251,6 +9599,13 @@ function handleExcelFile(file){
         if(biz==='delivery'){ obj.courier=courier; obj.invoice=invoice; obj.ordNo=ordNo; obj.sender=sender; obj.senderPhone=senderPhone; }
         if(biz==='logistics'){ obj.bizNo=bizNo; obj.ceo=ceo; obj.bizCat=bizCat; obj.bizItem=bizItem; obj.bizEmail=bizEmail; }
         if(biz==='academy'||biz==='public'){ obj.carIdDrop=_carIdDrop; }   /* v273 */
+        /* ★★ v325(79-B): 요일별 설정 — **이름으로** 읽는다. 모르는 이름이면 **그 줄을 안 올린다**
+           (조용히 기본으로 넘기면 사장님이 잘못 들어간 것을 모른다 · v273 태도 · 보완 E 와 같은 뜻). */
+        if(_bdCol>=0){
+          var _bdRes=byDayParseText(r[_bdCol], cars, courses);
+          if(!_bdRes.ok){ _bdBad.push(name+' — '+_bdRes.why); skipped++; return; }
+          obj.byDay=_bdRes.byDay;
+        }
         pending.push(obj);
       });
       /* ── 주소 → 좌표 변환 (2026-07-22 근본수정) ──
@@ -9278,6 +9633,37 @@ function handleExcelFile(file){
           }).catch(function(){return null;});
       }
       var gi=0;
+      /* ★★ v325(79-B · 보완 E): **요일별 장소도 좌표를 찾는다.**
+         기본 장소는 못 찾으면 기관 좌표로 두고 이름을 경고에 넣지만(종전 그대로),
+         **요일별 장소는 못 찾으면 그 줄을 아예 올리지 않는다** — 좌표 없이 저장하면
+         그날 운행에서 **기관 좌표로 조용히 대체**되어 엉뚱한 곳으로 간다(v156 함정).
+         반환: 다 찾으면 '' · 못 찾으면 사람에게 보여 줄 까닭. */
+      function geocodeByDay(m){
+        if(!m.byDay) return Promise.resolve('');
+        var days=Object.keys(m.byDay);
+        var i=0, why='';
+        function step(){
+          if(i>=days.length || why) return Promise.resolve(why);
+          var d=days[i], e=m.byDay[d]||{};
+          var jobs=[];
+          if(String(e.pickLoc||'') && e.pickLat==null) jobs.push(['pick', e.pickLoc]);
+          if(String(e.dropLoc||'') && e.dropLat==null) jobs.push(['drop', e.dropLoc]);
+          var k=0;
+          function one(){
+            if(k>=jobs.length || why){ i++; return step(); }
+            var leg=jobs[k][0], addr=jobs[k][1];
+            upRes.textContent='📍 요일별 장소를 좌표로 바꾸는 중... '+m.name+' ('+d+'요일)';
+            return geocodeOne(addr).then(function(g){
+              if(!g){ why=m.name+' — '+d+'요일 '+(leg==='pick'?'픽업':'하차')+' 「'+addr+'」 위치를 못 찾았어요'; return; }
+              if(leg==='pick'){ e.pickLat=g.lat; e.pickLon=g.lon; }
+              else { e.dropLat=g.lat; e.dropLon=g.lon; }
+              k++; return one();
+            });
+          }
+          return one();
+        }
+        return step();
+      }
       function geocodeNext(){
         if(gi>=pending.length){ finishUpload(); return; }
         var m=pending[gi];
@@ -9292,9 +9678,18 @@ function handleExcelFile(file){
             });
           }
           m.dropLat=m.lat; m.dropLon=m.lon;
+        }).then(function(){
+          return geocodeByDay(m).then(function(why){
+            if(why){ _bdBad.push(why); m._drop79=true; }      /* 이 줄은 올리지 않는다 */
+          });
         }).then(function(){ gi++; geocodeNext(); });
       }
       function finishUpload(){
+        /* ★ v325(79-B · 보완 E): 요일별 장소 좌표를 못 찾은 줄은 **올리지 않는다** */
+        pending = pending.filter(function(m){
+          if(m._drop79){ skipped++; return false; }
+          return true;
+        });
         pending.forEach(function(m){ members.push(m); added++; });
         saveCourses(courses);
         saveMembers();
@@ -9322,9 +9717,13 @@ function handleExcelFile(file){
         var msg='✅ 업로드 완료! '+fmtNum(added)+'명 등록, '+fmtNum(skipped)+'명 건너뜀 (중복 또는 필수값 누락)';
         if(좌표실패.length) msg+='\n⚠️ 주소를 못 찾아 기관 좌표로 임시 등록: '+좌표실패.join(', ')+' — 수정에서 「주소 검색」으로 다시 등록해 주세요.';
         if(지역단위.length) msg+='\n⚠️ 주소가 동/지역 단위라 위치가 부정확: '+지역단위.join(', ')+' — 건물 주소로 다시 등록을 권장해요.';
+        /* ★★ v325(79-B): 「요일별설정」 때문에 **안 올린** 줄 — 까닭을 그대로 보여 준다
+           (모르는 차량·코스 이름 / 요일별 장소 위치 못 찾음) */
+        if(_bdBad.length) msg+='\n⛔ 요일별설정 때문에 등록하지 않은 줄 '+fmtNum(_bdBad.length)+'건:\n   · '
+          + _bdBad.join('\n   · ') + '\n   → 그 줄만 고쳐서 다시 올려 주세요 (차량·코스는 설정된 이름 그대로, 장소는 건물명·도로명까지)';
         upRes.style.whiteSpace='pre-line';
         upRes.textContent=msg;
-        setTimeout(()=>renderAdminTab('members'), (좌표실패.length||지역단위.length) ? 8000 : 1500);
+        setTimeout(()=>renderAdminTab('members'), (좌표실패.length||지역단위.length||_bdBad.length) ? 10000 : 1500);
       }
       if(pending.length===0){ finishUpload(); } else { geocodeNext(); }
     } catch(err){alert('파일을 읽는 중 오류가 발생했습니다.\n파일 형식을 확인해주세요.');}
@@ -9449,7 +9848,7 @@ function renderDeliverySchedule(){
       var done=isDeliveryDoneToday(m.id);
       var s='<div class="setting-card" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;'+(done?'opacity:0.55;':'')+'">';
       s+='<div><div style="font-size:13px;font-weight:600;color:#344054;">'+escapeMasterHtml(m.name)+(done?' <span style="font-size:10px;color:#12B76A;">✔</span>':'')+'</div>';
-      s+='<div style="font-size:11px;color:#98A2B3;margin-top:2px;">'+escapeMasterHtml(fullLoc(m))+'</div></div>';
+      s+='<div style="font-size:11px;color:#98A2B3;margin-top:2px;">'+escapeMasterHtml(fullLoc(m))+byDayBadge(m,{small:true})+'</div></div>';
       s+='<div style="font-size:11px;color:#475467;text-align:right;flex-shrink:0;">'+escapeMasterHtml(m.phone||'')+'</div>';
       s+='</div>';
       return s;
@@ -10291,7 +10690,7 @@ function renderMembers(){
         ${currentMode==='admin'?`<button class="member-edit-btn" onclick="openEditModal(${m.id})">수정</button>`:''}
       </div>
       <div class="member-info">
-        <div class="info-row"><span class="info-label">${getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소'}</span><span class="info-val">${fullLoc(m)}</span></div>
+        <div class="info-row"><span class="info-label">${getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소'}</span><span class="info-val">${fullLoc(m)}${byDayBadge(m,{small:true})}</span></div>
         <div class="info-row"><span class="info-label">연락처</span><span class="info-val">${m.phone||'–'}</span></div>
         ${m.phone2?`<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">${m.phone2}</span></div>`:''}
       </div>
@@ -10527,6 +10926,9 @@ function openAddModal(){
   document.getElementById('m-class').value=courses[0]?.id||'';
   document.getElementById('m-car').value=cars[0]?.id||'';
   var _dc0=document.getElementById('m-dropcar'); if(_dc0) _dc0.value='';   /* v273: 하원은 「등원과 같음」 */
+  /* ★ v325(79-B): 요일별 설정·「혼자 하차」는 **새 «회원» 이면 비운다** */
+  var _ad0=document.getElementById('m-alonedrop'); if(_ad0) _ad0.checked=false;
+  bydaySeed(null);
   Object.values(dayIdMap).forEach(d=>document.getElementById('d-'+d).checked=false);
   // 삭제 버튼 제거됨
   var m2=document.getElementById('member-modal');m2.style.display='';m2.classList.add('show');
@@ -10560,6 +10962,9 @@ function openEditModal(id){
     var _dr=document.getElementById('member-drop-result'); if(_dr){ _dr.style.display='none'; _dr.innerHTML=''; }
   }
   document.getElementById('m-note').value=m.note;
+  /* ★ v325(79-B): 요일별 설정·「혼자 하차」를 되돌려 넣는다(접힘은 닫힌 채로 시작) */
+  var _ad=document.getElementById('m-alonedrop'); if(_ad) _ad.checked=(m.aloneDrop===true);
+  bydaySeed(m);
   /* ★★ v296(60-B4a): PIN 원문을 **되돌려 보여 주지 않는다**(서버 해시로 옮겼다 · 직원과 같은 태도).
      이미 있으면 빈 칸 + 「설정됨」 안내만 — 비워 두고 저장하면 **그대로 둔다**(바꾸려면 새로 적는다). */
   var _mp=document.getElementById('m-pin');
@@ -10654,7 +11059,49 @@ async function saveMember(){
     if(_dcVal === document.getElementById('m-car').value) _dcVal='';
     dropCarFields = { carIdDrop: _dcVal };
   }
-  const obj=Object.assign({name,courseId:courseIdVal,carId:document.getElementById('m-car').value,phone:document.getElementById('m-phone').value.trim(),phone2:document.getElementById('m-phone2').value.trim(),location,addrDetail:(document.getElementById('m-addrdetail')?document.getElementById('m-addrdetail').value.trim():''),days,note:document.getElementById('m-note').value.trim(),regfee:regfee,monthly:monthly,driverPhone:driverPhoneRec,lat:locLat,lon:locLon,dropLocation:dropLocation,dropLat:dropLat,dropLon:dropLon}, deliveryFields, bizInfoFields, dropCarFields);
+  /* ★★ v325(79-B): 요일별 설정 + 「혼자 하차」 — **학원·공공만**.
+     · 화면에 적힌 것을 걷어 오고(`bydayCollect`) **다니는 요일**만 담는다.
+     · **빈 칸은 담지 않는다** — 「비면 기본」이 규칙이라 빈 값을 적어 두면 뜻이 둘이 된다(보완 A).
+     · 그날 값이 **기본과 같으면** 담지 않는다(「같은 뜻을 두 모양으로 두지 않는다」 · v273 태도).
+     · ★ 장소를 적었는데 **좌표가 없으면 저장을 막는다** — v156 함정(좌표 없으면 기관 좌표로
+       조용히 대체)을 되살리지 않는다. 기본 장소 칸과 **같은 문구**로 알린다. */
+  var bydayFields = {};
+  if(biz==='academy' || biz==='public'){
+    try{ bydayCollect(); }catch(e){}
+    var _baseCar=String(document.getElementById('m-car').value||'');
+    var _baseDropCar=String((dropCarFields.carIdDrop||'')||_baseCar);
+    var _baseCourse=String(courseIdVal||'');
+    var _baseDrop=String(dropLocation||'');
+    var _bd={}, _bad='';
+    bydayCheckedDays().forEach(function(d){
+      var e=_bydayData[d]; if(!e) return;
+      var o={};
+      var c=String(e.courseId||''); if(c && c!==_baseCourse) o.courseId=c;
+      var cp=String(e.carId||'');   if(cp && cp!==_baseCar) o.carId=cp;
+      var cd=String(e.carIdDrop||''); if(cd && cd!==_baseDropCar) o.carIdDrop=cd;
+      var pl=String(e.pickLoc||'');
+      if(pl && pl!==String(location||'')){
+        if(e.pickLat==null||e.pickLon==null){ _bad=_bad||(d+'요일 픽업'); return; }
+        o.pickLoc=pl; o.pickLat=e.pickLat; o.pickLon=e.pickLon;
+        if(String(e.pickDetail||'')) o.pickDetail=String(e.pickDetail);
+      }
+      var dl=String(e.dropLoc||'');
+      if(dl && dl!==_baseDrop){
+        if(e.dropLat==null||e.dropLon==null){ _bad=_bad||(d+'요일 하차'); return; }
+        o.dropLoc=dl; o.dropLat=e.dropLat; o.dropLon=e.dropLon;
+        if(String(e.dropDetail||'')) o.dropDetail=String(e.dropDetail);
+      }
+      if(Object.keys(o).length) _bd[d]=o;
+    });
+    if(_bad){
+      showToast('⚠ '+_bad+' 장소 위치가 확인되지 않았어요 — 「📍 검색」으로 결과를 선택해 주세요');
+      _bydayOpen=true; try{ bydayRender(); }catch(e){}
+      return;
+    }
+    var _adEl=document.getElementById('m-alonedrop');
+    bydayFields = { byDay:_bd, aloneDrop: !!(_adEl && _adEl.checked) };
+  }
+  const obj=Object.assign({name,courseId:courseIdVal,carId:document.getElementById('m-car').value,phone:document.getElementById('m-phone').value.trim(),phone2:document.getElementById('m-phone2').value.trim(),location,addrDetail:(document.getElementById('m-addrdetail')?document.getElementById('m-addrdetail').value.trim():''),days,note:document.getElementById('m-note').value.trim(),regfee:regfee,monthly:monthly,driverPhone:driverPhoneRec,lat:locLat,lon:locLon,dropLocation:dropLocation,dropLat:dropLat,dropLon:dropLon}, deliveryFields, bizInfoFields, dropCarFields, bydayFields);
   /* ★★ v296(60-B4a): PIN 은 **앱 자료에 넣지 않는다** — 서버 해시(`memberPins`)에만 둔다.
      · 새 번호를 적었으면 서버에 맡기고(`setMemberPin`) 앱에는 `hasPin` 한 칸만 남긴다.
      · **비워 두고 저장하면 그대로 둔다**(원문을 되돌려 보여 주지 않으므로 「빈 칸 = 지우기」가 아니다).
@@ -13523,7 +13970,7 @@ function filterDriverMembers(q){
       +(currentMode==='admin'?'<button class="member-edit-btn" onclick="openEditModal('+m.id+')">수정</button><button class="member-edit-btn" onclick="deleteMemberById('+m.id+')" style="color:#F04438;border-color:#F04438;">삭제</button>':'')
       +'</div>'
       +'<div class="member-info">'
-      +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+'</span></div>'
+      +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+byDayBadge(m,{small:true})+'</span></div>'
       +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(m.phone||'–')+'</span></div>'
       +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(m.phone2)+'</span></div>':'')
       +'</div>'
@@ -19757,12 +20204,18 @@ function downloadMembersExcel(){
     cols=[{wch:8},{wch:12},{wch:12},{wch:16},{wch:24},{wch:12},{wch:12},{wch:14},{wch:12},{wch:14},{wch:20}];
     sheetName='배송지명단'; fileWord='배송지명단';
   } else {
-    rows=[['이름','코스(수업반)','차량','하원 차량','픽업장소','보호자연락처1','보호자연락처2','등원요일','등록비','월정액','PIN','특이사항']];
+    /* ★★ v325(79-B): **양식과 같은 칸**으로 내려준다 — 「하차장소」(전에 빠져 있었다)와
+       「요일별설정」을 더했다. 그래서 내려받아 고쳐 **그대로 다시 올릴 수 있다**(왕복).
+       ★ 전에는 내보내기에 「하차장소」가 없어 내려받아 다시 올리면 **하차 장소가 사라졌다.** */
+    rows=[['이름','코스(수업반)','차량','하원 차량','픽업장소','보호자연락처1','보호자연락처2','등원요일','등록비','월정액','PIN','특이사항','하차장소','요일별설정']];
     members.forEach(function(m){
       var course=courses.find(function(c){return c.id===m.courseId;});
-      rows.push([m.name,course?course.name:'',carName(m),dropCarName(m),fullLoc(m),m.phone||'',m.phone2||'',(m.days||[]).join(','),m.regfee||0,m.monthly||0,m.pin||'',m.note||'']);
+      /* 하차장소는 **기본과 다를 때만** 적는다(가져오기가 「비우면 픽업과 같음」으로 읽는다) */
+      var _dl=String(m.dropLocation||'');
+      if(_dl===String(m.location||'')) _dl='';
+      rows.push([m.name,course?course.name:'',carName(m),dropCarName(m),fullLoc(m),m.phone||'',m.phone2||'',(m.days||[]).join(','),m.regfee||0,m.monthly||0,m.pin||'',m.note||'',_dl,byDayToText(m)]);
     });
-    cols=[{wch:12},{wch:12},{wch:8},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:10},{wch:10},{wch:8},{wch:20}];
+    cols=[{wch:12},{wch:12},{wch:8},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:10},{wch:10},{wch:8},{wch:20},{wch:20},{wch:44}];
     sheetName=T('회원')+'명단'; fileWord=T('회원')+'명단';
   }
   var wb=XLSX.utils.book_new(); var ws=xlsxNumFmt(XLSX.utils.aoa_to_sheet(rows));
@@ -21683,6 +22136,15 @@ function searchMemberDropAddr(){ searchAddrInto('m-droplocation','member-drop-re
     _el.removeAttribute('data-lat'); _el.removeAttribute('data-lon');
     var _rid=(_id==='m-location')?'member-addr-result':'member-drop-result';
     var _r=document.getElementById(_rid); if(_r){ _r.style.display='none'; _r.innerHTML=''; }
+  });
+});
+/* ★ v325(79-B): **다니는 요일**이 바뀌면 요일별 칸을 다시 그린다(보완 7) —
+   적어 둔 값은 `bydayCollect()` 로 먼저 걷어 두므로 **지워지지 않는다**.
+   ★ 요일을 끄면 그 줄만 숨고 값은 `_bydayData` 에 **남는다**(사장님 판단 ③ — 다시 켜면 살아난다). */
+Object.keys(dayIdMap).forEach(function(_d){
+  var _c=document.getElementById('d-'+dayIdMap[_d]);
+  if(_c) _c.addEventListener('change', function(){
+    try{ bydayCollect(); bydayRender(); }catch(e){}
   });
 });
 

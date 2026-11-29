@@ -333,8 +333,16 @@ console.log(NL + '════ ⑧ 앱은 안 바뀐다 · 버전 · 문답');
     (GUARD.match(/UN_742[34]/g) || []).length, 0);
   ck('  까닭이 쪽지에 적혀 있다',
     /왜 앱\(`BIZ_TEMPLATE_CODES`\)·`TPL_ALLOWED` 에는 이 두 코드가 없는가/.test(AT), true);
-  ck('  앱이 하원 알림을 보내는 길 0(v319 약속 그대로)',
-    (APP.match(/tplLeaveCodeFor|TPL_LEAVE_BY_BIZ/g) || []).length, 0);
+  /* ★★ **쪽지(주석)를 떼고 센다** — v325(79-B)가 「출발 알림」 자리를 만들며 그 쪽지에
+     「v319 `TPL_LEAVE_BY_BIZ` 와 같은 꼴」이라고 **적어 두었다**(코드가 아니라 설명이다).
+     글자만 세면 그 쪽지가 「앱이 하원 알림을 보내는 길」로 잡힌다(실제로 그랬다 · 78-A2 이후
+     같은 함정을 여러 번 겪어 **코드만 세는 것**을 기본으로 한다). */
+  const _appCode = APP.replace(/\/\*[\s\S]*?\*\//g, '')
+    .split(NL).filter((x) => !x.trim().startsWith('//')).join(NL);
+  ck('  앱이 하원 알림을 보내는 길 0(v319 약속 그대로 · 코드만)',
+    (_appCode.match(/tplLeaveCodeFor|TPL_LEAVE_BY_BIZ/g) || []).length, 0);
+  ck('  (대조) 쪽지에는 그 이름이 적혀 있다(v325 가 같은 꼴을 따랐다)',
+    (APP.match(/TPL_LEAVE_BY_BIZ/g) || []).length >= 1, true);
 
   /* 버전 — `index.html`(HELP_QA)이 바뀌었으니 321.
      ★★ **그 회차 커밋에서** 잰다(`srcAt`) — 작업트리로 재면 **뒷 회차가 판을 올릴 때마다**

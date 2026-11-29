@@ -122,5 +122,6 @@ run dev78.js       node dev78.js
 run dup78c.js      node dup78c.js
 run org78d.js      node org78d.js
 run rate78e.js     node rate78e.js
+run byday79b.js    node byday79b.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 106 · 106 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 107 · 107 · 0)"

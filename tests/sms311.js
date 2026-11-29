@@ -186,8 +186,15 @@ const smsBodyOf = (p) => {
       /function smsOpen\([\s\S]{0,300}?window\.open\('sms:'\+to/.test(NEW_SRC), true);
     ck('  (대조) 옛 판은 **여덟 곳**이 따로 적었다',
       (codeOnly(OLD_SRC).match(/window\.open\(['"`]sms:/g) || []).length, 8);
-    ck('  그 여덟 곳이 모두 `smsOpen` 으로 바뀌었다',
-      (NEW_SRC.match(/\n\s*smsOpen\(/g) || []).length, 8);
+    /* ★★ v325(79-B): 그 여덟 가운데 **하나**(「📍 공유」의 `sendSMS`)가 **없어졌다** —
+       그 글에 **아이 전원의 이름·집 주소**가 들어 있었고 **첫 «학부모» 한 명에게만** 보냈다
+       (78-B·79-A 6절 · 「📍 공유」가 출발 알림 보내기로 바뀌었다). 그래서 지금은 **일곱**이다.
+       ★ v311 의 약속(「문자로 나가는 출구는 `smsOpen` 한 벌을 지난다」)은 **그대로**다 —
+         줄어든 것은 출구 수이고, 남은 일곱은 모두 그 한 벌을 지난다(위·아래 칸이 지킨다). */
+    ck('  그 여덟 가운데 일곱이 남아 모두 `smsOpen` 으로 바뀌었다(v325 에 하나 없앰)',
+      (NEW_SRC.match(/\n\s*smsOpen\(/g) || []).length, 7);
+    ck('  ★ 없앤 그 하나가 「📍 공유」의 `sendSMS` 다(대조)',
+      /function sendSMS\(/.test(NEW_SRC) + '/' + /function sendSMS\(/.test(OLD_SRC), 'false/true');
     ck('★ `smsSafe`·`smsOpen` 한 벌',
       (NEW_SRC.match(/^function (smsSafe|smsOpen)\(/mg) || []).length, 2);
     ck('  `smsOpen` 이 `smsSafe` 를 부른다',
