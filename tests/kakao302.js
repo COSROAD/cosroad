@@ -14,6 +14,7 @@ const fs = require('fs');
 const OLD_REF = process.env.COS_SRC_OLD_REF || '5b36ea1';   /* v301(61-1) — 고치기 전 */
 /* ★ 이 묶음은 **회차 기록**이다 — 「이 회차는 `api/` 를 안 바꿨다」는 **두 커밋 사이**로 재야 한다. */
 const THIS_REF = process.env.COS_API_NEW_REF || 'c2220ad';   /* 이 회차 커밋 */
+const { srcAt } = require('./thisref.js');                   /* 그 커밋의 글 한 벌(v315) */
 const NEW_SRC = fs.readFileSync(COS_ROOT + '/index.html', 'utf8').replace(/\r\n/g, '\n');
 const OLD_SRC = cp.execSync('git -C ' + COS_ROOT + ' show ' + OLD_REF + ':index.html',
   { maxBuffer: 1 << 28 }).toString().replace(/\r\n/g, '\n');
@@ -82,10 +83,16 @@ const over = (a, bg, fg) => fg.map((f, i) => Math.round(f * a + bg[i] * (1 - a))
     const withVar = lines.filter(([, ln]) => /var\(--kakao/.test(ln)).length;
     ck('★ 변수를 쓰는 줄', withVar >= 6, true);
     /* `#FEE500` 이 남아 있는 자리 전수 — 변수 선언 1 · 그 쪽지 1 ·
-       **운행 화면 알림톡 「💬」 둘**(지시문 「문자/알림톡 단추는 그대로」라 안 건드렸다). */
-    const hexLines = NEW_SRC.split('\n')
+       **운행 화면 알림톡 「💬」 둘**(지시문 「문자/알림톡 단추는 그대로」라 안 건드렸다).
+       ★★ 이것은 **그 회차(v302)를 두고 한 약속**이다 → `srcAt(THIS_REF)` 로 **그 커밋의 글**을
+         읽는다. 작업트리로 재면 **뒷 회차가 그 둘을 변수로 바꾸는 순간 거짓으로 깨진다**
+         (v329/79-G 가 실제로 바꿨다 — CLAUDE.md 검사 묶음 규칙). 「지금도 그러한가」는 바로 아래. */
+    const hexLines = srcAt(THIS_REF).split('\n')
       .map((ln, i) => [i + 1, ln]).filter(([, ln]) => /#FEE500/.test(ln));
-    ck('`#FEE500` 글자가 남은 줄 수', hexLines.length, 4);
+    ck('`#FEE500` 글자가 남은 줄 수(그 회차 커밋)', hexLines.length, 4);
+    /* ★ 지금(작업트리) — v329 가 운행 카드 💬 둘을 `var(--kakao)` 로 바꿔 **둘만** 남았다 */
+    const hexNow = NEW_SRC.split('\n').filter((ln) => /#FEE500/.test(ln)).length;
+    ck('  ★ 지금은 둘(변수 선언 + 쪽지 · v329 가 💬 둘을 변수로)', hexNow, 2);
     ck('  ① 변수 선언', /--kakao:#FEE500/.test(hexLines[1] ? hexLines[1][1] : ''), true);
     ck('  ② 그 위 쪽지(공식 문서 근거)', /카카오 공식 디자인 지침/.test(hexLines[0] ? hexLines[0][1] : ''), true);
     ck('★ ③④ 나머지 둘은 **알림톡 「💬」**(그대로 두기로 한 자리)',

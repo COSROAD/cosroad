@@ -339,13 +339,22 @@ console.log(NL + '════ ⑨ 좌표 없으면 기관 좌표로 안 바꾸�
   ck('  몇 곳인지 알린다', /위치가 없는 '\+fmtNum\(_noGeoN\)/.test(CODE), true);
   ck('티맵도 **뺀다**', /const remaining=_remAll\.filter\(hasGeo\);/.test(CODE), true);
   /* ★★ v156 함정 — **운행·알림 길에는** 기관 좌표로 바꾸는 코드가 **0**이다.
-     ★ 남은 한 자리는 **엑셀 가져오기 기본 주소**다(`geocodeNext`) — 전부터 있던 것이고
+     ★ 79-C 때 남은 한 자리는 **엑셀 가져오기 기본 주소**였다(`geocodeNext`) — 전부터 있던 것이고
        **이름을 `좌표실패` 에 담아 알려 준다**(조용하지 않다). 79-C 지시문 밖이라 안 건드렸고
-       보고문 「예외로 남긴 표」에 적었다. 그 수가 **늘면 이 검사가 잡는다**. */
-  const subs = (CODE.match(/\.lat\s*=\s*orgSettings\.destLat/g) || []).length;
-  ck('★ 기관 좌표로 바꾸는 자리는 **하나**(엑셀 가져오기 기본 주소)', subs, 1);
+       보고문 「예외로 남긴 표」에 적었다.
+     ★★ **그 「하나」는 그 회차(v326)를 두고 한 기록**이라 `srcAt` 로 **그 커밋의 글**을 읽는다 —
+       작업트리로 재면 **v329(79-G ⑤)가 그 자리를 없앤 순간 거짓으로 깨진다**(실제로 깨졌다).
+       「지금도 그러한가」는 바로 아래에서 **0**으로 잰다. */
+  const SRC326 = T.srcAt(process.env.COS_SRC_NEW_REF || T.thisRef(326));
+  const subs = (SRC326.match(/\.lat\s*=\s*orgSettings\.destLat/g) || []).length;
+  ck('★ 그 회차(v326)에 기관 좌표로 바꾸는 자리는 **하나**', subs, 1);
   ck('  그 자리는 **이름을 알려 준다**(조용하지 않다)',
-    /m\.lat=orgSettings\.destLat; m\.lon=orgSettings\.destLon; 좌표실패\.push\(m\.name\)/.test(CODE), true);
+    /m\.lat=orgSettings\.destLat; m\.lon=orgSettings\.destLon; 좌표실패\.push\(m\.name\)/.test(SRC326), true);
+  /* ★★ 지금 — v329(79-G ⑤)가 그 한 자리마저 없앴다(좌표를 비우고 ⚠ 를 띄운다) → **0곳** */
+  ck('★★ 지금은 **0곳**(v329 가 엑셀 길도 비우기로 바꿨다)',
+    (CODE.match(/\.lat\s*=\s*orgSettings\.destLat/g) || []).length, 0);
+  ck('  그 자리는 이제 **비우고 이름을 알려 준다**',
+    /m\.lat=null; m\.lon=null; 좌표실패\.push\(m\.name\)/.test(CODE), true);
   ['legView', 'dayPlace', 'optimizeRoute', 'openTmap', 'sendDropoffSoon'].forEach((n) => {
     ck('  ' + n + ' 에는 0회', /orgSettings\.dest(Lat|Lon)\s*;|\.lat\s*=\s*orgSettings/.test(grab(CODE, n)), false);
   });

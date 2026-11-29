@@ -120,7 +120,12 @@ function app(opt) {
   return { R, L };
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const sendNotice = async (p) => { p.R.ev('sendNoticeSms(1);'); await wait(80); return p.L; };
+/* ★★ v329(79-G ⑥) — 오늘 이미 보낸 «알림장» 은 **확인 창**을 한 번 거친다.
+   이 묶음은 「다시 보내도 스냅샷은 하나」를 재는 것이므로 **사람이 「보내기」를 누른 뒤**를 흉내 낸다
+   (둘째 인자 `_okd`). 확인 창 자체는 `tests/imp79g.js` ⑥ 과 `pw262/run329.js` ⓔ 가 잰다. */
+const sendNotice = async (p, okd) => {
+  p.R.ev('sendNoticeSms(1' + (okd ? ', true' : '') + ');'); await wait(80); return p.L;
+};
 const smsBodyOf = (p) => {
   const hit = p.L.api.filter((x) => /send-sms/.test(x.url));
   return hit.length ? String(hit[hit.length - 1].body.msg || '') : '(안 보냄)';
@@ -255,7 +260,7 @@ const smsBodyOf = (p) => {
 
     /* 다시 보내기 — **스냅샷을 또 만들지 않는다** */
     const before = p.R.saved.length;
-    await sendNotice(p);
+    await sendNotice(p, true);                       /* ★ v329 확인 창을 지난 뒤 */
     ck('★ 다시 보내도 스냅샷은 **그대로 하나**', p.R.saved.length, before);
     const b2 = smsBodyOf(p);
     ck('  같은 주소를 다시 썼다', b2 === b ? '같다' : b2.slice(-30), '같다');
@@ -271,7 +276,7 @@ const smsBodyOf = (p) => {
 
     /* 글을 고치면 **새로** 만든다 */
     p.R.ev('notices[0].content = "내일은 쉽니다"; saveNotices();');
-    await sendNotice(p);
+    await sendNotice(p, true);                       /* ★ v329 확인 창을 지난 뒤 */
     ck('★ 글을 고치면 **새 스냅샷**', p.R.saved.length, before + 1);
     const b3 = smsBodyOf(p);
     ck('  주소도 새것', b3 !== b ? '다르다' : '같다', '다르다');

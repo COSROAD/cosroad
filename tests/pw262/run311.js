@@ -114,8 +114,21 @@ async function open(b, w, h, file) {
   p.__errs = errs;
   return p;
 }
+/* ★★ v329(79-G ⑥) — **오늘 이미 보낸 «알림장»** 은 확인 창을 한 번 거친다.
+   이 묶음은 「다시 보내도 스냅샷은 하나」를 재는 것이므로 **사람이 「보내기」를 누르는 것까지**
+   흉내 낸다(창이 안 뜨면 그냥 지나간다 — 첫 보내기는 창이 없다).
+   ★ 창을 안 눌러 주면 둘째 보내기가 **아예 안 나가** 「스냅샷 하나」가 **거짓으로 통과**한다
+     (실제로 그렇게 통과하고 그 뒤 「글을 고치면 새 스냅샷」이 깨졌다). */
 const sendNotice = async (p) => {
   await p.evaluate(() => { sendNoticeSms(1); });
+  await p.waitForTimeout(120);
+  await p.evaluate(() => {
+    const m = document.getElementById('confirm-modal');
+    if (m && m.style.display !== 'none') {
+      const ok = document.getElementById('confirm-ok-btn');
+      if (ok) ok.click();
+    }
+  });
   await p.waitForTimeout(260);
   return p.evaluate(() => {
     const hit = (window.__api || []).filter((x) => /send-sms/.test(x.url));

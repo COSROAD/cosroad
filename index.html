@@ -721,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 328;
+const APP_VERSION = 329;
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -845,8 +845,23 @@ function carDataDocFor(carId){
     })
   };
 }
-/* 차량 사본을 **전 차량 통째로** 다시 쓴다.
-   배정이 바뀔 때마다 통째로 쓰므로 **옛 차량 사본에서 자동으로 빠진다**(설계 2-1).
+/* ══ 차량 사본 기준본 (v329 · 79-G ②) ═══════════════════════════════════════
+   「마지막으로 **서버에 있다고 아는** 그 차량 사본의 `value` 글자」를 담는다.
+   `{ 차량id: 'value 글자' }` — 이 값과 같으면 **안 쓴다**.
+   ★★ **업체가 바뀌면 반드시 버린다** — 안 버리면 A 업체 사본과 같다고 보고 B 업체 사본을
+     **안 쓴다**(남의 «회원» 이 그대로 남는다 · v286 가 겪은 그 꼴). 버리는 자리는 **둘**이고
+     다른 기준본과 **같은 자리**다: `baseOrgGuard()`(같은 탭에서 계정만 바꿈) ·
+     `csQueueReset()`(로그아웃·도우미 차량 바뀜). */
+var _cdBase = {};
+/* 차량 사본을 **바뀐 차량만** 다시 쓴다 (v329 · 79-G ②).
+   v328 까지는 **조건 없이 전 차량**을 썼다(`updatedAt: Date.now()` 라 값이 같아도 늘 달랐다).
+   그래서 **관리자가 들어올 때마다** 쓰기 = 차량 수가 들고, 더 큰 쪽은 **기사 폰**이었다 —
+   기사는 `carData/{내 차량}` 리스너를 붙이고 있어 바뀐 것이 없어도 **명단 전체를 다시
+   내려받았다**(검토회신 ② · 소스로 확인).
+   ★ 비교는 **`value` 만** 한다 — `updatedAt` 은 늘 달라서 비교에 넣으면 뜻이 없다.
+   ★ **문서가 아예 없으면 만든다** — v274 의 「옛 업체에 사본을 만들어 준다」는 뜻 그대로다.
+   ★ 기준본이 없는 차량이 하나라도 있으면 **서버 목록을 한 번 읽어** 채운다
+     (그 읽기는 전부터 「없어진 차량 치우기」가 하던 것이다 — **읽기는 늘지 않는다**).
    없어진 차량의 문서는 **지운다** — 안 지우면 그 차량 기사가 옛 명단을 계속 읽는다. */
 async function rebuildCarData(){
   try{
@@ -863,25 +878,48 @@ async function rebuildCarData(){
     if(typeof okToWriteNow==='function' && !okToWriteNow()) return;
     if(!window._db || !window._firestore) return;
     var { doc, setDoc, deleteDoc, collection, getDocs } = window._firestore;
+    /* ★ 기준본이 **어느 업체 것인지**를 먼저 맞춘다(다른 기준본 다섯과 같은 한 자리) */
+    try{ if(typeof baseOrgGuard==='function') baseOrgGuard(); }catch(e){}
     var orgId = getFbOrgId();
-    var keep = {};
+    var keep = {}, seen = null;
+    /* 기준본에 없는 차량이 하나라도 있으면 **서버 목록을 한 번** 읽어 채운다.
+       ★ 못 읽으면 `seen = null` 로 두고 **전부 쓴다**(안전한 쪽 — 사본이 비는 것보다 낫다). */
+    var needRead = (cars||[]).some(function(c){ return _cdBase[String(c.id)] === undefined; });
+    if(needRead){
+      try{
+        var snap0 = await getDocs(collection(window._db,'orgs',orgId,'carData'));
+        seen = {};
+        snap0.forEach(function(d){
+          var v = d.data() || {};
+          seen[d.id] = 1;
+          if(_cdBase[d.id] === undefined && v.value !== undefined) _cdBase[d.id] = String(v.value);
+        });
+      }catch(e){ seen = null; console.log('차량 사본 목록 읽기 건너뜀:', e && e.message); }
+    }
+    var wrote = 0;
     for(var i=0;i<(cars||[]).length;i++){
       var cid = String(cars[i].id);
       keep[cid] = 1;
+      var want = JSON.stringify(carDataDocFor(cid));
+      /* 서버에 **그 값 그대로** 있으면 안 쓴다 — 기사 폰이 괜히 다시 내려받지 않게 */
+      if(_cdBase[cid] === want) continue;
       await setDoc(doc(window._db,'orgs',orgId,'carData',cid),
-        { value: JSON.stringify(carDataDocFor(cid)), updatedAt: Date.now() });
+        { value: want, updatedAt: Date.now() });
+      _cdBase[cid] = want;
+      wrote++;
     }
-    /* 없어진 차량 문서 치우기 */
+    /* 없어진 차량 문서 치우기 — 위에서 읽은 목록이 있으면 그것을, 없으면 **기준본 키**를 본다
+       (그래서 회차 중에 차량을 지워도 그 사본이 치워진다 · 읽기를 또 하지 않는다) */
     try{
-      var snap = await getDocs(collection(window._db,'orgs',orgId,'carData'));
-      var stale = [];
-      snap.forEach(function(d){ if(!keep[d.id]) stale.push(d.id); });
+      var ids = seen ? Object.keys(seen) : Object.keys(_cdBase);
+      var stale = ids.filter(function(k){ return !keep[k]; });
       for(var j=0;j<stale.length;j++){
         await deleteDoc(doc(window._db,'orgs',orgId,'carData',stale[j]));
+        delete _cdBase[stale[j]];
       }
       if(stale.length) console.log('없어진 차량 사본 지움:', stale.join(','));
     }catch(e){ console.log('옛 차량 사본 치우기 건너뜀:', e && e.message); }
-    console.log('차량별 사본(carData) 갱신:', Object.keys(keep).length + '대');
+    console.log('차량별 사본(carData) — 쓴 차량 ' + fmtNum(wrote) + '대 / 전체 ' + fmtNum(Object.keys(keep).length) + '대');
   }catch(e){ console.log('차량별 사본 만들기 실패(건너뜀):', e && e.message); }
 }
 /* 기사가 자기 차량 사본 하나를 읽는다 (없으면 null — 화면은 지금 값을 그대로 쓴다) */
@@ -1361,6 +1399,9 @@ function baseOrgGuard(){
   try{ _csBase = {}; _csFlight = {}; }catch(e){}
   try{ _saBase = null; _saFlight = null; }catch(e){}
   try{ _atBase = { attendance: null, attendanceTime: null }; }catch(e){}
+  /* ★★ v329(79-G ②): 차량 사본 기준본도 버린다 — 안 버리면 **A 업체 사본과 같다고 보고
+     B 업체 사본을 안 쓴다**(기사 폰에 남의 «회원» 이 그대로 남는다 · v286 와 같은 꼴). */
+  try{ _cdBase = {}; }catch(e){}
   _baseOrg = org;
   return org;
 }
@@ -2035,6 +2076,9 @@ function csQueueReset(){
   MAP_KEYS.forEach(function(k){ _mpBase[k] = null; _mpFlight[k] = null;
                                 _mpSaving[k] = false; _mpAgain[k] = false; });
   _atBase = { attendance: null, attendanceTime: null };   /* v317: 출석 기준본도 */
+  /* ★★ v329(79-G ②): 차량 사본 기준본도 버린다 — 안 버리면 다음 사람·다음 업체에서
+     「이미 그 값이 서버에 있다」고 보고 **사본을 안 써서** 기사 폰에 옛 명단이 남는다. */
+  _cdBase = {};
   _baseOrg = '';                             /* 기준본이 어느 업체 것인지도 잊는다 */
 }
 
@@ -6851,7 +6895,7 @@ var HELP_QA=[
   {role:'all', keys:['천단위','쉼표','콤마','숫자','금액표시'], t:'숫자에 쉼표(천단위)',
    a:'1. <b>금액·수량·km·인원·건수</b>처럼 「양」을 나타내는 숫자는 <b>어디서나 천단위 쉼표</b>로 보여요 (v301) — 화면·카드·표·인쇄·PDF·엑셀 모두요\n2. <b>입력할 때도</b> 쉼표가 저절로 붙어요 — 「1234567」을 치면 <b>1,234,567</b>. 저장되는 값은 숫자라 계산·합계가 그대로 돼요\n3. <b>번호에는 안 붙어요</b> — 출석 PIN·전화번호·사업자번호·계좌번호·차량번호·업체 번호·출석기기 코드·송장번호·연도·날짜는 적은 그대로예요 (쉼표가 들어가면 뜻이 달라지니까요)\n4. 소수가 있는 칸(주유 <b>리터</b>·보험 <b>요율</b>·출퇴근 <b>거리</b>)은 입력할 때 쉼표를 붙이지 않아요 — 소수점이 깨지지 않게요. 보여 줄 때는 쉼표가 붙어요 (예: 1,234.5L)\n5. <b>엑셀</b>로 내보낸 숫자도 쉼표로 보이지만 <b>숫자 칸</b>이라 엑셀에서 합계·평균이 그대로 돼요'},
   {role:'admin', keys:['엑셀','업로드','일괄','양식','다운','내려받기'], t:'엑셀 일괄 업로드·데이터 다운',
-   a:'1. 관리 → «회원» 탭 → 「📊 엑셀 업로드」\n2. 「📥 샘플 양식 다운로드」로 양식을 받아 작성\n3. 업로드하면 주소가 자동으로 좌표로 바뀌어요\n4. 주소를 못 찾은 이름이 경고로 나오면 → 수정에서 「주소 검색」으로 다시 등록\n5. 「⬇ 데이터 다운」은 지금 «회원» 목록을 샘플 양식과 같은 칸으로 내려받아요 — 고쳐서 그대로 다시 업로드할 수 있어요\n6. 학원·공공 양식에 <b>「하원 차량」</b> 칸이 생겼어요 — 비우면 「등원과 같음」이에요. <b>옛 엑셀(그 칸이 없는 파일)도 그대로 올라가요</b>\n7. 학원·공공 양식 <b>맨 끝</b>에 <b>「요일별설정」</b> 칸이 있어요 (v325) — 보기: <b>화&gt;코스:5~6시반|등원차:2호차|하차:행복아파트 101동 ; 목&gt;하차:할머니집</b>\n7-1. 요일은 세미콜론(;) 으로, 항목은 세로줄(|) 로 나눠요 · 항목은 <b>코스·등원차·하원차·픽업·하차</b> 다섯이고 <b>안 적은 항목은 기본과 같음</b>이에요\n7-2. 차량·코스는 <b>이름</b>으로 적어요 (「2호차」·「5~6시반」) — <b>없는 이름</b>이거나 <b>장소 위치를 못 찾으면</b> 그 줄은 <b>올리지 않고</b> 까닭을 알려 드려요 (조용히 기본으로 넘기지 않아요)\n7-3. 「⬇ 데이터 다운」에도 같은 칸으로 내려가요 — 내려받아 고쳐 그대로 다시 올릴 수 있어요. <b>「하차장소」 칸도 함께 내려가요</b> (v325 전에는 빠져 있어서 다시 올리면 하차 장소가 사라졌어요)'},
+   a:'1. 관리 → «회원» 탭 → 「📊 엑셀 업로드」\n2. 「📥 샘플 양식 다운로드」로 양식을 받아 작성\n3. 업로드하면 주소가 자동으로 좌표로 바뀌어요\n4. 주소를 못 찾은 이름이 경고로 나오면 → 수정에서 「주소 검색」으로 다시 등록\n4-1. 못 찾은 분은 <b>줄은 올라가고 위치만 비어요</b> (v329) — 운행 카드에 <b>「⚠ 위치 확인 필요」</b>로 보이고 「🔀 최적화」·T맵에서 빠져요. 전에는 <b>학원·센터 좌표를 대신 넣어</b> 지도가 멀쩡해 보였는데, 그러면 기사가 엉뚱한 곳으로 갔어요\n5. 「⬇ 데이터 다운」은 지금 «회원» 목록을 샘플 양식과 같은 칸으로 내려받아요 — 고쳐서 그대로 다시 업로드할 수 있어요\n6. 학원·공공 양식에 <b>「하원 차량」</b> 칸이 생겼어요 — 비우면 「등원과 같음」이에요. <b>옛 엑셀(그 칸이 없는 파일)도 그대로 올라가요</b>\n7. 학원·공공 양식 <b>맨 끝</b>에 <b>「요일별설정」</b> 칸이 있어요 (v325) — 보기: <b>화&gt;코스:5~6시반|등원차:2호차|하차:행복아파트 101동 ; 목&gt;하차:할머니집</b>\n7-1. 요일은 세미콜론(;) 으로, 항목은 세로줄(|) 로 나눠요 · 항목은 <b>코스·등원차·하원차·픽업·하차</b> 다섯이고 <b>안 적은 항목은 기본과 같음</b>이에요\n7-2. 차량·코스는 <b>이름</b>으로 적어요 (「2호차」·「5~6시반」) — <b>없는 이름</b>이거나 <b>장소 위치를 못 찾으면</b> 그 줄은 <b>올리지 않고</b> 까닭을 알려 드려요 (조용히 기본으로 넘기지 않아요)\n7-3. 「⬇ 데이터 다운」에도 같은 칸으로 내려가요 — 내려받아 고쳐 그대로 다시 올릴 수 있어요. <b>「하차장소」 칸도 함께 내려가요</b> (v325 전에는 빠져 있어서 다시 올리면 하차 장소가 사라졌어요)'},
   {role:'admin', keys:['주소','검색','좌표','위치'], t:'주소 검색 요령',
    a:'1. 건물명 또는 도로명+번지까지 입력하세요 (예: 유원아파트 5동)\n2. 기관에서 가까운 곳이 먼저 나와요\n3. 카카오 지도에 없는 곳은 네이버 결과로 보조 검색돼요'},
   {role:'all', keys:['최적화','코스','경로','순서'], t:'코스 최적화',
@@ -6871,7 +6915,7 @@ var HELP_QA=[
   {role:'admin', keys:['정산','월말','미수'], t:'월말/수납 정산',
    a:'물류: 거래명세서 → 「📊 월말 정산」 — 거래처별 매출·입금·미수·매입 + 엑셀\n학원·공공: 수납 → 「📊 월 수납 정산」 — 청구·납부·미납·수납률 + 엑셀'},
   {role:'admin', keys:['알림장','공지','알림톡','발송','사진'], t:'«알림장» 보내기',
-   a:'1. 관리자 → 「📝 «알림장»」 탭 (택배 업종에는 이 탭이 없어요)\n2. 「👥 «회원» 선택」을 눌러 받는 대상을 고르세요 — «회원» 검색(쉼표로 여러 명/곳 — 업종에 맞는 보기가 칸에 나와요) 후 「적용」, 전체에 보내려면 「📢 전체 선택」\n3. 내용을 쓰고 「📷 사진 첨부 (최대 2장)」로 사진도 넣을 수 있어요\n4. 「💾 «알림장» 기록 저장」 → 아래 「📋 «알림장» 기록」 목록에 쌓여요\n5. 목록의 「📩 문자 보내기」를 눌러야 그때 발송돼요 (보낸 뒤에는 「📩 다시 보내기」)\n6. 등록된 연락처 1·2번으로 모두 나가요. <b>사진이 있으면 「▶ «알림장» 보기:」 주소 한 줄</b>이 붙고, 그 주소를 누르면 내용과 사진을 함께 봐요 (v311) — 전에는 긴 사진 주소가 줄줄이 붙어 문자가 길었어요\n6-1. 그 주소는 <b>카톡 공유와 같은 링크</b>라 문자·카톡을 번갈아 보내도 <b>하나만</b> 만들어져요. '+SHARE_DAYS+'일 뒤 자동으로 만료되고, 내용을 고친 뒤 다시 보내면 <b>새 링크</b>가 만들어져요\n6-2. <b>문자에는 그림 글자(이모지)를 넣지 않아요</b> (v311) — 문자는 그림 글자를 싣지 못해 「?」로 깨져 보여서, 「-」·「▶」 같은 기호로 바꿔 보냅니다. 카카오 알림톡·카톡 공유는 그대로 그림 글자가 나와요\n7. 발송은 문자(LMS)로 나가요 — 카카오 알림톡은 하차·납품·PIN 체크인 알림에 쓰여요\n8. 문자 말고 카톡 공유도 돼요 — 목록의 「💬 카톡 공유」 (아래 「«알림장» 카톡으로 보내기」 참고)\n9. <b>사진은 저장과 같은 때만 올라가요</b> (v307) — 들어온 직후(자료를 불러오는 중)·이용 기간이 끝난 읽기 전용·둘러보기에서는 <b>올리지 않고</b> 왜 안 됐는지 알려 드려요. 몇 초 뒤 다시 누르시면 됩니다 (전에는 둘러보기 사진도 실제로 올라갔어요)\n10. <b>사진도 업체별로 따로 보관돼요</b> (v308) — 올린 사진은 그 업체 폴더에만 들어가고, 다른 업체는 그 폴더에 <b>올리거나 지울 수 없어요</b>. 문자로 보낸 사진 주소는 종전처럼 받는 분이 바로 열어 볼 수 있어요 (v307 이전에 올린 사진도 그대로 열려요)'},
+   a:'1. 관리자 → 「📝 «알림장»」 탭 (택배 업종에는 이 탭이 없어요)\n2. 「👥 «회원» 선택」을 눌러 받는 대상을 고르세요 — «회원» 검색(쉼표로 여러 명/곳 — 업종에 맞는 보기가 칸에 나와요) 후 「적용」, 전체에 보내려면 「📢 전체 선택」\n3. 내용을 쓰고 「📷 사진 첨부 (최대 2장)」로 사진도 넣을 수 있어요\n4. 「💾 «알림장» 기록 저장」 → 아래 「📋 «알림장» 기록」 목록에 쌓여요\n5. 목록의 「📩 문자 보내기」를 눌러야 그때 발송돼요 (보낸 뒤에는 「📩 다시 보내기」)\n5-1. <b>오늘 이미 보낸 «알림장» 을 또 누르면 한 번 물어요</b> (v329) — 「오늘 이미 보냈어요 — 또 보낼까요?」. 「취소」를 누르면 <b>아무것도 안 나가요</b>. 일부러 다시 보내는 것은 그대로 됩니다 (실수로 두 번 눌러 «학부모» 가 같은 글을 두 번 받는 일을 막으려는 거예요)\n6. 등록된 연락처 1·2번으로 모두 나가요. <b>사진이 있으면 「▶ «알림장» 보기:」 주소 한 줄</b>이 붙고, 그 주소를 누르면 내용과 사진을 함께 봐요 (v311) — 전에는 긴 사진 주소가 줄줄이 붙어 문자가 길었어요\n6-1. 그 주소는 <b>카톡 공유와 같은 링크</b>라 문자·카톡을 번갈아 보내도 <b>하나만</b> 만들어져요. '+SHARE_DAYS+'일 뒤 자동으로 만료되고, 내용을 고친 뒤 다시 보내면 <b>새 링크</b>가 만들어져요\n6-2. <b>문자에는 그림 글자(이모지)를 넣지 않아요</b> (v311) — 문자는 그림 글자를 싣지 못해 「?」로 깨져 보여서, 「-」·「▶」 같은 기호로 바꿔 보냅니다. 카카오 알림톡·카톡 공유는 그대로 그림 글자가 나와요\n7. 발송은 문자(LMS)로 나가요 — 카카오 알림톡은 하차·납품·PIN 체크인 알림에 쓰여요\n8. 문자 말고 카톡 공유도 돼요 — 목록의 「💬 카톡 공유」 (아래 「«알림장» 카톡으로 보내기」 참고)\n9. <b>사진은 저장과 같은 때만 올라가요</b> (v307) — 들어온 직후(자료를 불러오는 중)·이용 기간이 끝난 읽기 전용·둘러보기에서는 <b>올리지 않고</b> 왜 안 됐는지 알려 드려요. 몇 초 뒤 다시 누르시면 됩니다 (전에는 둘러보기 사진도 실제로 올라갔어요)\n10. <b>사진도 업체별로 따로 보관돼요</b> (v308) — 올린 사진은 그 업체 폴더에만 들어가고, 다른 업체는 그 폴더에 <b>올리거나 지울 수 없어요</b>. 문자로 보낸 사진 주소는 종전처럼 받는 분이 바로 열어 볼 수 있어요 (v307 이전에 올린 사진도 그대로 열려요)'},
   {role:'admin', keys:['알림장카톡','카톡공유','카톡','알림장공유','공유링크'], t:'«알림장» 카톡으로 보내기',
    a:'1. 관리자 → 「📝 «알림장»」 탭 → 아래 「📋 «알림장» 기록」 목록에서 「💬 카톡 공유」를 누르세요 (「📩 문자 보내기」 옆이에요)\n2. 확인창에 작성일·사진 장수·내용 앞부분이 보여요 — 「💬 카톡으로 보내기」를 누르면 카카오톡이 열려 친구·대화방을 고를 수 있어요\n3. 휴대폰이면 공유창이 떠요. 컴퓨터면 「🔗 링크 복사」로 복사해 카톡에 붙여넣으면 돼요\n4. 받는 분은 앱에 가입하지 않아도 링크만 열면 내용과 사진을 보고 그 화면에서 인쇄·PDF 저장을 할 수 있어요\n5. 링크에는 내용·사진·작성일과 기관 이름만 담겨요 — 받는 대상 «회원» 이름·연락처는 들어가지 않아요\n6. 링크는 30일 뒤 자동으로 만료돼요. 보낸 뒤 앱에서 내용을 고쳐도 이미 보낸 링크는 바뀌지 않아요\n7. 공유창을 열면 목록에 「💬 카톡 공유함」이 붙어요 — 카카오는 실제로 보냈는지를 앱에 알려주지 않아서 「보냈다」가 아니라 「공유창을 열었다」는 뜻이에요 (문자 「발송됨」과는 별개예요)\n8. 사진은 한 번 올리면 주소를 기억해 둬요 — 문자·카톡을 여러 번 보내도 같은 사진을 다시 올리지 않아요 (사진을 바꿔 수정 저장하면 다음에 새로 올려요)\n9. <b>공유 화면의 제목도 업종 용어로 나와요</b> (v309) — 물류는 「공지」, 학원·공공·택배는 「알림장」이에요. v309 이전에 보낸 링크는 「알림장」으로 그대로 보여요'},
   {role:'admin', keys:['출결','체크인','출석','결석','중복','두 번','또 눌'], t:'«출결» 체크인 (PIN)',
@@ -6929,7 +6973,7 @@ var HELP_QA=[
   {role:'admin', keys:['현황','대시보드','통계'], t:'현황(대시보드) 보는 법',
    a:'1. 관리자 → 「📊 현황」 탭\n2. 위 카드: 전체 «회원» · 오늘 «출석» · 차량별 오늘 인원 — 카드를 누르면 명단이 아래에 펼쳐져요\n3. 「오늘 «출석률»」 막대와 차량별 진행 막대로 한눈에 확인해요\n4. 「💰 정부 지원사업」 카드를 누르면 공고 목록이 열려요\n5. 「📑 서류·인증 도움」에는 자주 쓰는 정부 사이트 바로가기가 있어요'},
   {role:'admin', keys:['차량','호차','기사','배정','차량번호','차종'], t:'차량 등록·기사 배정',
-   a:'1. 관리자 → 차량관리 탭 → 「＋ 차량 추가」 (지울 땐 「🗑 현재 차량 삭제」)\n2. 위쪽 호차 단추로 차량을 바꿔 가며 관리해요\n3. 차량 카드에 기사명 · 연락처 · 차량번호 · 차종 · 출퇴근 거리(km/일) · 시급 · 식대 · 공제방식을 넣어요\n4. 차종·출퇴근 거리는 운행기록부에, 시급·식대·공제는 급여 계산에 쓰여요\n5. 기사 PIN 은 그 아래 「🔢 기사 로그인 (PIN)」 칸에서 정해요 — PIN 은 서버에만 보관돼서 화면에 값이 보이지 않아요 (「PIN 설정됨 ✓」로만 나와요)\n6. 아래 「배정된 «회원»」에서 이 차량이 도는 «회원»을 넣고 뺄 수 있어요\n7. <b>학원·공공은 등원·하원을 따로 배정해요</b> — 「추가」 위의 「넣을 때: 둘 다 / 등원만 / 하원만」을 고른 뒤 이름을 누르세요 (기본은 「둘 다」)\n8. 하원만 이 차량인 «회원»은 초록 <b>「하원」</b> 띠와 등원 차량 이름이 함께 보여요 — 「하원 해제」로 되돌려요\n9. 등원·하원이 둘 다 이 차량이면 「등원 해제」(하원은 이 차량에 남겨요) · 「전체 해제」를 고를 수 있어요\n9-1. <b>동승 도우미</b>(학원·공공) — 차량 카드 아래 「🧑‍🤝‍🧑 동승 도우미」에서 그 차에 함께 타는 <b>직원</b>을 고를 수 있어요. 한 차량에 한 명이고, PIN 이 있는 직원만 고를 수 있어요\n9-2. 고른 도우미는 <b>자기 직원 PIN</b> 으로 「🚐 기사 로그인」에 들어와 그 차량 운행 화면을 봐요 — 배정을 바꾸면 도우미 화면도 <b>바로</b> 따라가고, 떼면 그 자리에서 자료가 막혀요\n10. 배정은 <b>관리자만</b> 바꿔요 — 기사 화면에는 바꾸는 길이 없어요. 운행 중에 바꾸면 기사 화면에 바로 반영돼요\n11. 기사 PIN은 차량마다 달라야 해요 — 겹치면 서버가 알려 줘요\n12. <b>차량을 지울 때는 서버에서 먼저 정리해요</b> (v303) — 그 차량의 <b>기사 PIN·묶인 기기·동승 도우미 배정</b>을 서버에서 지운 뒤에 차량이 사라져요. 그래야 지운 차량의 기사가 그 PIN 으로 더는 로그인할 수 없어요\n12-1. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 알려 드려요 — 차량은 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요 (이용 기간이 끝난 업체도 막혀요)\n12-2. <b>연결된 것이 있으면 먼저 해제해 달라고 알려 드려요</b> (v304) — ① 이 차량에 배정된 «회원» 이 있으면 「배정된 «회원» N명의 차량을 먼저 바꿔 주세요」 ② 동승 도우미가 있으면 「동승 도우미 ○○ 배정을 먼저 해제해 주세요」. 전에는 말없이 비웠는데, 어디를 고쳐야 하는지 보이도록 바꿨어요\n12-3. <b>지나간 기록은 막지 않아요</b> — «출결»·수납·급여·차계부·운행기록은 그대로 남고 삭제를 막지 않아요\n12-4. <b>요일별로만 이 차를 쓰는 분은 막지 않고</b>, 지울 때 그 <b>요일별 칸만 비워</b> 기본으로 돌려요 (v326) — 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요\n13. 배정 목록에 <b>「📅 요일별」 띠</b>로 보이는 분은 그 차를 <b>그 요일에만</b> 타요 — 그 줄에는 해제 단추가 없어요 (요일별은 «회원» 수정 창에서만 고쳐요)'},
+   a:'1. 관리자 → 차량관리 탭 → 「＋ 차량 추가」 (지울 땐 「🗑 현재 차량 삭제」)\n2. 위쪽 호차 단추로 차량을 바꿔 가며 관리해요 — 단추의 <b>( )</b> 안 숫자는 <b>아래 「배정된 «회원»」 수와 같아요</b> (v329). 등원·하원·요일별 가운데 <b>어느 쪽이든</b> 이 차량인 분을 세요 (전에는 등원 차량만 세어 아래 목록과 숫자가 달랐어요)\n3. 차량 카드에 기사명 · 연락처 · 차량번호 · 차종 · 출퇴근 거리(km/일) · 시급 · 식대 · 공제방식을 넣어요\n4. 차종·출퇴근 거리는 운행기록부에, 시급·식대·공제는 급여 계산에 쓰여요\n5. 기사 PIN 은 그 아래 「🔢 기사 로그인 (PIN)」 칸에서 정해요 — PIN 은 서버에만 보관돼서 화면에 값이 보이지 않아요 (「PIN 설정됨 ✓」로만 나와요)\n6. 아래 「배정된 «회원»」에서 이 차량이 도는 «회원»을 넣고 뺄 수 있어요\n7. <b>학원·공공은 등원·하원을 따로 배정해요</b> — 「추가」 위의 「넣을 때: 둘 다 / 등원만 / 하원만」을 고른 뒤 이름을 누르세요 (기본은 「둘 다」)\n8. 하원만 이 차량인 «회원»은 초록 <b>「하원」</b> 띠와 등원 차량 이름이 함께 보여요 — 「하원 해제」로 되돌려요\n9. 등원·하원이 둘 다 이 차량이면 「등원 해제」(하원은 이 차량에 남겨요) · 「전체 해제」를 고를 수 있어요\n9-1. <b>동승 도우미</b>(학원·공공) — 차량 카드 아래 「🧑‍🤝‍🧑 동승 도우미」에서 그 차에 함께 타는 <b>직원</b>을 고를 수 있어요. 한 차량에 한 명이고, PIN 이 있는 직원만 고를 수 있어요\n9-2. 고른 도우미는 <b>자기 직원 PIN</b> 으로 「🚐 기사 로그인」에 들어와 그 차량 운행 화면을 봐요 — 배정을 바꾸면 도우미 화면도 <b>바로</b> 따라가고, 떼면 그 자리에서 자료가 막혀요\n10. 배정은 <b>관리자만</b> 바꿔요 — 기사 화면에는 바꾸는 길이 없어요. 운행 중에 바꾸면 기사 화면에 바로 반영돼요\n11. 기사 PIN은 차량마다 달라야 해요 — 겹치면 서버가 알려 줘요\n12. <b>차량을 지울 때는 서버에서 먼저 정리해요</b> (v303) — 그 차량의 <b>기사 PIN·묶인 기기·동승 도우미 배정</b>을 서버에서 지운 뒤에 차량이 사라져요. 그래야 지운 차량의 기사가 그 PIN 으로 더는 로그인할 수 없어요\n12-1. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 알려 드려요 — 차량은 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요 (이용 기간이 끝난 업체도 막혀요)\n12-2. <b>연결된 것이 있으면 먼저 해제해 달라고 알려 드려요</b> (v304) — ① 이 차량에 배정된 «회원» 이 있으면 「배정된 «회원» N명의 차량을 먼저 바꿔 주세요」 ② 동승 도우미가 있으면 「동승 도우미 ○○ 배정을 먼저 해제해 주세요」. 전에는 말없이 비웠는데, 어디를 고쳐야 하는지 보이도록 바꿨어요\n12-3. <b>지나간 기록은 막지 않아요</b> — «출결»·수납·급여·차계부·운행기록은 그대로 남고 삭제를 막지 않아요\n12-4. <b>요일별로만 이 차를 쓰는 분은 막지 않고</b>, 지울 때 그 <b>요일별 칸만 비워</b> 기본으로 돌려요 (v326) — 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요\n13. 배정 목록에 <b>「📅 요일별」 띠</b>로 보이는 분은 그 차를 <b>그 요일에만</b> 타요 — 그 줄에는 해제 단추가 없어요 (요일별은 «회원» 수정 창에서만 고쳐요)'},
   /* v273 — 두 차량 칸. 학원·공공만 쓰는 기능이라 그 점을 먼저 적는다. */
   {role:'admin', keys:['하원알림','귀가','귀가알림','하원문자','귀가문자','하원알림보내기'], t:'하원(귀가) 알림 켜기·끄기',
    a:'1. 설정 탭 → 「사용자 정보」 → <b>「하원 알림 보내기」</b>를 켜 주세요 — <b>기본은 꺼져 있어요</b> (학원·공공만 보여요)\n2. 켜면 «출결» PIN 판·출석 전용 기기에서 <b>같은 날 두 번째 PIN</b> 을 누를 때 «학부모»에게 <b>귀가 알림톡</b>이 나가요\n3. <b>알림톡이 승인됐어요</b> (v321) — <b>알림톡으로 먼저</b> 가고, 알림톡이 안 되면 <b>문자로 다시</b> 보내요. 둘 다 안 되면 하원 시각은 그대로 기록되고 알림만 안 가요 (알림톡이 문자보다 건당 요금이 싸요)\n4. 출석하고 <b>30분</b>은 지나야 하원으로 쳐요 (실수로 두 번 누른 것이 하원이 되지 않게요)\n5. 기사 「하차 완료」와 <b>겹치면 하루 한 번</b>만 나가요 — 먼저 간 쪽이 그날의 알림이에요\n5-1. <b>이 설정을 꺼 두셨으면 하차 알림은 그대로 나가요</b> (v328) — 귀가 알림이 <b>실제로 나간 날</b>에만 하차 알림을 생략해요. (v327 까지는 PIN 을 누른 것만 보고 생략해서, 이 설정을 끈 업체에서는 <b>보호자가 아무 소식도 못 받았어요</b> — 고쳤어요)\n5-2. <b>🚶 혼자 하차</b>인 분과 <b>그날 다른 곳에 하차</b>하는 분은 귀가 알림이 갔어도 <b>하차 알림을 또</b> 보내요 (마중이 없을 수 있으니까요)\n6. 꺼 두면 <b>하원 시각은 그대로 기록</b>되고 알림톡·문자만 안 나가요 («출결» 화면·엑셀에서 보실 수 있어요)\n7. 받는 번호는 출석 알림과 같아요 — «회원» 등록 화면의 연락처·비상연락처, <b>명부에 있는 번호만</b>으로 나가요'},
@@ -6941,7 +6985,7 @@ var HELP_QA=[
   {role:'all', keys:['혼자하차','혼자','마중','마중없음','보호자없이'], t:'🚶 혼자 하차 (마중 없음)',
    a:'1. <b>「🚶 혼자 하차」</b>는 «학부모» 마중 없이 <b>혼자 내리는</b> 분을 표시해 두는 칸이에요 (학원·공공만)\n2. «회원»관리 → 수정 → 요일별 줄 아래 <b>☑ 🚶 혼자 하차 (보호자 마중 없음)</b>를 켜 주세요 — <b>기본은 꺼져 있어요</b>\n3. 켜면 명단·상세에 <b>🚶</b> 가 붙고, <b>기사 하차 카드에도 🚶</b> 한 글자로 보여요 (단추가 아니에요)\n4. 그날 <b>기본과 다른 곳에 하차</b>하는 분도 하차 카드에 🚶 가 붙어요 — 둘 다 「마중이 없을 수 있어요」라는 뜻이에요\n5. <b>하차 알림이 늘 나가요</b> (v328) — 그날 귀가(하원) 알림이 이미 갔더라도, 🚶 인 분과 <b>그날 다른 곳에 하차</b>하는 분에게는 기사 「🏠 하차완료」 알림을 <b>또</b> 보내요 (마중이 없을 수 있으니 꼭 알려 드려야 해요)\n6. 보통 하차하는 분은 그날 귀가 알림이 <b>실제로 나갔으면</b> 하차 알림을 생략해요 (같은 소식을 두 번 받지 않게요)'},
   {role:'driver', keys:['요일탭','요일단추','다른요일','오늘아닌','꺼져','안눌려','안눌러져','보내기꺼짐','완료안돼'], t:'다른 요일을 보면 보내기·완료가 꺼져요',
-   a:'1. 운행 화면 맨 위 <b>요일 단추</b>(월~일)로 그 요일 명단을 미리 볼 수 있어요\n2. 요일을 바꾸면 <b>그 요일의 «회원»·차량·반·장소</b>로 바뀌어요 — 요일마다 다른 분이 있으면 그날만 나와요\n3. <b>오늘이 아닌 요일을 보고 있으면 보내기·완료가 꺼져요</b> — 위에 「⚠ 오늘(○요일)이 아니어서 보내기·완료는 꺼져 있어요 — 보기만 됩니다」가 떠요\n4. 까닭은 <b>어제·내일 명단으로 알림이 나가면 되돌릴 수 없어서</b>예요\n5. 꺼지는 것 — 「🚐 곧도착」·「🏠 하차완료」·「🚚 납품완료(배송완료)」·「📩 출발 알림」. 눌러도 「오늘(○요일)만 보낼 수 있어요」만 떠요\n6. <b>보기는 그대로 돼요</b> — 명단·주소·「🔀 최적화」·「T맵 출발 →」은 다른 요일에도 됩니다\n7. 오늘 요일로 돌아오면 바로 다시 보낼 수 있어요 (네 업종 모두 같아요)'},
+   a:'1. 운행 화면 맨 위 <b>요일 단추</b>(월~일)로 그 요일 명단을 미리 볼 수 있어요\n2. 요일을 바꾸면 <b>그 요일의 «회원»·차량·반·장소</b>로 바뀌어요 — 요일마다 다른 분이 있으면 그날만 나와요\n3. <b>오늘이 아닌 요일을 보고 있으면 보내기·완료가 꺼져요</b> — 위에 「⚠ 오늘(○요일)이 아니어서 보내기·완료는 꺼져 있어요 — 보기만 됩니다」가 떠요\n4. 까닭은 <b>어제·내일 명단으로 알림이 나가면 되돌릴 수 없어서</b>예요\n5. 꺼지는 것 — 「🚐 곧도착」·「🏠 하차완료」·「🚚 납품완료(배송완료)」·「📩 출발 알림」. 눌러도 「오늘(○요일)만 보낼 수 있어요」만 떠요\n5-1. <b>카드의 동그란 탑승/완료 단추도 꺼져요</b> (v329) — 눌러도 「오늘(○요일)만 바꿀 수 있어요」만 떠요. 까닭은 탑승 표시가 <b>오늘 타는 차량에 기록</b>되기 때문이에요 — 다른 요일에 눌러 두면 그 요일 기사에게는 안 보여요\n6. <b>보기는 그대로 돼요</b> — 명단·주소·「🔀 최적화」·「T맵 출발 →」은 다른 요일에도 됩니다\n7. 오늘 요일로 돌아오면 바로 다시 보낼 수 있어요 (네 업종 모두 같아요)'},
   {role:'admin', keys:['노선','운행시각','출발시간','도착시간'], t:'코스(노선) 추가·운행 시각',
    a:'1. 관리자 → 스케줄 탭 (물류·택배는 이 자리가 「배송현황」이라 화면이 달라요)\n2. 「코스 운행 시각」에서 코스마다 출발·도착 시각을 넣어요\n3. 「코스 추가/삭제」로 코스를 늘리거나 줄여요\n4. «회원» 등록 화면에서 각자 어느 코스인지 골라 주면 돼요\n5. <b>코스를 지울 때 그 코스를 쓰는 «회원»이 있으면 막아 드려요</b> (v305) — 「이 코스에 «회원» N명이 있어요. 먼저 코스를 바꿔 주세요」가 떠요. 그분들 코스를 다른 코스로 바꾸신 뒤에 지워 주세요 (전에는 그냥 지워져서 «회원» 카드의 코스 이름이 빈칸이 됐어요)\n6. 이 화면은 <b>고친 뒤 맨 아래 「저장」을 눌러야</b> 서버에 반영돼요 — 코스를 지우고 저장을 안 누르면 그대로예요\n7. <b>「코스 없는 «회원» N명」 줄이 보이면</b> (v306) 예전에 코스를 지우면서 코스가 끊긴 분들이에요 — «회원» 수정 창을 열면 코스 칸이 <b>「코스 없음」</b>으로 보이니 거기서 코스를 골라 주세요\n7-1. 앱이 <b>대신 다른 코스로 옮기지는 않아요</b> — 어느 코스인지는 직접 고르셔야 해요. 명단에서도 「코스 없음」으로 보여요 (v305 까지는 빈칸이라 왜 비었는지 알 수 없었어요)\n8. <b>요일별로만 그 코스를 쓰는 분은 막지 않아요</b> (v326) — 지울 때 그 <b>요일별 칸만 비워</b> 기본 코스로 돌려요. 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요'},
   /* ★ v327(79-D): `요일별` 키를 **`요일별배송`** 으로 좁혔다 — 그 글자가 새 문답
@@ -7433,9 +7477,11 @@ function viewingToday(){ return String(currentDay)===todayDay(); }
    왜 — 요일 탭으로 어제·내일 명단을 열 수 있고, 그 명단으로 알림이 나가면 **되돌릴 수 없다**.
    보기(명단·지도·최적화·티맵)는 **그대로 된다** — 막는 것은 「나가는 것」과 「완료 기록」뿐이다.
    ★ 서버도 **KST 오늘**로 다시 막는다(79-E) — 화면 판정만으로는 폰 시계를 믿는 셈이 된다. */
-function notTodayBlocked(){
+/* ★ v329(79-G ①): 움직임마다 **말이 달라야 한다** — 보내기는 「보낼」, 토글은 「바꿀」.
+   인자를 안 주면 **v326 과 같은 글**이다(보내기 다섯 자리는 한 글자도 안 바뀌었다). */
+function notTodayBlocked(what){
   if(viewingToday()) return false;
-  showToast('오늘('+todayDay()+'요일)만 보낼 수 있어요');
+  showToast('오늘('+todayDay()+'요일)만 '+(what||'보낼')+' 수 있어요');
   return true;
 }
 /* 그 «회원» 의 그 요일 칸 — 없으면 null (학원·공공이 아니면 **늘** null) */
@@ -8191,11 +8237,11 @@ function renderDrive(){
           </div>
           ${(_logiDrive||getBizType()==='delivery')&&s.phone?`<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;">${_done
             ?`<span style="font-size:12px;color:#98A2B3;background:#F2F4F7;border:1px solid #EAECF0;border-radius:8px;padding:6px 13px;font-weight:700;">✔ ${getBizType()==='delivery'?'배송 완료됨':'납품 완료됨'}</span>`
-            :`<span onclick="event.stopPropagation();sendDeliveryDone(${s.id})" style="display:inline-flex;align-items:center;justify-content:center;font-size:16px;${_offDim}background:#FEE500;border:1px solid #F5DC00;border-radius:8px;padding:5px 10px;cursor:pointer;">💬</span><span onclick="event.stopPropagation();sendDeliveryDone(${s.id})" style="font-size:12px;${_offDim}color:#7C3AED;background:#F4EBFF;border:1px solid #D9C7FB;border-radius:8px;padding:6px 13px;cursor:pointer;font-weight:700;">🚚 ${getBizType()==='delivery'?'배송완료':'납품완료'}</span>`
+            :`<span onclick="event.stopPropagation();sendDeliveryDone(${s.id})" style="display:inline-flex;align-items:center;justify-content:center;font-size:16px;${_offDim}background:var(--kakao);border:1px solid #F5DC00;border-radius:8px;padding:5px 10px;cursor:pointer;">💬</span><span onclick="event.stopPropagation();sendDeliveryDone(${s.id})" style="font-size:12px;${_offDim}color:#7C3AED;background:#F4EBFF;border:1px solid #D9C7FB;border-radius:8px;padding:6px 13px;cursor:pointer;font-weight:700;">🚚 ${getBizType()==='delivery'?'배송완료':'납품완료'}</span>`
           }</div>`:''}
           ${_drop&&s.phone?`<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;">${_done
             ?`<span style="font-size:12px;color:#98A2B3;background:#F2F4F7;border:1px solid #EAECF0;border-radius:8px;padding:6px 13px;font-weight:700;">✔ 하차 완료됨</span>`
-            :`<span onclick="event.stopPropagation();sendDropoffDone(${s.id})" style="display:inline-flex;align-items:center;justify-content:center;font-size:16px;${_offDim}background:#FEE500;border:1px solid #F5DC00;border-radius:8px;padding:5px 10px;cursor:pointer;">💬</span><span onclick="event.stopPropagation();sendDropoffDone(${s.id})" style="font-size:12px;${_offDim}color:#fff;background:#12B76A;border:none;border-radius:8px;padding:6px 13px;cursor:pointer;font-weight:700;">🏠 하차완료</span>`
+            :`<span onclick="event.stopPropagation();sendDropoffDone(${s.id})" style="display:inline-flex;align-items:center;justify-content:center;font-size:16px;${_offDim}background:var(--kakao);border:1px solid #F5DC00;border-radius:8px;padding:5px 10px;cursor:pointer;">💬</span><span onclick="event.stopPropagation();sendDropoffDone(${s.id})" style="font-size:12px;${_offDim}color:#fff;background:#12B76A;border:none;border-radius:8px;padding:6px 13px;cursor:pointer;font-weight:700;">🏠 하차완료</span>`
           }</div>`:''}
           <div style="font-size:10px;color:var(--gray-400);margin-top:3px;">${getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':(_drop?'하차 장소':'픽업 장소')}</div>
           <div class="card-location">${fullLoc(s)}${hasGeo(s)?'':`<span style="font-size:10px;font-weight:800;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:6px;padding:1px 5px;margin-left:5px;white-space:nowrap;">⚠ 위치 확인 필요</span>`}</div>
@@ -8212,7 +8258,14 @@ function renderDrive(){
 }
 
 /* 탑승·하차 토글 — v250부터 rideState 에 저장한다(members 는 건드리지 않는다) */
-function toggleStudent(mIdx){ if(isDropLeg()){ members[mIdx].offOn=(members[mIdx].offOn===false); } else { members[mIdx].on=!members[mIdx].on; } optimizedOrder=null;etaMap={};saveRideStateFromMembers();renderDrive();}
+/* ★★ v329(79-G ①): **오늘만** 바꾼다 — v326 은 「보내기·완료」만 막았고 토글은 열려 있었다.
+   왜 막나 — 탑승 상태(`ride`·`rideOff`)에는 **날짜 개념이 없고**, 저장되는 자리는
+   `_pickCarOf`·`_dropCarOf` = **오늘** 차량 문서다(79-C). 그래서 수요일 탭을 보며 누르면
+   화면은 수요일 명단인데 기록은 **오늘 차량 문서**로 들어가, 요일별로 차가 다른 «회원» 의
+   변화를 **그날 기사가 못 본다**(검토회신 ① · 소스로 확인).
+   ★ 보기는 그대로다 — 막는 것은 **쓰기**뿐이고 안내는 한 벌(`notTodayBlocked`)이 낸다.
+   ★ 요일별 탑승 상태 자체는 **따로 회차**다(⑫) — 자료 꼴이 바뀐다. */
+function toggleStudent(mIdx){ if(notTodayBlocked('바꿀')) return; if(isDropLeg()){ members[mIdx].offOn=(members[mIdx].offOn===false); } else { members[mIdx].on=!members[mIdx].on; } optimizedOrder=null;etaMap={};saveRideStateFromMembers();renderDrive();}
 
 // 운행 중 '곧 도착' 문자 발송 (기사 수동)
 // ── 하차(하원) 5분 전 안내 문자 — 학원·공공 전용 ──
@@ -9196,9 +9249,28 @@ function noticeLiveShareUrl(n){
   return shareUrlOf(String(n.shareToken), 'notice');
 }
 
-function sendNoticeSms(id){
+function sendNoticeSms(id, _okd){
   var n = notices.find(function(x){ return x.id === id; });
   if(!n) return;
+  /* ★★ v329(79-G ⑥): **그날 이미 보낸 것이면 한 번 묻는다**(검토회신 ⑥ · 절대규칙 3 의 짝).
+     왜 — 「📩 다시 보내기」는 누르면 그대로 또 나간다(되돌릴 수 없다 · 요금도 든다).
+       실수로 두 번 누르면 «학부모» 가 같은 글을 두 번 받는다.
+     ★ **막지 않는다** — 일부러 다시 보내는 일이 있다(사장님 판단: 그대로 두고 확인만).
+     ★ 「그날」 기준은 `sentTs`(v266부터 찍는다) · **`sentTs` 가 없는 옛 기록**은 언제 보냈는지
+       알 수 없으니 **묻는 쪽**으로 둔다(안전한 쪽).
+     ★ 서버를 부르는 자리는 **확인 창 콜백 안**이다(v323 교훈: 밖에 두면 「취소」를 눌러도
+       이미 보낸 것이 된다) — 여기서는 아예 `return` 하므로 요청이 0건이다.
+     ★ 창 제목은 `textContent` 라 줄바꿈이 공백이 된다 → **한 줄**로 적는다. */
+  if(!_okd){
+    var _ts = Number(n.sentTs || 0);
+    var _sentToday = (n.sent === true)
+      && (!_ts || localDateStr(new Date(_ts)) === todayStr());
+    if(_sentToday){
+      showConfirmModal(function(){ sendNoticeSms(id, true); },
+        '이 '+T('알림장')+'을 오늘 이미 보냈어요 — 또 보낼까요?', '보내기');
+      return;
+    }
+  }
   if(typeof loadAligoSettings==='function') loadAligoSettings();
 
   // 대상 회원 목록 (신규 targets 배열 우선, 구 데이터 호환)
@@ -9833,7 +9905,15 @@ function handleExcelFile(file){
         upRes.textContent='📍 주소를 좌표로 바꾸는 중... ('+(gi+1)+'/'+pending.length+') '+m.name;
         geocodeOne(m.location).then(function(g){
           if(g){ m.lat=g.lat; m.lon=g.lon; if(!g.정밀) 지역단위.push(m.name); }
-          else { m.lat=orgSettings.destLat; m.lon=orgSettings.destLon; 좌표실패.push(m.name); }
+          /* ★★ v329(79-G ⑤): **기관 좌표로 대신 넣지 않는다**(v156 함정 · 검토회신 ⑤).
+             v328 까지는 못 찾으면 **학원·센터 좌표**를 넣어, 운행 카드·최적화·티맵이
+             그 «회원» 을 **기관 자리로** 안내했다(이름은 아래 경고에 나오지만 지도는 멀쩡해 보였다).
+             이제 **비워 둔다** → 카드에 「⚠ 위치 확인 필요」가 뜨고(v326 `hasGeo`)
+             최적화·티맵에서 **빠지며** 몇 곳인지 알려 준다. 줄은 **그대로 올라간다**.
+             ★ 요일별 장소는 79-B 대로 **그 줄을 안 올린다** — 까닭이 다르다: 그쪽은
+               「요일별설정」 칸에 **사람이 일부러 적은 글**이라 잘못 적힌 것일 수 있고,
+               기본 주소는 **그 «회원» 의 본 주소**라 줄을 버리면 명단이 비어 더 나쁘다. */
+          else { m.lat=null; m.lon=null; 좌표실패.push(m.name); }
           if(m.dropLocation && m.dropLocation!==m.location){
             return geocodeOne(m.dropLocation).then(function(g2){
               if(g2){ m.dropLat=g2.lat; m.dropLon=g2.lon; }
@@ -20111,7 +20191,10 @@ function renderCars(){
   html+='</div>';
   html+='<div style="display:flex;overflow-x:auto;padding:4px 8px;border-bottom:1px solid #EAECF0;scrollbar-width:none;gap:4px;">';
   cars.forEach(function(c,idx){
-    var cnt=members.filter(function(m){return m.carId===c.id;}).length;
+    /* ★★ v329(79-G ③): 아래 「배정된 «회원»」 목록과 **같은 기준**으로 센다(`inCarEitherLeg`).
+       v328 까지는 **기본 등원차만** 세어, 칩에 「(3)」인데 목록은 5명처럼 **숫자가 어긋났다**
+       (v273 하원 차량부터 있던 불일치이고, 79-C 가 합집합으로 넓혀 차이가 더 커졌다). */
+    var cnt=members.filter(function(m){return inCarEitherLeg(m, c.id);}).length;
     var isActive=idx===currentCarTab;
     html+='<button onclick="setCarTab('+idx+')" style="flex-shrink:0;padding:8px 16px;font-size:12px;font-weight:700;border:none;cursor:pointer;white-space:nowrap;border-radius:20px;margin:6px 4px;background:'+(isActive?'#ABEFC6':'#F2F4F7')+';color:'+(isActive?'#067647':'#475467')+';">'+escapeMasterHtml(c.name)+carlogBadgeHtml(c.id)+' <span style="font-size:10px;">('+cnt+')</span></button>';
   });
