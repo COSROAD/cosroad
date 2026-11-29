@@ -706,7 +706,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 323;
+const APP_VERSION = 324;
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -5478,7 +5478,7 @@ function logout(){currentMode='';
   /* ★★ v284(58): **저장 줄도 비운다** — 「한 번 더」가 남아 있으면 다음 사람이 들어온 뒤에
      그 저장이 돌아 **다음 업체 문서**로 간다(저장 함수가 그때의 getFbOrgId() 를 본다). */
   try{ csQueueReset(); }catch(e){}
-  localStorage.removeItem(keepLoginKey());window._userOrgId=null;window._userBizType=null;window._userApproved=false;window._userUid=null;window._isDriverAcct=false;window._isHelperAcct=false;window._driverStaffId='';window._driverOrg=null;window._driverCarId=null;window._driverName='';_drvInfo={};_drvInfoLoaded=false;_drvInfoErr=false;_orgCode='';_orgCodeErr=false;_orgCodeAsked=false;
+  localStorage.removeItem(keepLoginKey());window._userOrgId=null;window._userBizType=null;window._userApproved=false;window._userUid=null;window._isDriverAcct=false;window._isHelperAcct=false;window._driverStaffId='';window._driverOrg=null;window._driverCarId=null;window._driverName='';_drvInfo={};_drvInfoLoaded=false;_drvInfoErr=false;_orgCode='';_orgCodeErr=false;_orgCodeExpired=false;_orgCodeAsked=false;
   /* ★★ v287(59-B1): 읽기 전용 표시도 끈다 — 아래 「새로 받기」로 자연히 풀리지만,
      새로 받기가 막히는 자리(내장 브라우저 등)에서도 **다음 사람이 읽기 전용이 되지 않게**.
      59-A 실측: `_readOnlyMode` 는 선언 때만 false 이고 두 곳에서 true 로만 바뀌어
@@ -18759,6 +18759,9 @@ var _drvInfoPartial = false;
 var _drvInfoLoading = false;
 var _orgCode = '';        // 기사에게 알려 줄 업체 번호 6자리 (업체마다 하나)
 var _orgCodeErr = false;
+/* ★ v324(78-D): 「기간이 끝나 **새로 만들 수 없다**」인가(서버 `why:'expired'`) — 화면 글만 가른다.
+   ★ 로그아웃 짝: 사람·업체에 딸린 값이라 `logout()` 에서 `_orgCodeErr` 와 **나란히** 비운다. */
+var _orgCodeExpired = false;
 var _orgCodeAsked = false;
 
 /* 서버 호출 — Firebase ID 토큰을 붙인다(서버가 누구인지 직접 확인한다) */
@@ -18819,21 +18822,11 @@ async function driverAcctApi(body){
   }catch(e){ return { ok:false, message:'서버에 연결하지 못했어요. 인터넷을 확인해 주세요.' }; }
 }
 
-/* 이 PIN 이 **기사 PIN** 과 겹치나 — 겹치면 그 기사 이름(없으면 차량 이름)을 돌려준다.
-   서버는 예·아니오와 차량 id 만 알려 준다(PIN 값·해시는 돌려주지 않는다 — checkPinDup).
-   v254 까지는 앱이 cars[].driverPin 을 그냥 들여다봤다. */
-async function drvPinDupCar(pin){
-  pin=String(pin||'').replace(/[^0-9]/g,'');
-  if(!/^\d{4}$/.test(pin)) return '';
-  if(typeof isDemoMode==='function' && isDemoMode()){     /* 둘러보기는 샘플 자료로 */
-    var c0=cars.find(function(c){ return c.driverPin===pin; });
-    return c0 ? (c0.driver||c0.name||'기사') : '';
-  }
-  var r=await driverAcctApi({ action:'checkPinDup', org:getFbOrgId(), pin:pin });
-  if(!r || !r.ok || !r.dup) return '';
-  var c=cars.find(function(x){ return String(x.id)===String(r.carId); });
-  return c ? (c.driver||c.name||'기사') : '기사';
-}
+/* ★ v324(78-D): `drvPinDupCar()` 를 **지웠다** — 부르는 곳 0개였다(전수 확인).
+   v255 가 「기사 PIN 과 겹치나」를 묻기 위해 만들었는데, v280 에 `pinDupWho()` 가
+   **기사+직원**(v296 부터 «회원» 까지 셋)을 한 번에 묻게 되면서 쓰임이 사라졌다.
+   ★ v255 회차 묶음(`c_reg255`·`i_app255`)은 **그 커밋의 글**을 스냅샷으로 떠서 돌므로
+     이 함수가 지금 없어도 그대로 통과한다(둘 다 `COS_SRC_NEW` 를 v255 커밋으로 고정한다). */
 /* ★ v280(43-A): **기사 + 직원**을 한 번에 묻는다 — 직원 PIN 도 서버 해시로 옮겨
    앱 자료에 평문이 없어졌기 때문이다(전에는 `activeStaff()` 를 눈으로 훑었다).
    돌려주는 값은 「기사(박기사)」·「직원(최직원)」 같은 **보여 줄 글자**이고,
@@ -18910,8 +18903,14 @@ async function driverInfoRefresh(){
    PIN 과 달리 숨길 값이 아니다 — 기사에게 알려 줘야 하는 번호다. */
 async function orgCodeLoad(){
   var r = await driverAcctApi({ action:'issueOrgCode', org:getFbOrgId() });
-  if(!r.ok){ _orgCodeErr = true; _orgCode=''; }
-  else { _orgCodeErr = false; _orgCode = String(r.code||''); }
+  if(!r.ok){
+    _orgCodeErr = true; _orgCode='';
+    /* ★★ v324(78-D): **기간이 끝났는데 번호가 아직 없는 업체**는 「다시 시도」가 영원히 안 된다
+       → 까닭을 그대로 알려 준다(서버가 `why:'expired'` 로 가려 준다).
+       ★ 이미 번호가 **있는** 업체는 v324 서버가 기간을 안 보고 돌려주므로 이 가지에 안 온다. */
+    _orgCodeExpired = (r.why === 'expired');
+  }
+  else { _orgCodeErr = false; _orgCodeExpired = false; _orgCode = String(r.code||''); }
   try{ renderAdminTab(currentAdminTab); }catch(e){}
 }
 function orgCodeCopy(){
@@ -18932,6 +18931,12 @@ function orgCodeCardHtml(){
     return h + '<div style="font-size:12px;color:#98A2B3;padding:6px 0;">둘러보기에서는 업체 번호를 쓰지 않아요.</div></div>';
   }
   if(_orgCodeErr){
+    /* ★ v324(78-D): 기간이 끝나 **새로 만들 수 없는** 때는 「다시 시도」를 주지 않는다
+       (눌러도 영원히 안 된다 — 까닭과 할 일을 적어 준다). */
+    if(_orgCodeExpired){
+      return h + '<div style="font-size:12px;color:#B54708;padding:6px 0;line-height:1.7;">'
+        + '이용 기간이 끝나 번호를 <b>새로 만들 수 없어요</b><br>연장하면 바로 만들어져요</div></div>';
+    }
     return h + '<div style="font-size:12px;color:#B42318;padding:6px 0;line-height:1.7;">번호를 불러오지 못했어요 · '
       + '<span onclick="orgCodeLoad()" style="color:#1A6BFF;cursor:pointer;font-weight:700;">다시 시도</span></div></div>';
   }
@@ -19013,6 +19018,14 @@ function kioskCardHtml(){
      (옛 코드는 해시로만 있어 되돌릴 수 없다). 짝인 「🗑 코드 지우기」에는 전부터 확인 창이 있었다.
    ★ **처음 만들 때는 창 없이 그대로**다 — 끊길 것이 없다(단추를 늘리지도 않았다). */
 async function kioskCodeIssue(){
+  /* ★ v324(78-D): **읽기 전용(기간 끝) 검사를 확인 창보다 앞에** 둔다 — v323 은 창을 먼저 띄우고
+     「새로 만들기」를 누른 뒤에 「이용 기간이 끝나 만들 수 없어요」를 보여 줘, 끊어진다고 겁을 준
+     뒤에 안 되는 꼴이었다(서버 요청은 0 이었지만 순서가 거꾸로였다 — 78-C 가 남긴 것). */
+  if(typeof isReadOnlyMode==='function' && isReadOnlyMode()){
+    var el0=document.getElementById('ksk-msg');
+    if(el0){ el0.textContent='이용 기간이 끝나 만들 수 없어요.'; el0.style.color='#B42318'; }
+    return;
+  }
   if(_kioskInfo && _kioskInfo.hasCode){
     showConfirmModal(function(){ _kioskCodeIssueGo(); },
       /* ★ 확인 창 제목은 `textContent` 라 줄바꿈(\n)이 **공백으로 붙는다** → 한 줄로 적는다 */
@@ -19266,9 +19279,11 @@ function unbindStaffDeviceAsk(staffId){
     driverAcctApi({ action:'unbindDevice', org:getFbOrgId(), staffId:String(staffId) })
       .then(function(r){
         if(!r.ok){ alert(r.message||'풀지 못했어요.'); return; }
-        try{ showToast('📱 기기를 풀었어요 — 다음에 로그인한 폰에 다시 묶여요'); }catch(e){}
+        /* ★ v324(78-D): 「폰」이 아니라 **기기(브라우저)** 다 — 같은 폰이어도 크롬↔엣지는
+           저장 칸이 달라 다른 기기로 센다(78-A 혼란의 원인 · v322·v323 과 같은 말로 맞춘다). */
+        try{ showToast('📱 기기를 풀었어요 — 다음에 로그인한 기기(브라우저)에 다시 묶여요'); }catch(e){}
       });
-  }, nm+'님의 묶인 기기를 풀까요? 다음에 로그인하는 폰에 새로 묶입니다.', '풀기');
+  }, nm+'님의 묶인 기기를 풀까요? 다음에 로그인하는 기기(브라우저)에 새로 묶입니다.', '풀기');
 }
 function unbindDeviceAsk(carId){
   showConfirmModal(function(){
@@ -19277,9 +19292,10 @@ function unbindDeviceAsk(carId){
         if(!r.ok){ driverAcctMsg(r.message||'풀지 못했어요.', false); return; }
         await driverInfoLoad();
         try{ renderAdminTab(currentAdminTab); }catch(e){}
-        try{ showToast('📱 기기를 풀었어요 — 기사가 다음에 로그인한 폰에 다시 묶여요'); }catch(e){}
+        /* ★ v324(78-D): 위 직원 쪽과 **같은 말**로 맞춘다(기기·브라우저) */
+        try{ showToast('📱 기기를 풀었어요 — 기사가 다음에 로그인한 기기(브라우저)에 다시 묶여요'); }catch(e){}
       });
-  }, '묶인 기기를 풀까요? 기사가 다음에 로그인하는 폰에 새로 묶입니다.', '풀기');
+  }, '묶인 기기를 풀까요? 기사가 다음에 로그인하는 기기(브라우저)에 새로 묶입니다.', '풀기');
 }
 
 /* ── 옛 자료 옮기기 (v255, 한 번만) ────────────────────────────────────────

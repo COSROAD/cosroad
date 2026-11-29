@@ -175,9 +175,10 @@ function main2() {
     ck('★★ `api/`·`lib/` 0줄', names.filter((f) => /^(api|lib)\//.test(f)).join(','), '');
     ck('★★ `firestore.rules` 0줄', names.indexOf('firestore.rules'), -1);
     ck('★★ `storage.rules` 0줄', names.indexOf('storage.rules'), -1);
-    ck('`APP_VERSION` 323', (/const APP_VERSION = (\d+);/.exec(APP) || [])[1], '323');
-    ck('`version.json` 323',
-      JSON.parse(fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version, 323);
+    /* ★★ **그 회차 커밋에서** 잰다 — 작업트리로 재면 뒷 회차가 판을 올릴 때마다 깨진다
+       (v324 가 324 로 올리자 실제로 그랬다 · 커밋 전에는 작업트리로 떨어진다). */
+    ck('`APP_VERSION` 323', (/const APP_VERSION = (\d+);/.exec(T.srcAt(THIS)) || [])[1], '323');
+    ck('`version.json` 323', JSON.parse(T.srcAt(THIS, 'version.json')).version, 323);
     const qaN = (src) => {
       const m = /HELP_QA\s*=\s*\[/.exec(src);
       let i = m.index + m[0].length, d = 1, j = i;

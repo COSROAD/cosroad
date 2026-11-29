@@ -199,7 +199,9 @@ const blockedUp = (R) => !!R.byId['testorg-blocked'] ||
     /* v255: 「기사 계정」 칸을 없애면서 logout 이 비우던 조각도 바뀌었다
        (_drvList·_drvLoaded·_drvErr → _drvInfo·_drvInfoLoaded·_drvInfoErr·업체번호 3개).
        이 묶음이 지켜야 할 것은 **그 조각을 뺀 나머지가 그대로인가** 다. */
-    const STRIP = /_drv(List=\{\}|Info=\{\}|Loaded=false|InfoLoaded=false|Err=false|InfoErr=false);|_orgCode(Err|Asked)?=(''|false);/g;
+    /* ★ v324(78-D): `_orgCodeExpired` 하나가 더해졌다(「기간이 끝나 **새로 만들 수 없다**」인가 —
+       사람·업체에 딸린 값이라 로그아웃에서 비운다 = 로그아웃 짝). 민 목록에 같이 넣는다. */
+    const STRIP = /_drv(List=\{\}|Info=\{\}|Loaded=false|InfoLoaded=false|Err=false|InfoErr=false);|_orgCode(Err|Asked|Expired)?=(''|false);/g;
     /* ★★ 코스로드41: v281~v282(43-B·43-C)가 logout 에 **리스너 떼기**와
        도우미 표시 비우기를 더했다(도우미가 나간 뒤 관리자 화면에서 리스너가 깨어나
        명단을 밀어 버리는 것을 막은 자리). 이 묶음이 지킬 것은 여전히
@@ -232,8 +234,10 @@ const blockedUp = (R) => !!R.byId['testorg-blocked'] ||
        (이 칸은 「민 조각이 정말 거기 있나」를 보는 자리다 — 목록만 늘리고 두면 헛돈다.) */
     ck('   43-B·43-C·58 이 더한 조각 여덟이 다 있나(리스너 둘·도우미 표시 둘·저장 줄·읽기전용·새로받기·관리자리스너)',
       ADDED43.filter((x) => norm(logoutOf(NEW)).indexOf(x) >= 0).length, 8);
-    ck('   v255 는 _drvInfo* 와 업체번호를 비운다',
-      /_drvInfo=\{\};_drvInfoLoaded=false;_drvInfoErr=false;_orgCode='';_orgCodeErr=false;_orgCodeAsked=false;/.test(logoutOf(NEW)), true);
+    /* ★ v324(78-D): `_orgCodeExpired=false;` 가 **`_orgCodeErr` 바로 뒤에** 들어갔다 —
+       이 칸이 지킬 것은 「업체 번호 관련 전역을 **다 비우는가**」이므로 새 칸을 함께 센다. */
+    ck('   v255 는 _drvInfo* 와 업체번호를 비운다 (v324: _orgCodeExpired 까지)',
+      /_drvInfo=\{\};_drvInfoLoaded=false;_drvInfoErr=false;_orgCode='';_orgCodeErr=false;_orgCodeExpired=false;_orgCodeAsked=false;/.test(logoutOf(NEW)), true);
     ck('   없어진 변수(_drvList·_drvErr)를 더 건드리지 않는다',
       /_drvList|_drvErr=/.test(logoutOf(NEW)), false);
     /* signOut 이 실패해도 나가지나 */

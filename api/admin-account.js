@@ -300,15 +300,23 @@ export default async function handler(req, res) {
       const org = String(b.org || '').trim();
       if (!org) return fail(res, 400, '기관 정보가 빠졌어요.');
       if (!(await canManage(org))) return fail(res, 403, '이 업체의 번호를 볼 권한이 없어요.');
-      /* 코스로드47: 쓰기 동작이라 **이용 기간**도 본다 */
-      if (!(await orgAlive(org))) return fail(res, 403, EXPIRED_MSG, 'expired');
-      /* 이미 있으면 그것 */
+      /* ★★ v324(78-D): **이미 있는 번호를 보는 것은 「읽기」다** — 기간을 보지 않는다.
+         왜 — 코스로드47 은 이 창구를 「쓰기 다섯」에 넣어 `canManage` 바로 뒤에서 `orgAlive` 를
+           봤다. 그런데 앱은 업체 번호를 **보여 주려고** 이것을 부르므로(`orgCodeLoad`),
+           기간이 끝난 업체 관리자는 번호가 **서버에 있는데도** 차량관리에서
+           「번호를 불러오지 못했어요 · 다시 시도」만 영원히 보게 됐다(78-B 결함 2 · 크롬 실측).
+           규칙도 「**만료 업체는 읽기만** 된다」(`isMyOrgReadable`)이므로 글과 코드가 어긋났다.
+         → 순서만 바꿨다: `canManage` → **찾기(있으면 그대로 돌려줌)** → 없을 때만 `orgAlive` → 만들기.
+         ★ **권한 검사는 그대로 맨 앞**이다 — 남의 업체 번호는 기간과 상관없이 403 이다.
+         ★ 찾기는 **읽기 한 번**이고 쓰기가 0건이라, 만료 업체에서 자료가 바뀌는 일이 없다. */
       try {
         const snap = await A.db.collection('orgCodes').where('orgId', '==', org).limit(1).get();
         let found = null;
         snap.forEach(d => { if (!found) found = d.id; });
         if (found) return res.status(200).json({ ok: true, code: found, made: false });
       } catch (e) { return fail(res, 500, '번호를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.' ); }
+      /* 여기부터는 **새로 만드는 길**이다 — 쓰기이므로 이용 기간을 본다(코스로드47 의 뜻 그대로) */
+      if (!(await orgAlive(org))) return fail(res, 403, EXPIRED_MSG, 'expired');
       /* 없으면 6자리를 뽑는다 — 겹치면 다시. 트랜잭션으로 **같은 순간에 둘이 같은 번호**를 못 받게 */
       for (let i = 0; i < 12; i++) {
         const code = String(randomInt(100000, 1000000));
