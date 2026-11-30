@@ -182,6 +182,24 @@
     무력화한다. 확인 쪽 빈도 제한도 별도(`rl.v.*` 번호 10분 10회 · `rl.vi.*` IP 10분 30회).
     요청자 IP 는 `clientIp()` 하나로 — `x-vercel-forwarded-for` → `x-forwarded-for` → `x-real-ip` 순
     (Vercel 공식 문서: `x-forwarded-for` 는 플랫폼이 덮어써 위조를 막고, `x-vercel-...` 는 프록시에도 안 덮인다)
+  - `live.js` **실시간 위치 창구** (77-B · **꺼진 채** · 설계 결과_77B0) — `start`·`push`·`eta`·`stop`·`view`
+    한 벌은 **`lib/live-core.js`**(firebase-admin 을 import 하지 않는다 — `A` 를 받는다).
+    ★★ 깃발 **`LIVE_ON = false`** 한 칸 — 거짓이면 다섯 동작 모두 `why:'off'`(Firestore·빈도 기록 0).
+      켜는 조건: 템플릿 승인 + 위치 화면(77-C) + **위치기반서비스사업 신고 수리**.
+    · 자리 셋은 **서버만**(규칙 글자 0 = 앱 전부 거부 · `tests/rulestest/t77b.mjs` 120칸):
+      `carLive/{org}_{carId}`(차량당 한 문서 · 덮어쓰기 · 닫으면 좌표·열쇠를 지운 `ended` 표시)
+      · `liveView/{token}`(아이·다리·날 하나 · 2시간 · 그 업체 만료 문서는 `start` 때 청소)
+      · `departSent/{org}`(`leaveSent` 와 같은 꼴 · 77-D 가 쓴다)
+    · 토큰 22자·열쇠 32자 **서버 무작위** · 열쇠는 **해시만** 저장 · 나중에 `start` 한 쪽이 이김(도우미도 올림).
+    · 차량·지점은 `lib/day-plan.js` + **KST 오늘**(`issueView`) · 좌표 없으면 `place:null`(기관 좌표 금지).
+    · `view` 는 **B-2 칸 전수**(ok·state·orgName·carName·name·leg·place·car·eta·doneAt) ·
+      그 아이가 내렸거나(`dropDone`/`delivDone`) 픽업됐거나(`ride.on:false`) 운행이 닫히면 **위치 0** ·
+      없는 토큰·만료·남의 것은 **같은 답**. 상태는 **원본**(`carState`)을 본다.
+    · `push`·`stop` 은 **Origin 없이도** 받는다(77-E 안드로이드) — 문지기는 열쇠다. 나머지는 허용 출처만.
+    · `issueView` 가 못 붙이면 **까닭**(`off`·`expired`·`consent`·`nocar`·`badleg`)을 돌려준다 → 77-D 가 「위치 없이 문자」.
+    · 동의는 `orgs/{org}/drivers/{uid}.liveConsentAt` — **서버가 `start` 에서** 적는다(기사는 못 쓴다).
+    · ★ `orgInfo` 는 `driver-auth` 의 `resolveOwnerUid`·`orgBizType`·`ownerAlive` 와 **같은 순서**로 다시 적었다 —
+      77-D 에서 driver-auth 가 이것을 부르게 합칠 자리(지금 두 벌).
   - `support-info.js` 정부 지원사업 공고 모아 보기 (기업마당 + 정부24 보조금24)
     환경변수 `BIZINFO_KEY`(기업마당 전용 키) · `DATA_GO_KR_KEY`(공공데이터포털) — 창구는 **읽기만** 한다.
     업종·공통 키워드로 거르고(`matchFilter`) 마감 지난 것 빼고 **지역**으로 거른 뒤 50건으로 자른다.
@@ -882,7 +900,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **110** · 에뮬레이터 **29** · 크롬 **56**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **112** · 에뮬레이터 **30** · 크롬 **57**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).
@@ -1654,7 +1672,10 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
 - ★★ **키를 쓰는 창구에는 「사용 횟수 제한」을 같은 회차에 붙인다 — `lib/rate-limit.js` 한 벌**
   (v325 · 78-E · 78-B 결함 6). 창구 **여섯**이 로그인도 빈도 제한도 없이 열려 있었다:
   `rc-quick`(티맵) · `kakao-search`(카카오·네이버) · `support-info`(기업마당·공공데이터)
-  · `barcode-info`(식품안전나라) · `search-addr`(티맵 · **부르는 곳 0곳**) · `helper-chat`(**돈**).
+  · `barcode-info`(식품안전나라) · `search-addr`(티맵 · **부르는 곳 0곳** → **77-B 에 지웠다**) · `helper-chat`(**돈**).
+  · ★ 77-B: 실시간 위치 `api/live.js` 가 `live`(1분 60 · 1시간 600)·`live-view`(1분 240 · 1시간 6,000 —
+    보기 15초 × 통신사 공유 IP 뒤 60명)를 쓴다. **`push` 는 세지 않는다**(10초마다 쓰기가 하나 더 붙는다 —
+    열쇠·5초 간격·2시간·좌표 범위가 문지기).
   · 한 벌이 하는 일: `clientIp()`(otp-core 와 **글자까지 같은 순서**) → `rl/<창구>.<sha256(ip)>` 에
     시각을 쌓아 **창별로** 센다(트랜잭션 하나) → 넘으면 **429 + 사람말**.
     **막힌 요청은 쓰기 0건**이고, **통과 한 번에 읽기 1·쓰기 1**이다.

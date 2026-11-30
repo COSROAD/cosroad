@@ -31,7 +31,24 @@ const OTP = LF(fs.readFileSync(COS_ROOT + '/lib/otp-core.js', 'utf8'));
 const RULES = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));
 const APIS = ['rc-quick', 'kakao-search', 'support-info', 'barcode-info', 'search-addr', 'helper-chat'];
 const SRC = {};
-APIS.forEach((a) => { SRC[a] = LF(fs.readFileSync(COS_ROOT + '/api/' + a + '.js', 'utf8')); });
+/* ★★ 77-B(사장님 판단 11-30 ②): `api/search-addr.js` 를 **지웠다**(부르는 곳 0 · 함수 수 12 유지).
+   이 묶음은 **78-E 회차를 두고 한 약속**(여섯 창구에 문지기)을 재므로, 작업트리에 없는 파일은
+   **그 회차 커밋의 글**로 읽는다(CLAUDE.md 「회차 기록 묶음은 그 커밋에 고정」). */
+const REF78E = (function () {
+  const TAB = String.fromCharCode(9);
+  try {
+    const out = cp.execSync('git -C ' + COS_ROOT + ' log --format=%H' + '%x09' + '%s -400',
+      { maxBuffer: 1 << 24 }).toString();
+    const row = out.split(NL).find((x) =>
+      x.slice(x.indexOf(TAB) + 1).indexOf('키를 쓰는 열린 창구 여섯에 사용 횟수 제한') === 0) || '';
+    return row.split(TAB)[0] || '';
+  } catch (e) { return ''; }
+})();
+APIS.forEach((a) => {
+  const p = COS_ROOT + '/api/' + a + '.js';
+  SRC[a] = fs.existsSync(p) ? LF(fs.readFileSync(p, 'utf8'))
+    : LF(cp.execSync('git -C ' + COS_ROOT + ' show ' + REF78E + ':api/' + a + '.js', { maxBuffer: 1 << 24 }).toString());
+});
 const blank = (s) => s.replace(/[^\n]/g, ' ');
 const codeOnly = (s) => s.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/^[ \t]*\/\/.*$/gm, blank);
 
@@ -222,8 +239,9 @@ const T0 = Date.UTC(2026, 10, 29, 3, 0, 0);     /* 2026-11-29 12:00 KST */
       ck('[' + a + '] `Allow-Origin: *` 그대로',
         /Access-Control-Allow-Origin', *'\*'/.test(SRC[a]), true);
     });
-    ck("search-addr 는 종전처럼 cosroad.com 고정",
+    ck("search-addr 는 종전처럼 cosroad.com 고정 (78-E 판)",
       /Access-Control-Allow-Origin', 'https:\/\/cosroad\.com'/.test(SRC['search-addr']), true);
+    ck("  (77-B) 지금은 `api/search-addr.js` 를 지웠다", fs.existsSync(COS_ROOT + '/api/search-addr.js'), false);
     ck('helper-chat 은 종전처럼 허용목록', /ALLOWED\.includes\(origin\)/.test(SRC['helper-chat']), true);
     /* 규칙 — `rl` 이라는 글자가 **0회**라 「맞는 규칙 없음 = 거부」로 앱은 못 읽고 못 쓴다 */
     ck('★★ 규칙에 `rl` 컬렉션 글자 0회', /match \/rl\b|'rl'|"rl"/.test(RULES), false);
