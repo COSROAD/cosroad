@@ -86,13 +86,19 @@ function app(opt) {
 }
 const set = (p, id, v) => { const e = p.R.byId[id]; if (e) e.value = String(v); };
 
+/* ★ 80-D2(v334): 「남은 type="number" 다섯」은 **v301 회차를 두고 한 수**다 — 80-D2 가 출퇴근 거리를
+   소수 쉼표 칸(`fmtDecInput`)으로 바꿔 작업트리는 넷이다. 그 회차의 약속은 그 커밋의 글로 재고,
+   「지금」은 따로 잰다(CLAUDE.md 검사 묶음 규칙 · 아래 ⑧ `_src301` 과 같은 태도). */
+const SRC301 = cp.execSync('git -C ' + COS_ROOT + ' show ' + THIS_REF + ':index.html',
+  { maxBuffer: 1 << 28 }).toString().replace(/\r\n/g, '\n');
 (async () => {
   console.log('════ ① 재현 — 「양」을 `type="number"` 로 받고 쉼표가 없던 자리');
   {
     /* ★ 쪽지(주석)에도 `type="number"` 라는 글자가 있다 — **`<input` 이 붙은 것만** 센다 */
     const numIn = (s) => (s.match(/<input[^>]*type="number"/g) || []).length;
     ck('[옛] `type="number"` 칸 수', numIn(OLD_SRC), 14);
-    ck('[새] 남은 것은 **소수·번호 다섯**뿐', numIn(NEW_SRC), 5);
+    ck('[새] 남은 것은 **소수·번호 다섯**뿐 — v301 커밋 글', numIn(SRC301), 5);
+    ck('  (지금은 넷 — 80-D2 가 출퇴근 거리를 쉼표 칸으로)', numIn(NEW_SRC), 4);
     /* 쉼표 없이 「양 + 단위」를 그리던 자리 — 스캐너와 같은 셈 */
     const commaless = (s) => (s.split('\n').filter((ln) =>
       /\+\s*[A-Za-z_$][\w.$\[\]()]*\s*\+\s*['"](원|km|L|명|건|대|개|회|점)/.test(ln)
@@ -192,11 +198,11 @@ const set = (p, id, v) => { const e = p.R.byId[id]; if (e) e.value = String(v); 
 
   console.log('\n⑤ **소수가 있는 양은 안 바꿨다** (쉼표를 넣으면 소수가 깨진다)');
   {
-    const left = (NEW_SRC.match(/<input[^>]*type="number"/g) || []).length;
-    ck('남은 `type="number"` 다섯', left, 5);
+    const left = (SRC301.match(/<input[^>]*type="number"/g) || []).length;
+    ck('남은 `type="number"` 다섯 — v301 커밋 글', left, 5);
     ['id="m-pin"', 'step="0.001"', 'id="cl-liters"', 'id="dcl-liters"', '출퇴근 거리(km/일)']
       .forEach((k) => ck('  그대로 둔 칸: ' + k,
-        new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(NEW_SRC), true));
+        new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(SRC301), true));
     const p = app({});
     ck('★ 왜 그랬나 — `fmtAmountInput("0.009")` 는 **9** 가 된다',
       p.R.ev('(function(){ var e=document.getElementById("m-monthly"); e.value="0.009";'

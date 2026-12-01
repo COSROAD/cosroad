@@ -195,7 +195,9 @@ const BAD_RE = /(?<![\d,])\d{4,}\s*(원|명|건|대|개|km|L)(?![a-zA-Z가-힣])
       out.phoneKeep = /010-1111-100/.test(t) && !/1,011/.test(t);
       return out;
     });
-    say(r.bizNo === '1234567890', '★ 사업자번호 1234567890 — 쉼표 없음'.padEnd(46) + r.bizNo);
+    /* ★ 80-D2(v334): 사업자번호는 이제 「123-45-67890」 꼴로 보인다(`fmtBizNoView`) — 이 묶음의 약속은
+       「쉼표가 안 들어간다」이므로 **쉼표 없음 + 숫자 그대로**를 본다(꼴 자체는 run80d2.js 가 잰다). */
+    say(!/,/.test(r.bizNo) && r.bizNo.replace(/[^0-9]/g, '') === '1234567890', '★ 사업자번호 1234567890 — 쉼표 없음'.padEnd(46) + r.bizNo);
     say(r.tel === '032-123-4567', '  전화번호 그대로'.padEnd(46) + r.tel);
     say(/301-1234-5678-90/.test(r.bank), '  계좌번호 그대로'.padEnd(46) + r.bank);
     say(r.phoneKeep, '  «회원» 전화번호 그대로'.padEnd(46) + String(r.phoneKeep));
