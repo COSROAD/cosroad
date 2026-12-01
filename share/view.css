@@ -59,6 +59,27 @@
   .ps-net b{font-size:19px;color:#7C3AED;}
   .ps-sec{font-size:13px;font-weight:800;color:#344054;margin:14px 0 2px;}
   .small{font-size:11px;color:#98A2B3;line-height:1.6;margin-top:8px;}
+  /* ── 실시간 위치 (`track.html` · 77-C) — 글자는 rem 이라 「글자 크게」 설정을 따른다 ── */
+  .tk h1{font-size:1.25rem;}
+  .tk-big{font-size:1.15rem;font-weight:800;margin:10px 0 6px;color:#1D2939;}
+  .tk-big b{color:#7C3AED;}
+  .tk-big span{font-size:.9rem;font-weight:600;color:#667085;}
+  .tk-ok{color:#067647;}
+  .tk-line{font-size:.95rem;color:#344054;line-height:1.7;margin:4px 0;}
+  .tk-small{font-size:.8rem;color:#667085;line-height:1.6;margin:4px 0;}
+  .tk-warn{font-size:.85rem;font-weight:700;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:6px 10px;margin:6px 0;}
+  .tk-map{width:100%;height:56vh;max-height:420px;min-height:220px;border-radius:12px;border:1px solid #EAECF0;margin:8px 0;background:#F9FAFB;}
+  .tk-call{display:block;text-align:center;margin:14px 0 2px;padding:13px;border-radius:12px;background:#12B76A;color:#fff;font-size:1rem;font-weight:800;text-decoration:none;}
+  @media (prefers-color-scheme: dark){
+    body[data-kind="track"]{background:#101828;color:#F2F4F7;}
+    body[data-kind="track"] .doc, body[data-kind="track"] .msg{background:#1D2939;color:#F2F4F7;}
+    body[data-kind="track"] .msg h2, body[data-kind="track"] .tk-big{color:#F2F4F7;}
+    body[data-kind="track"] .doc .org, body[data-kind="track"] .tk-small, body[data-kind="track"] .msg p{color:#98A2B3;}
+    body[data-kind="track"] .tk-line{color:#D0D5DD;}
+    body[data-kind="track"] .tk-big b{color:#B692F6;}
+    body[data-kind="track"] .tk-ok{color:#47CD89;}
+    body[data-kind="track"] .tk-map{border-color:#344054;background:#344054;}
+  }
   @media print{
     body{background:white;padding:0;}
     .bar,.note{display:none !important;}

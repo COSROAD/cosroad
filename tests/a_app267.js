@@ -85,7 +85,10 @@ console.log('① api/rc-check.js — 지웠다');
       .map((x) => x.trim())
       .filter((x) => x && x.indexOf('//') !== 0);
     const was = codeLines(show('api/rc-quick.js'));
-    const addedLines = codeLines(quick).filter((x) => was.indexOf(x) < 0);
+    /* ★ 77-C(v337): 「더 들어간 줄 셋」은 **78-E(v325) 회차를 두고 한 약속**이다 — 그 커밋의 글로 잰다
+       (77-C 가 optimize 에 지점별 시간 칸을 **더해** 작업트리는 줄이 늘었다 · 그 칸은 live77c.mjs ④ 가 잰다). */
+    const _q325 = T267.srcAt(T267.thisRef(325), 'api/rc-quick.js') || quick;
+    const addedLines = codeLines(_q325).filter((x) => was.indexOf(x) < 0);
     ck('  지금 더 들어간 코드 줄은 **셋**(import 1 + 문지기 2)', addedLines.length, 3);
     ck('    그 셋이 사용 횟수 제한 줄이다',
       addedLines.join(' | '),

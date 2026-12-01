@@ -97,8 +97,12 @@ const realLog = console.log;
 /* ── 깃발을 켠 사본 만들기(임시 폴더 · 저장소는 안 건드린다) ───────────── */
 const TMP = fs.mkdtempSync(join(os.tmpdir(), 'live77b-'));
 const U = (p) => pathToFileURL(COS_ROOT + '/' + p).href;
-const CORE_SRC = LF(fs.readFileSync(COS_ROOT + '/lib/live-core.js', 'utf8'));
-const API_SRC = LF(fs.readFileSync(COS_ROOT + '/api/live.js', 'utf8'));
+/* ★ 77-C: 이 묶음은 **77-B 회차의 기록**이다 — 그 커밋의 글로 잰다(77-C 가 B-2 에 `driverTel` 한 칸을 더해
+   작업트리로 재면 「칸 전수」가 거짓으로 깨진다). 77-C 의 칸·판정은 `live77c.mjs` 가 잰다. */
+const B_REF = process.env.COS_SRC_NEW_REF || '9af9a21';
+const atRef = (f) => LF(cp.execSync('git -C ' + COS_ROOT + ' show ' + B_REF + ':' + f, { maxBuffer: 1 << 26 }).toString());
+const CORE_SRC = atRef('lib/live-core.js');
+const API_SRC = atRef('api/live.js');
 const coreOn = CORE_SRC.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;')
   .replace("from './period.js'", "from '" + U('lib/period.js') + "'")
   .replace("from './day-plan.js'", "from '" + U('lib/day-plan.js') + "'");

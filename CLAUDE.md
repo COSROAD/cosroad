@@ -201,6 +201,23 @@
     · 동의는 `orgs/{org}/drivers/{uid}.liveConsentAt` — **서버가 `start` 에서** 적는다(기사는 못 쓴다).
     · ★ `orgInfo` 는 `driver-auth` 의 `resolveOwnerUid`·`orgBizType`·`ownerAlive` 와 **같은 순서**로 다시 적었다 —
       77-D 에서 driver-auth 가 이것을 부르게 합칠 자리(지금 두 벌).
+    **77-C(v337 · 꺼진 채)**: B-2 에 **`driverTel`** 한 칸 — **wait·live 일 때만** 칸이 있다(done·ended·expired 는 칸 자체가 없다).
+    번호는 발급 때 `telOf(차량 연락처 cars[].phone, 업체 전화 orgDriver.tel)` 한 벌로 정해 토큰 문서에 둔다(보기마다 안 읽는다) ·
+    둘 다 없으면 빈 값 → 화면 단추 없음. 기사 계정(PIN)에는 번호 칸이 없다 — 그래서 차량관리 「연락처」가 기사 번호다.
+    · 등원 `ended` 는 **그 「끔」이 오늘 것일 때만** — `lib/day-plan.js rideOffToday`(앱 `rideRollover` 와 같은 뜻 ·
+      `ROLLOVER_SINCE` 두 곳 같은 값 · `tests/live77c.mjs` 가 56칸 표로 맞댄다).
+    · 위치 화면 `track.html` = 공유 껍데기 꼴 · 그리는 글은 `share/view.js renderTrack`(Firestore 안 읽음 · `api/live view` 만) ·
+      `?t=` 를 읽자마자 `replaceState` 로 지움 · POST 본문 · 15초 · 가려지면 멈춤 · 끝 상태·`off` 면 스스로 멈춤.
+      ★ 카카오 지도 키(`KAKAO_MAP_KEY`)는 **비워 두었다** — 절대규칙 1 의 예외는 `index.html` 뿐(사장님 판단 대기) · 비면 글로만.
+    · 앱 `LIVE_APP_ON` 한 칸 = 서버 `LIVE_ON`(묶음이 맞댄다) · `liveStart`/`stopLive` 한 벌 · 끝 여섯이 `stopLive`(퇴근·모든 지점 완료
+      ·단계 바꿈·`csQueueReset`(로그아웃·도우미 차량 바뀜)·2시간 타이머) · 관리자 운행은 안 올림(권고).
+  - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
+    바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
+    Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
+    ★ 그 문서 사이트는 **JS 로 그려져** 받아 오기 도구로는 빈 껍데기만 온다 → **실제 크롬으로 띄워** 글을 읽었다.
+    `sec` 는 **앞 지점 머문 시간(우리가 보낸 viaTime 600초)을 뺀 주행 초** — 앱이 「승하차 1분」(`ETA_STOP_SEC`)을 더한다.
+    앱 도착 예정은 `etaPlanFromOptimize`·`etaRecalc` 한 벌 · 기준 = 「출발 알림」 누른 때(`_departAt`) → 없으면 코스 출발 ·
+    칸이 없으면 **고르게 나누지 않고** 「도착 예정 정보 없음」.
   - `support-info.js` 정부 지원사업 공고 모아 보기 (기업마당 + 정부24 보조금24)
     환경변수 `BIZINFO_KEY`(기업마당 전용 키) · `DATA_GO_KR_KEY`(공공데이터포털) — 창구는 **읽기만** 한다.
     업종·공통 키워드로 거르고(`matchFilter`) 마감 지난 것 빼고 **지역**으로 거른 뒤 50건으로 자른다.
@@ -980,7 +997,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **112** · 에뮬레이터 **30** · 크롬 **64**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **113** · 에뮬레이터 **30** · 크롬 **65**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

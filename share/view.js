@@ -277,6 +277,153 @@ async function load(){
     show('링크가 만료되었거나 주소가 올바르지 않아요', ['보낸 분께 새 링크를 받아 주세요.']);
   }
 }
-load();
-// 같은 탭에서 토큰만 바뀌는 경우도 다시 그린다
-window.addEventListener('hashchange', function(){ location.reload(); });
+/* ══════════ 실시간 위치 (`track.html` · 77-C · **꺼진 채**) ══════════
+   ★ 이 화면은 Firestore 를 **안 읽는다** — 서버 창구 `api/live` 의 `view` 만 부른다(그 아이 몫만 · 77-B0 B-2).
+   ★ 토큰은 `?t=` 로 오고 **읽자마자 주소에서 지운다**(`replaceState`) · 서버에는 **POST 본문**으로만.
+   ★ 보이는 것은 B-2 칸 + `driverTel` 뿐이다 — 다른 아이·다른 지점·명단 0(서버가 애초에 안 준다).
+   ★ 15초마다 다시 묻는다 · **화면이 가려지면 멈추고** 다시 보이면 곧바로 묻는다 ·
+     `done`·`ended`·`expired`(또는 서버가 꺼짐 `off`)를 받으면 **스스로 멈춘다**.
+   ★ 카카오 지도 키는 **비워 두었다**(`KAKAO_MAP_KEY`) — JS 키를 `index.html` 밖에 두는 것은 사장님 판단(77-C 「여쭐 것」).
+     비어 있거나 지도를 못 띄우면 **글로만** 보여 준다(지점·도착 예정·전화). */
+const TRACK_API = 'https://cosroad.vercel.app/api/live';
+const TRACK_EVERY = 15000;
+const KAKAO_MAP_KEY = '';
+const TRACK_TOKEN_OK = /^[A-Za-z0-9_-]{22}$/;
+/* 다리별 낱말 — 응답에는 업종이 없다(B-2 칸 전수) → 학원·공공은 「픽업·하차」, 물류·택배는 「납품·배송」 으로 함께 쓴다.
+   (알림톡 템플릿 신청 글: 등원 픽업 · 귀가(하차) · 납품 출발 · 배송 출발 — 같은 낱말) */
+const LEG_WORD = {
+  pick:   { head: '픽업 차량', what: '픽업', place: '타는 곳', done: '' },
+  drop:   { head: '하차 차량', what: '하차', place: '내리는 곳', done: '안전하게 내렸어요' },
+  depart: { head: '납품·배송 차량', what: '도착', place: '받는 곳', done: '납품·배송을 마쳤어요' }
+};
+let _tk = { token: '', timer: null, stopped: false, last: null, fails: 0, map: null, mapTried: false, carMk: null, placeMk: null };
+
+function hm(ms){ const d = new Date(Number(ms)||0); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function agoText(ms){
+  const m = Math.max(0, Math.round((Date.now() - Number(ms||0)) / 60000));
+  return m <= 0 ? '방금 전' : (m + '분 전');
+}
+function trackStop(){ _tk.stopped = true; if(_tk.timer){ clearTimeout(_tk.timer); _tk.timer = null; } }
+function trackNext(){
+  if(_tk.stopped) return;
+  if(_tk.timer) clearTimeout(_tk.timer);
+  if(document.visibilityState === 'hidden'){ _tk.timer = null; return; }     /* 가려지면 멈춘다 */
+  _tk.timer = setTimeout(trackPoll, TRACK_EVERY);
+}
+async function trackPoll(){
+  _tk.timer = null;
+  if(_tk.stopped || _tk.busy) return;
+  _tk.busy = true;
+  let j = null;
+  try{
+    const r = await fetch(TRACK_API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'view', t: _tk.token }), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    j = await r.json();
+  }catch(e){ j = null; }
+  _tk.busy = false;
+  if(!j){
+    _tk.fails++;
+    if(_tk.last) renderTrack(_tk.last, true);
+    else show('연결이 끊겼어요 — 다시 시도 중', ['잠시만 기다려 주세요.']);
+    trackNext();
+    return;
+  }
+  _tk.fails = 0;
+  if(j.ok === false){
+    if(j.why === 'off'){ trackStop(); show('실시간 위치는 아직 준비 중이에요', ['보내 드린 알림에 적힌 시각을 참고해 주세요.']); return; }
+    if(j.why === 'rate'){ if(_tk.last) renderTrack(_tk.last, true); trackNext(); return; }
+    trackStop(); show('위치를 불러오지 못했어요', ['잠시 뒤 링크를 다시 열어 주세요.']); return;
+  }
+  _tk.last = j;
+  renderTrack(j, false);
+  if(j.state === 'done' || j.state === 'ended' || j.state === 'expired') trackStop();
+  else trackNext();
+}
+function telHtml(j){
+  /* 사장님 12-01 18:17: 「📞 기사에게 전화」 — **wait·live 일 때만**(서버가 그때만 번호 칸을 준다) */
+  if(!(j.state === 'wait' || j.state === 'live')) return '';
+  const t = String(j.driverTel || '').replace(/[^0-9+-]/g, '');
+  if(t.replace(/[^0-9]/g, '').length < 9) return '';
+  return '<a class="tk-call" href="tel:'+esc(t)+'">📞 기사에게 전화</a>'
+       + '<div class="tk-small">운행 중 통화는 짧게 부탁드려요</div>';
+}
+function renderTrack(j, offline){
+  const w = LEG_WORD[j.leg] || LEG_WORD.pick;
+  if(j.state === 'expired'){
+    show('링크가 만료되었거나 주소가 올바르지 않아요', ['위치 보기는 운행하는 날, 정해진 시간 동안만 열려요.']);
+    return;
+  }
+  try{ document.title = (j.orgName ? j.orgName + ' ' : '') + w.head + ' 위치'; }catch(e){}
+  let mid = '';
+  if(j.state === 'done'){
+    mid = '<div class="tk-big tk-ok">✅ '+esc(w.done || '운행을 마쳤어요')+(j.doneAt ? ' <span>('+esc(j.doneAt)+')</span>' : '')+'</div>'
+        + '<div class="tk-small">위치 보기가 끝났어요.</div>';
+  } else if(j.state === 'ended'){
+    mid = '<div class="tk-big">위치 보기가 끝났어요</div><div class="tk-small">오늘 운행 안내는 여기까지예요.</div>';
+  } else {
+    const eta = j.eta ? '<div class="tk-big">'+esc(w.what)+' 예정 <b>'+esc(j.eta)+'</b></div>'
+                      : '<div class="tk-small">도착 예정 정보가 아직 없어요</div>';
+    const where = (j.state === 'live' && j.car)
+      ? '<div class="tk-line">🚐 마지막 위치 <b>'+esc(agoText(j.car.at))+'</b></div>'
+      : '<div class="tk-line">🚐 차량이 아직 위치를 보내지 않았어요</div>';
+    mid = eta + where + '<div class="tk-map" id="tk-map" role="img" aria-label="차량과 '+esc(w.place)+' 지도"></div>';
+  }
+  const place = j.place
+    ? '<div class="tk-line">📍 '+esc(w.place)+': '+esc(j.place.label || '등록된 장소')+'</div>'
+    : '<div class="tk-line">📍 '+esc(w.place)+' 위치 정보 없음</div>';
+  root.innerHTML = '<div class="doc tk" role="status" aria-live="polite">'
+    + '<div class="org">'+esc(j.orgName || '')+(j.carName ? ' · '+esc(j.carName) : '')+'</div>'
+    + '<h1>'+esc(j.name ? j.name+' 님 ' : '')+esc(w.what)+'</h1>'
+    + (offline ? '<div class="tk-warn">연결이 끊겼어요 — 다시 시도 중</div>' : '')
+    + mid + place + telHtml(j)
+    + '</div>';
+  if(j.state === 'wait' || j.state === 'live') trackMap(j);
+}
+/* 카카오 지도 — 키가 있을 때만 · 못 띄우면 지도 칸을 숨기고 글로만 */
+function trackMap(j){
+  const box = document.getElementById('tk-map');
+  if(!box) return;
+  if(!KAKAO_MAP_KEY || !(j.place || j.car)){ box.style.display = 'none'; return; }
+  const draw = function(){
+    try{
+      const K = window.kakao.maps;
+      const c0 = j.car ? new K.LatLng(j.car.lat, j.car.lon) : new K.LatLng(j.place.lat, j.place.lon);
+      const map = new K.Map(box, { center: c0, level: 5 });
+      const b = new K.LatLngBounds();
+      if(j.place){ const p = new K.LatLng(j.place.lat, j.place.lon); new K.Marker({ map: map, position: p, title: '📍' }); b.extend(p); }
+      if(j.car){ const c = new K.LatLng(j.car.lat, j.car.lon); new K.Marker({ map: map, position: c, title: '🚐' }); b.extend(c); }
+      if(j.place && j.car) map.setBounds(b);
+    }catch(e){ box.style.display = 'none'; }
+  };
+  if(window.kakao && window.kakao.maps && window.kakao.maps.Map){ draw(); return; }
+  if(_tk.mapTried){ box.style.display = 'none'; return; }
+  _tk.mapTried = true;
+  const s = document.createElement('script');
+  s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent(KAKAO_MAP_KEY);
+  s.onload = function(){ try{ window.kakao.maps.load(function(){ if(_tk.last) trackMap(_tk.last); }); }catch(e){ box.style.display = 'none'; } };
+  s.onerror = function(){ box.style.display = 'none'; };
+  document.head.appendChild(s);
+}
+function trackMain(){
+  let t = '';
+  try{ t = String(new URLSearchParams(location.search).get('t') || '').trim(); }catch(e){}
+  /* ★ 주소에서 토큰을 **바로 지운다** — 화면 캡처·주소 복사·뒤로가기 기록에 남지 않게 */
+  try{ if(location.search) history.replaceState(null, '', location.pathname); }catch(e){}
+  if(!TRACK_TOKEN_OK.test(t)){ show('링크가 만료되었거나 주소가 올바르지 않아요', ['보내 드린 알림의 단추를 다시 눌러 주세요.']); return; }
+  _tk.token = t;
+  document.addEventListener('visibilitychange', function(){
+    if(_tk.stopped) return;
+    if(document.visibilityState === 'hidden'){ if(_tk.timer){ clearTimeout(_tk.timer); _tk.timer = null; } }
+    else if(!_tk.timer && !_tk.busy){ trackPoll(); }
+  });
+  trackPoll();
+}
+
+/* 입구 가르기 — `track.html` 만 `data-kind="track"` 을 단다(나머지 넷은 종전 그대로 load()) */
+if(document.body && typeof document.body.getAttribute === 'function' && document.body.getAttribute('data-kind') === 'track'){
+  trackMain();
+} else {
+  load();
+  // 같은 탭에서 토큰만 바뀌는 경우도 다시 그린다
+  window.addEventListener('hashchange', function(){ location.reload(); });
+}

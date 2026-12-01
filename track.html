@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<!--
+  코스로드 실시간 위치 화면 입구 (자료 없음 · 77-C · **꺼진 채** — 서버 LIVE_ON=false 면 「준비 중」).
+    주소: https://cosroad.com/track?t=<보기 토큰>   (알림톡 단추 주소 · 77-D)
+  ★ 공유 화면 입구 넷과 **같은 꼴**(75 껍데기) — 그리는 글은 `share/view.js` 의 renderTrack **한 벌**.
+  ★ 토큰은 `?t=` 로 온다(알림톡 단추는 「#」 를 못 싣는다) → 화면이 읽자마자 **`replaceState` 로 주소에서 지운다**
+    · 서버에는 **POST 본문**으로만 보낸다(주소에 실으면 서버 기록에 남는다 · 77-B0 B-2).
+  ★ 이 화면은 Firestore 를 **읽지 않는다** — 서버 창구 `api/live` view 만 부른다(그 아이 몫만 · 다른 아이 0).
+-->
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<title>차량 위치 — 코스로드</title>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="코스로드"/>
+<meta property="og:title" content="차량 위치 — 코스로드"/>
+<meta property="og:description" content="운행 중인 차량 위치와 도착 예정 시각을 볼 수 있어요."/>
+<meta name="description" content="운행 중인 차량 위치와 도착 예정 시각을 볼 수 있어요."/>
+<link rel="stylesheet" href="share/view.css"/>
+</head>
+<body data-kind="track">
+<div class="wrap" id="root">
+  <div class="msg"><h2>불러오는 중…</h2><p>잠시만 기다려 주세요.</p></div>
+</div>
+<script type="module" src="share/view.js"></script>
+</body>
+</html>

@@ -109,8 +109,10 @@ console.log('\n════ ③ 보여 주는 코드는 **한 벌** (복사본 0
   const old = LF(srcAt(thisRef(319), 's.html') || '').split('\n');
   const oldCss = old.slice(16, 80).join('\n');
   const oldJs = old.slice(88, 361).join('\n');
-  const css = F('share/view.css').split('\n');
-  const js = F('share/view.js').split('\n');
+  /* ★ 77-C(v337): 「옮기면서 글자 하나 안 바꿨다」는 **v320 회차의 약속**이다 — 그 커밋의 글로 잰다
+     (77-C 가 `renderTrack`·위치 화면 꾸밈을 **더해** 작업트리는 길어졌다 · 그 화면은 pw262/run77c.js 가 잰다). */
+  const css = LF(srcAt(thisRef(320), 'share/view.css') || F('share/view.css')).split('\n');
+  const js = LF(srcAt(thisRef(320), 'share/view.js') || F('share/view.js')).split('\n');
   const cssBody = css.slice(4).join('\n').replace(/\n+$/, '');
   const jsBody = js.slice(9).join('\n').replace(/\n+$/, '');
   ck('★★ CSS 가 옛 글과 **글자까지 같다**', cssBody === oldCss, true);

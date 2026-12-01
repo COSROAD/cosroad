@@ -188,11 +188,48 @@ export default async function handler(req, res) {
         }
       });
 
+      /* ★ 77-C: **지점별 도착 예정** — 칸을 **더하기만** 한다(로드잡이 받는 order·timeSec·distanceM 은 그대로).
+         공식 문서(티맵 「경유지 순서 최적화 10/100」 Response · tmapapi.tmapmobility.com 2026-12-01 확인):
+           Point 의 properties.arriveTime = 「배송지 차량 도착 예정시간 (YYYYMMDDHH24MISS)」
+           · deliveryTime = 「상하차 시간 (sec)」 · waitTime = 「대기 시간 (sec)」
+           · pointType = S(출발)·B1…(경유지)·E(도착) · 요청 startTime = 「출발 시간(YYYYMMDDHHMM)」
+         → 지점 도착 시각 − 출발 시각 = 그 지점까지 걸리는 초 · 그 사이 **앞 지점 머문 시간**(우리가 보낸 viaTime
+           600초가 deliveryTime 으로 돌아온다)은 **뺀다** — 앱이 자기 「승하차 1분」을 더한다(머무는 시간을 서버가 정하지 않는다).
+         stops: [{ i: 원래 경유지 번호, sec: 출발부터 그 지점까지 주행 초 }] (방문 순서대로) · endSec: 도착지까지
+         ★ 시각을 못 읽으면 그 지점은 넣지 않는다 — 앱은 칸이 비면 「도착 예정 정보 없음」. */
+      const ymd14 = function (s) {
+        const x = String(s || '');
+        if (!/^\d{14}$/.test(x)) return null;
+        return Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8), +x.slice(8, 10), +x.slice(10, 12), +x.slice(12, 14));
+      };
+      const t0 = ymd14(startTime + '00');
+      const stops = [];
+      let endSec = null, stayed = 0;
+      if (t0 !== null) {
+        points.forEach(function (f) {
+          const q = f.properties;
+          const at = ymd14(q.arriveTime);
+          if (at === null) return;
+          const sec = Math.max(0, Math.round((at - t0) / 1000) - stayed);
+          const pt = String(q.pointType || '');
+          const id = String(q.viaPointId === undefined ? '' : q.viaPointId);
+          if (/^B/.test(pt) && /^[0-9]+$/.test(id)) {
+            const n = Number(id) - 1;
+            if (n >= 0 && n < vias.length && !stops.some(function (s) { return s.i === n; })) stops.push({ i: n, sec: sec });
+            stayed += (Number(q.deliveryTime) || 0) + (Number(q.waitTime) || 0);
+          } else if (pt === 'E') {
+            endSec = sec;
+          }
+        });
+      }
+
       return res.status(200).json({
         ok: true,
         order: order,                           // 경유지 최적 순서 (원래 배열 번호)
         timeSec: Number(p.totalTime) || 0,
-        distanceM: Number(p.totalDistance) || 0
+        distanceM: Number(p.totalDistance) || 0,
+        stops: stops,                           // ★ 77-C 더함: 경유지별 출발부터 주행 초(방문 순서)
+        endSec: endSec                          // ★ 77-C 더함: 도착지까지 주행 초(없으면 null)
       });
     }
 
