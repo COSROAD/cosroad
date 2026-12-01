@@ -721,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 329;
+const APP_VERSION = 330;
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -5157,7 +5157,24 @@ window._checkAccountGate = function(user){
       try{ logout(); }catch(e){}
       return;
     }
-    if(!isAccountApproved()) showPendingScreen();
+    /* ★★ 80-A: **기사·동승 도우미·출석 기기에는 승인 대기 화면을 띄우지 않는다.**
+       그 계정의 승인·만료는 **업체(소유자)**가 진다 — 서버 규칙 `isActiveDriver`·서버 `ownerAlive`.
+       v250 에 기사 계정을 넣을 때 이 게이트에 빠짐 처리가 안 들어가, `loadUserProfile` 이
+       기사·도우미에게 `_userApproved` 를 안 세우므로 `isAccountApproved()` 가 거짓이 되어
+       **실제 업체 기사는 로그인하자마자 「가입 신청이 접수됐습니다」가 앱을 덮었다**
+       (`_test`·`_demo` 주소는 위에서 먼저 빠져서 시험에서 안 보였다).
+       ★ 출석 기기(`ksk_…`)는 `users` 문서가 없고, `_kioskOrg` 가 로그인 **뒤에** 세워져
+         이 게이트가 먼저 돌 수 있다 → 전역값만 믿지 않고 **토큰 claim** 으로도 가린다.
+       ★ 업주·직원(일반 계정)은 **그대로** 아래 검사를 지난다. */
+    if(window._isDriverAcct===true || window._kioskOrg) return;
+    var _gate=function(){ if(!isAccountApproved()) showPendingScreen(); };
+    if(!user.getIdTokenResult){ _gate(); return; }
+    return user.getIdTokenResult().then(function(t){
+      var c=(t && t.claims) || {};
+      if(c.driver===true || c.helper===true || c.kiosk===true) return;
+      if(window._isDriverAcct===true || window._kioskOrg) return;
+      _gate();
+    }).catch(_gate);
   });
 };
 
