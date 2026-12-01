@@ -721,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 331;
+const APP_VERSION = 332;
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -7526,7 +7526,20 @@ function switchTab(tab){
     try{ if(typeof supportAutoCheck==='function') supportAutoCheck(); }catch(e){}
   }
 }
-function renderByTab(){switchTab(currentTab);}
+/* ★★ 80-C: 현재 탭을 다시 그릴 때 **스크롤 자리를 지킨다** — `switchTab` 은 화면을 한 번 숨겼다가
+   다시 보이므로(클래스 떼고 붙이기) 안쪽 스크롤이 맨 위로 튈 수 있다. 같은 탭을 다시 그리는 것이니
+   그리기 전 자리로 되돌린다. ★ 리스너 반영을 모아 할 때(`_liveBatching`)는 끝에 **한 번만** 그린다. */
+function renderByTab(){
+  if(_liveBatching){ _liveBatchRender=true; return; }
+  var ids=['drive-screen','member-screen','admin-screen','app-content','admin-content'];
+  var sc={}, wy=0;
+  try{ ids.forEach(function(id){ var e=document.getElementById(id); if(e) sc[id]=e.scrollTop; }); wy=window.scrollY||0; }catch(e){}
+  switchTab(currentTab);
+  try{
+    ids.forEach(function(id){ var e=document.getElementById(id); if(e && sc[id] && e.scrollTop!==sc[id]) e.scrollTop=sc[id]; });
+    if(wy && Math.abs((window.scrollY||0)-wy)>1) window.scrollTo(0, wy);
+  }catch(e){}
+}
 
 // ── 운행 화면 ──
 /* ── 두 차량 칸 (v273) ───────────────────────────────────────────────────
@@ -10084,7 +10097,7 @@ function handleExcelFile(file){
           + _bdBad.join('\n   · ') + '\n   → 그 줄만 고쳐서 다시 올려 주세요 (차량·코스는 설정된 이름 그대로, 장소는 건물명·도로명까지)';
         upRes.style.whiteSpace='pre-line';
         upRes.textContent=msg;
-        setTimeout(()=>renderAdminTab('members'), (좌표실패.length||지역단위.length||_bdBad.length) ? 10000 : 1500);
+        setTimeout(()=>liveApply('excelDone', function(){ renderAdminTab('members'); }), (좌표실패.length||지역단위.length||_bdBad.length) ? 10000 : 1500);   /* ★ 80-C: 입력 중이면 미룬다 */
       }
       if(pending.length===0){ finishUpload(); } else { geocodeNext(); }
     } catch(err){alert('파일을 읽는 중 오류가 발생했습니다.\n파일 형식을 확인해주세요.');}
@@ -11956,7 +11969,7 @@ function handleStaffPinCheckin(st, srv){
     pinInput='';
     setTimeout(function(){
       var rr=document.getElementById('pin-result');
-      if(rr)rr.innerHTML='';
+      if(rr && !_pinOdoBusy())rr.innerHTML='';
       renderPinDisplay();
     }, 2500);
     try{ refreshDriverAttHost(); }catch(e){}
@@ -11987,9 +12000,18 @@ function handleStaffPinCheckin(st, srv){
   pinInput='';
   setTimeout(function(){
     var rr=document.getElementById('pin-result');
-    if(rr) rr.innerHTML='';
+    if(rr && !_pinOdoBusy())rr.innerHTML='';
     renderPinDisplay();
   }, 2500);
+}
+/* ★★ 80-C: PIN 판 결과 칸(`#pin-result`)을 몇 초 뒤 비우는 타이머가 열두 곳이다 — 앞 사람의 타이머가
+   **뒤 사람의 계기판 칸**(`#pin-odo`)을 넣는 도중에 지울 수 있었다(같은 칸을 같이 쓴다).
+   그 칸에 포커스가 있거나 숫자가 들어 있으면 **비우지 않는다**(그 칸은 「저장」이나 80-B 의 20초 타이머가 닫는다). */
+function _pinOdoBusy(){
+  try{
+    var po=document.getElementById('pin-odo');
+    return !!(po && (document.activeElement===po || String(po.value||'').trim()));
+  }catch(e){ return false; }
 }
 /* 출퇴근 시 계기판 저장 — 같은 차량·같은 날짜는 덮어쓰기(최신값)
    when: 'start' 출근(주행 전) · 그 외/생략은 기존과 같은 퇴근(주행 후) */
@@ -12002,7 +12024,7 @@ function savePinOdo(carId, when){
   if(isStart) carlogSetDailyOdoStart(carId, todayStr(), v, 'driver');
   else carlogSetDailyOdo(carId, todayStr(), v, 'driver');
   if(r) r.innerHTML='<div style="color:#12B76A;font-size:14px;font-weight:700;text-align:center;padding:12px;">📏 '+(isStart?'출근':'퇴근')+' 계기판 '+v.toLocaleString()+'km 저장!</div>';
-  setTimeout(function(){ var rr=document.getElementById('pin-result'); if(rr)rr.innerHTML=''; }, 2000);
+  setTimeout(function(){ var rr=document.getElementById('pin-result'); if(rr && !_pinOdoBusy())rr.innerHTML=''; }, 2000);
 }
 
 /* ── v255: 기사 출퇴근은 서버가 기록한다 ─────────────────────────────────────
@@ -12291,7 +12313,7 @@ async function checkPin(){
     pinInput='';
     setTimeout(function(){
       var r=document.getElementById('pin-result');
-      if(r) r.innerHTML='';
+      if(r && !_pinOdoBusy())r.innerHTML='';
       renderPinDisplay();
     }, 2500);
     readOnlyBlocked('출퇴근·출석');
@@ -12326,7 +12348,7 @@ async function checkPin(){
       pinInput='';
       setTimeout(function(){
         var r=document.getElementById('pin-result');
-        if(r)r.innerHTML='';
+        if(r && !_pinOdoBusy())r.innerHTML='';
         renderPinDisplay();
       }, 3000);
       return;
@@ -12357,7 +12379,7 @@ async function checkPin(){
     pinInput='';
     setTimeout(function(){
       var r=document.getElementById('pin-result');
-      if(r)r.innerHTML='';
+      if(r && !_pinOdoBusy())r.innerHTML='';
       renderPinDisplay();
     }, 3000);
     return;
@@ -12388,7 +12410,7 @@ async function checkPin(){
         if(rs) rs.innerHTML='<div style="color:#F04438;font-size:14px;font-weight:700;text-align:center;padding:10px;">'
           +'직원 명부에서 찾지 못했어요. 근태관리에서 확인해 주세요.</div>';
         pinInput='';
-        setTimeout(function(){ var r2=document.getElementById('pin-result'); if(r2)r2.innerHTML=''; renderPinDisplay(); },2500);
+        setTimeout(function(){ var r2=document.getElementById('pin-result'); if(r2 && !_pinOdoBusy())r2.innerHTML=''; renderPinDisplay(); }, 2500);
         return;
       }
       if(jp.ok){
@@ -12405,9 +12427,9 @@ async function checkPin(){
         pinInput='';
         setTimeout(function(){
           var r=document.getElementById('pin-result');
-          if(r)r.innerHTML='';
+          if(r && !_pinOdoBusy())r.innerHTML='';
           renderPinDisplay();
-        },2000);
+        }, 2000);
         return;
       }
     }
@@ -12454,7 +12476,7 @@ async function checkPin(){
         if(_er) _er.innerHTML='<div style="color:#F04438;font-size:14px;font-weight:700;text-align:center;padding:10px;">'
           +escapeMasterHtml(_mr.message||'확인하지 못했어요.')+'</div>';
         pinInput='';
-        setTimeout(function(){ var r=document.getElementById('pin-result'); if(r)r.innerHTML=''; renderPinDisplay(); },2000);
+        setTimeout(function(){ var r=document.getElementById('pin-result'); if(r && !_pinOdoBusy())r.innerHTML=''; renderPinDisplay(); }, 2000);
         return;
       }
       /* `nomember` 면 아래 「틀린 PIN」 안내로 간다 */
@@ -12580,7 +12602,7 @@ async function checkPin(){
   pinInput='';
   setTimeout(function(){
     var r=document.getElementById('pin-result');
-    if(r)r.innerHTML='';
+    if(r && !_pinOdoBusy())r.innerHTML='';
     renderPinDisplay();
   }, 3000);
 }
@@ -21888,16 +21910,21 @@ function attachCarDocListeners(orgId, carId){
     if(!_myCar) return;
     _carDocUnsub.push(onSnapshot(doc(window._db, 'orgs', orgId, 'carData', _myCar), function(snap){
       if(!snap.exists()) return;
+      /* ★ 80-C: 입력 중이면 반영을 미룬다(공용 한 벌 `liveApply`) */
+      liveApply('carData', function(){
       try{
         if(applyCarData(JSON.parse(snap.data().value))){
           renderByTab();
         }
       }catch(e){ console.log('차량 사본 반영 실패:', e && e.message); }
+      });
     }, function(err){ console.log('차량 사본 리스너 거부:', err && err.code); }));
     /* v275: 운행 기록(carState)도 내 차량 문서 하나만 듣는다 —
        다른 기기(관리자 수기 토글 등)에서 바뀌면 바로 반영된다. */
     _carDocUnsub.push(onSnapshot(doc(window._db, 'orgs', orgId, 'carState', _myCar), function(snap){
       if(!snap.exists()) return;
+      /* ★ 80-C: 입력 중이면 반영을 미룬다(공용 한 벌) — 기사 차계부 칸·«회원» 검색 칸·계기판 칸 */
+      liveApply('carState', function(){
       try{
         var _got = JSON.parse(snap.data().value);
         /* ★★ v284(58): 받은 값으로 통째로 덮지 않고 **아직 안 올린 내 변경을 얹는다**
@@ -21916,6 +21943,7 @@ function attachCarDocListeners(orgId, carId){
         members = applyRideState(members);
         renderByTab();
       }catch(e){ console.log('차량 기록 반영 실패:', e && e.message); }
+      });
     }, function(err){ console.log('차량 기록 리스너 거부:', err && err.code); }));
   }catch(e){ console.log('차량 리스너 못 붙임:', e && e.message); }
 }
@@ -21933,12 +21961,15 @@ function helperWatchCar(orgId){
          (같은 탭에서 도우미 → 로그아웃 → 관리자 로그인으로 실제로 그렇게 된다) */
       if(!isHelperAcct() || currentMode!=='driver') return;
       var _d = (snap.exists() && snap.data()) || {};
+      /* ★ 80-C: 입력 중이면 반영을 미룬다(공용 한 벌) */
+      liveApply('helperCar', function(){
       /* ★ 43-C: 「오늘 내 출퇴근」을 여기서 받아 **출근·퇴근 단추에 물려 준다**
          (원본은 서버 `data/staffAtt` — 도우미 폰은 그 문서를 못 읽는다). */
       helperSeedAtt(_d.att);
       var cid = String(_d.carId || '');
       if(cid === String(window._driverCarId||'')) return;       /* 안 바뀌었으면 가만히 */
       helperSwitchCar(orgId, cid);
+      });
     }, function(err){ console.log('도우미 배정 리스너 거부:', err && err.code); });
   }catch(e){ console.log('도우미 배정 리스너 못 붙임:', e && e.message); }
 }
@@ -21982,6 +22013,89 @@ function helperSwitchCar(orgId, cid){
      (한 사람이 오래 쓰면 계속 늘어난다 — 59-A 실측: A→B 로 들어오면 34개).
    → 걸기 전에 **먼저 떼고**, 거는 것은 모두 `_adminUnsub` 에 담는다.
    ★ CLAUDE.md 「로그인↔로그아웃 짝」 ③: 리스너는 **해지 함수를 들고 있는다.** */
+/* ══ ★★ 80-C: 「입력하는 동안에는 리스너가 받은 값을 반영하지 않는다」 — 공용 한 벌 ═════════════
+   왜 — 리스너(관리자 `data/*` 18키 · 차량 기록 · 기사 사본·기록 · 도우미 배정)는 받을 때마다
+   ① 메모리·저장 칸을 서버값으로 바꾸고 ② `renderByTab()` 으로 화면을 **통째로** 다시 그렸다.
+   그래서 입력 중이던 칸·글자·포커스가 지워졌고(80-B 계기판 · 기사 차계부 · 검색 칸 · 설정 칸 …),
+   차량관리·코스처럼 **넣는 즉시 메모리 배열에 적고 「저장」 때 올리는** 화면은 화면을 안 다시 그려도
+   리스너가 배열을 덮어 **저장 전 편집값이 사라졌다**. 관리자 차량 기록 리스너 한 곳(v277)에만
+   「입력 중이면 다시 그리지 않음」이 있었고 나머지 스물둘은 없었다(80-C 전수 표).
+   → 이제 모든 리스너가 `liveApply(이름, 반영할 일)` 로 들어온다.
+     · **입력 중**(글자 칸에 포커스) 또는 **고친 뒤 아직 저장 안 한 칸이 화면에 있으면** 반영을 미룬다
+       (같은 이름은 **가장 새 것 하나**만 남긴다 — 새 자료를 버리지 않는다).
+     · 포커스가 빠지거나 누를 때마다(0.4초 뒤) 다시 보고, 편집이 끝났으면 **밀린 것을 차례로 반영하고
+       화면은 끝에 한 번만** 그린다. 검색 칸은 값을 지키고 걸러 보기를 다시 건다.
+   ★ 「고친 칸」은 **글자를 넣은 칸**(input 이벤트)만 센다 — 날짜·고르기는 바로 반영되는 칸이 대부분이다.
+     화면이 바뀌어(저장·탭 이동) 그 칸이 DOM 에서 빠지면 저절로 풀린다.
+   ★ 검색 칸(`LIVE_SEARCH_IDS`)은 저장할 값이 없으므로 「고친 칸」으로 치지 않는다(포커스만 본다).
+   ★ 로그아웃 짝: 메모리 전역(미룬 일·고친 칸 목록) — 로그아웃의 새로 받기가 비운다. 리스너가 떨어지면
+     더 쌓이지 않는다. 문서 이벤트 셋은 페이지에 하나씩만 붙는다(아래 `_liveWired`). */
+var _livePending = {}, _livePendOrder = [], _liveDirty = [];
+var _liveBatching = false, _liveBatchRender = false, _liveWired = false;
+var LIVE_SEARCH_IDS = ['search-input','notice-search','admin-search','pay-member-search','sup-q'];
+function _liveTextLike(el){
+  if(!el || !el.tagName) return false;
+  if(el.isContentEditable) return true;
+  var t=el.tagName;
+  if(t==='TEXTAREA') return true;
+  if(t==='SELECT') return true;
+  if(t!=='INPUT') return false;
+  var ty=String(el.type||'text').toLowerCase();
+  return ['checkbox','radio','button','submit','reset','file','hidden','image','range','color'].indexOf(ty)<0;
+}
+function _liveOutside(el){
+  try{ var ls=document.getElementById('login-screen'); return !!(ls && ls.contains(el)); }catch(e){ return false; }
+}
+function liveEditing(){
+  var ae=document.activeElement;
+  if(_liveTextLike(ae) && !_liveOutside(ae)) return true;
+  _liveDirty=_liveDirty.filter(function(e){ return e && e.isConnected; });
+  return _liveDirty.length>0;
+}
+function liveApply(key, fn){
+  _liveWire();
+  if(_liveBatching || !liveEditing()){ fn(); return; }
+  if(!(key in _livePending)) _livePendOrder.push(key);
+  _livePending[key]=fn;
+}
+function liveFlush(){
+  if(!_livePendOrder.length || _liveBatching) return;
+  if(liveEditing()) return;
+  var ord=_livePendOrder, pend=_livePending;
+  _livePendOrder=[]; _livePending={};
+  /* 검색 칸 글자를 **먼저 떠 둔다** — 어떤 화면은 다시 그리면 검색 칸을 빈 칸으로 새로 만든다(수납) */
+  var _sv={};
+  LIVE_SEARCH_IDS.forEach(function(id){ try{ var e=document.getElementById(id); if(e && e.value) _sv[id]=e.value; }catch(x){} });
+  _liveBatching=true; _liveBatchRender=false;
+  try{ ord.forEach(function(k){ try{ pend[k](); }catch(e){ console.log('미룬 반영 실패:', k, e && e.message); } }); }
+  finally{ _liveBatching=false; }
+  if(_liveBatchRender){ _liveBatchRender=false; try{ renderByTab(); }catch(e){} }
+  /* 검색 칸 — 글자를 되돌리고 걸러 보기를 다시 건다(다시 그린 목록은 걸러지지 않은 채로 나온다) */
+  Object.keys(_sv).forEach(function(id){
+    try{
+      var e=document.getElementById(id);
+      if(!e) return;
+      if(e.value!==_sv[id]) e.value=_sv[id];
+      e.dispatchEvent(new Event('input', { bubbles:true }));
+    }catch(x){}
+  });
+}
+function _liveWire(){
+  if(_liveWired) return; _liveWired=true;
+  try{
+    document.addEventListener('input', function(ev){
+      var t=ev.target;
+      if(!_liveTextLike(t) || t.tagName==='SELECT' || _liveOutside(t)) return;
+      if(t.id && LIVE_SEARCH_IDS.indexOf(t.id)>=0) return;
+      if(_liveDirty.indexOf(t)<0) _liveDirty.push(t);
+    }, true);
+    document.addEventListener('focusout', function(){ setTimeout(liveFlush, 400); }, true);
+    document.addEventListener('click', function(){ setTimeout(liveFlush, 400); }, true);
+  }catch(e){}
+}
+/* ★ 페이지가 뜰 때 바로 건다 — 첫 리스너가 오기 **전에** 넣은 글자도 「고친 칸」으로 세야 한다
+   (늦게 걸면 그 글자가 안 잡혀 반영 때 지워졌다 — 80-C 시험이 잡았다) */
+_liveWire();
 var _adminUnsub = [];
 function stopAdminListeners(){
   try{
@@ -22046,6 +22160,9 @@ function startFirebaseListeners(){
     try{
       var { collection } = window._firestore;
       onSnap(collection(window._db, 'orgs', orgId, 'carState'), function(snap){
+        /* ★ 80-C: 입력 중이면 반영을 미룬다(공용 한 벌) — v277 의 「다시 그리지만 않음」은
+           **메모리·저장 칸은 덮었다**(그래서 저장 전 편집값이 사라질 수 있었다) */
+        liveApply('carStateAll', function(){
         try{
           var byCar = {};
           /* ★★ v284(58): 받은 값으로 **통째로 덮지 않는다** — 「서버값 + 아직 안 올린 내 변경」을 쓴다.
@@ -22080,12 +22197,15 @@ function startFirebaseListeners(){
           var typing = !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||''));
           if(!typing) renderByTab();
         }catch(e){ console.log('차량 기록(관리자) 반영 실패:', e && e.message); }
+        });
       }, function(err){ console.log('차량 기록(관리자) 리스너 거부:', err && err.code); });
     }catch(e){ console.log('차량 기록(관리자) 리스너 못 붙임:', e && e.message); }
   }
   keys.forEach(function(key){
     onSnap(doc(window._db, 'orgs', orgId, 'data', key), function(snap){
       if(!snap.exists()) return;
+      /* ★ 80-C: 입력 중이면 반영을 미룬다(공용 한 벌) — 18키 모두 */
+      liveApply('data:'+key, function(){
       var data = JSON.parse(snap.data().value);
       /* v251: members 를 받을 때 탑승·완료 토글을 다시 덮어씌운다.
          onSnapshot 은 **붙자마자 한 번** 부르고 관리자가 회원을 고칠 때마다 또 부른다.
@@ -22216,6 +22336,7 @@ function startFirebaseListeners(){
         _lsSaveLocal('certificates', _u);
       }
       renderByTab();
+      });
     });
   });
   console.log('✅ 실시간 동기화 활성화!');

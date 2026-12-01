@@ -13,7 +13,8 @@ const { chromium } = require('playwright');
 const APP = 'file:///' + COS_ROOT + '/index.html';
 const NL = String.fromCharCode(10);
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-const TODAY = DAYS[[6, 0, 1, 2, 3, 4, 5][new Date().getDay()]];
+/* ★ 80-C: 브라우저 시계와 **같은 날**(월요일)로 고정 — 실제 시계를 보면 요일마다 결과가 갈린다 */
+const TODAY = '월';
 let bad = 0;
 const say = (ok, m, x) => { if (!ok) bad++; console.log('  ' + (ok ? 'o' : 'X') + ' ' + m + (x === undefined ? '' : '   ' + x)); };
 
@@ -82,6 +83,9 @@ const seed = `(function(){
 (async () => {
   const b = await chromium.launch({ channel: 'chrome' });
   const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
+  /* ★ 80-C: 시계를 **월요일(2026-11-30 12:00 KST)** 로 고정한다 — 이 묶음은 「오늘 요일」에 따라
+     결과가 갈려(화요일 요일별 자료) 화요일에 거짓으로 깨졌다(80-A·80-B 보고). 타이머는 그대로 돈다. */
+  await p.clock.setFixedTime(new Date('2026-11-30T03:00:00Z'));
   const errs = [];
   p.on('pageerror', (e) => errs.push('pageerror: ' + String(e && e.message).slice(0, 140)));
   /* ★ `tmap://` 는 PC 크롬에 등록된 앱이 없어 「scheme does not have a registered handler」가
