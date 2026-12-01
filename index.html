@@ -721,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 332;
+const APP_VERSION = 333;
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -3629,7 +3629,7 @@ function openStaffEdit(id){
     '<div style="background:white;width:100%;max-width:420px;border-radius:16px 16px 0 0;padding:18px 16px 20px;box-sizing:border-box;">'
     + '<div style="font-size:15px;font-weight:800;color:#1D2939;margin-bottom:12px;">👤 '+(isNew?'직원 추가':'직원 정보 수정')+'</div>'
     + fld('이름 <span style="color:#F04438;">*</span>', '<input id="st-name" type="text" value="'+escapeMasterHtml(st.name||'')+'" placeholder="홍길동" style="'+IN+'"/>')
-    + fld('연락처', '<input id="st-phone" type="tel" value="'+escapeMasterHtml(st.phone||'')+'" placeholder="010-0000-0000" style="'+IN+'"/>')
+    + fld('연락처', '<input id="st-phone" type="tel" value="'+escapeMasterHtml(fmtPhone(st.phone||''))+'" placeholder="010-0000-0000" style="'+IN+'"/>')
     /* ★ v280(43-A): PIN 은 **서버 해시**로만 있다 — 원문을 화면에 되돌려 보여 주지 않는다
        (기사 PIN 과 같은 방식). 설정 여부만 알리고, 새로 넣을 때만 칸에 적는다. */
     + fld('PIN 4자리 (직원이 PIN 판에서 직접 출퇴근)',
@@ -4809,6 +4809,80 @@ function phoneLoginId(raw){
   var d = phoneDigits(raw);
   return d ? (d + '@phone.cosroad.com') : '';
 }
+/* ══ ★★ 80-D: 전화번호 「-」 자동 — 한 벌 ══════════════════════════════════════════
+   `fmtPhone(글자)` 보여 주기·저장용 꼴 · `fmtPhoneInput(칸, 이벤트)` 넣는 대로 고치기(커서 지킴).
+   ★ **비교·발송은 언제나 숫자만**(`phoneDigits`)이다 — 서버도 그렇다(`lib/send-guard.js phoneDigits`).
+     그래서 「-」 를 넣어 저장해도 받는 번호 확인·하차 알림·로그인 아이디가 그대로 맞는다.
+   ★ 옛 자료는 옮기지 않는다 — 고쳐 저장할 때 새 꼴이 되고, 보여 줄 때는 `fmtPhone` 으로 맞춘다.
+   ★ 대상 칸은 `PHONE_FIELD_IDS` + `data-phone` 이 붙은 칸 — 업체 번호·PIN·인증번호·사업자번호는 **넣지 않는다**.
+   자리 나누기:
+     02 (서울) ........ 2-3-4 / 2-4-4      01x (휴대폰) ... 3-4-4 (011·016~019 는 10자리면 3-3-4)
+     031~064·070 ...... 3-3-4 / 3-4-4      0505 ......... 4-3-4 · 050x(12자리) 4-4-4
+     15xx·16xx·18xx ... 4-4 (대표번호 8자리) · 그 밖 ... 숫자 그대로 */
+function fmtPhone(raw){
+  var s=String(raw==null?'':raw);
+  if(/[A-Za-z@가-힣]/.test(s)) return s.trim();          /* 이메일·글자가 섞이면 손대지 않는다 */
+  var d=phoneDigits(s);
+  if(!d) return '';
+  var g=function(a,b){                                    /* 앞 a 자리 · 가운데 b 자리 · 나머지 */
+    if(d.length<=a) return d;
+    if(d.length<=a+b) return d.slice(0,a)+'-'+d.slice(a);
+    return d.slice(0,a)+'-'+d.slice(a,a+b)+'-'+d.slice(a+b);
+  };
+  if(/^02/.test(d)) return (d.length>=10) ? g(2,4) : g(2,3);
+  if(/^1[568]\d\d/.test(d) && d.length<=8) return (d.length<=4) ? d : d.slice(0,4)+'-'+d.slice(4);
+  if(/^050[0-9]/.test(d)){ if(d.length>=12) return g(4,4); if(/^0505/.test(d)) return g(4,3); return g(4,4); }
+  if(/^01[016789]/.test(d)) return (d.length>=11 || d.slice(0,3)==='010') ? g(3,4) : g(3,3);
+  if(/^0[3-7]\d/.test(d)) return (d.length>=11) ? g(3,4) : g(3,3);
+  return d;
+}
+/* 엑셀 셀 — 숫자로 저장되면 **맨 앞 0 이 빠진다**(1012345678) → 휴대폰·지역번호 꼴이면 되살린다 */
+function fmtPhoneCell(raw){
+  var d=String(raw==null?'':raw).replace(/\.0+$/,'').replace(/[^0-9+]/g,'');
+  if(/^1[0-9]{9,10}$/.test(d) && /^1[016789]/.test(d)) d='0'+d;        /* 10·11 자리 휴대폰 */
+  else if(/^[2-7][0-9]{7,9}$/.test(d) && d.length>=9) d='0'+d;            /* 02·031… 지역번호 */
+  return fmtPhone(d || raw);
+}
+var PHONE_FIELD_IDS=['m-phone','m-phone2','st-phone','su-phone','pwr-phone','mcp-phone','inq-contact',
+                     'm-senderphone','org-tel','bill-notify','admin-email'];
+function isPhoneField(el){
+  return !!(el && el.tagName==='INPUT' && (PHONE_FIELD_IDS.indexOf(el.id)>=0 || el.hasAttribute('data-phone')));
+}
+/* 넣는 대로 「-」 — 커서는 **숫자 몇 개 뒤였나**로 되돌린다(중간 고치기 · 끝으로 튀지 않게).
+   ★ 지우기: 「-」 바로 뒤에서 Backspace 를 누르면 「-」 만 지워져 다시 붙어 막힌다 →
+     숫자가 그대로면 그 앞 숫자 하나를 같이 지운다. */
+function fmtPhoneInput(el, ev){
+  if(!el) return;
+  var v=String(el.value||'');
+  if(/[A-Za-z@가-힣]/.test(v)) return;                   /* 로그인 칸에 이메일을 쓰는 중 */
+  var pos=(typeof el.selectionStart==='number') ? el.selectionStart : v.length;
+  var before=v.slice(0,pos).replace(/[^0-9]/g,'').length;
+  var d=v.replace(/[^0-9]/g,'');
+  var prevD=String(el._phPrev||'');
+  if(ev && ev.inputType==='deleteContentBackward' && d===prevD && before>0){
+    d=d.slice(0,before-1)+d.slice(before); before--;
+  }
+  /* +82 로 붙여 넣은 꼴 */
+  if(/^\+?82/.test(v.replace(/\s/g,''))){ d=phoneDigits(v); before=d.length; }
+  var out=fmtPhone(d);
+  el._phPrev=d;
+  if(out===v) return;
+  el.value=out;
+  var p=0, n=0;
+  while(p<out.length && n<before){ if(/[0-9]/.test(out[p])) n++; p++; }
+  try{ if(document.activeElement===el) el.setSelectionRange(p,p); }catch(e){}
+}
+/* 문서 한 곳에서 건다 — 칸마다 oninput 을 고치지 않아도 되고, 나중에 그리는 칸에도 붙는다.
+   ★ 잡는 단계(capture)라 칸의 원래 oninput(예: `cars[i].phone=this.value`)보다 **먼저** 고쳐진다. */
+(function(){
+  try{
+    document.addEventListener('input', function(ev){ if(isPhoneField(ev.target)) fmtPhoneInput(ev.target, ev); }, true);
+    document.addEventListener('focusin', function(ev){
+      var t=ev.target;
+      if(isPhoneField(t) && t.value && !/[A-Za-z@가-힣]/.test(t.value)){ var f=fmtPhone(t.value); if(f!==t.value) t.value=f; t._phPrev=phoneDigits(f); }
+    }, true);
+  }catch(e){}
+})();
 /* 로그인 칸에 적힌 것이 이메일이 아니라 휴대폰 번호인가 */
 function looksLikePhoneId(raw){
   var t = String(raw||'').trim();
@@ -6817,7 +6891,7 @@ function drawMasterPanel(){
   /* v261 — 가입 신청 알림 문자를 받을 번호. 비우면 종전 번호(010-3660-3911)로 간다.
      문자는 **서버**(api/signup)가 보낸다 — 화면에 번호를 박아 두지 않으려고 여기로 옮겼다. */
   h += '<div style="font-size:11px;color:#6941C6;font-weight:700;margin:8px 0 4px;">🔔 가입 신청 알림 받을 번호</div>';
-  h += '<input id="bill-notify" placeholder="비우면 010-3660-3911 로 갑니다" value="'+escapeMasterHtml(_b.notifyPhone||'')+'" style="'+_bi+'"/>';
+  h += '<input id="bill-notify" placeholder="비우면 010-3660-3911 로 갑니다" value="'+escapeMasterHtml(fmtPhone(_b.notifyPhone||''))+'" style="'+_bi+'"/>';
   h += '<button onclick="saveBillingInfo()" style="width:100%;padding:10px;background:#7C3AED;color:white;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">저장</button>';
   h += '</div>';
 
@@ -7079,6 +7153,12 @@ var HELP_QA=[
   {role:'driver', keys:['곧도착','문자','납품완료','배송완료','완료'], t:'운행 중 완료·알림',
    a:'1. 지점 카드의 「🚐 곧도착」으로 «학부모»에게 문자\n2. 도착하면 「🚚 납품완료(배송완료)」 또는 하차완료 체크\n3. 완료하면 목록에서 ✓ 처리되고, T맵 출발을 다시 누르면 다음 5곳이 이어져요\n4. <b>오늘이 아닌 요일을 보고 있으면 이 단추들이 꺼져요</b> (v326) — 위에 「⚠ 오늘(○요일)이 아니어서 보내기·완료는 꺼져 있어요」가 떠요. 요일 단추를 오늘로 되돌리면 다시 돼요 (자세한 건 「다른 요일을 보면 보내기·완료가 꺼져요」 참고)'},
   /* ── v212에서 추가: 앱 전 기능 기준 확장 (각 항목 실코드 대조 완료) ── */
+  /* ★ 80-D: 코스 단추 비켜나기·옮기기 */
+  {role:'all', keys:['코스단추','단추가가려','가려요','가린다','챗봇옮','단추옮','코스옮기','빼꼼'], t:'코스(도우미) 단추가 가려요 · 옮기고 싶어요',
+   a:'1. 글자를 넣는 동안이나 창이 열려 있으면 코스 단추가 화면 가장자리로 쏙 숨어요(빼꼼) — 다 쓰면 제자리로 돌아와요\n2. 단추 밑에 누를 단추·칸이 있으면 코스가 알아서 빈자리로 비켜요\n3. 원하는 자리가 있으면 단추를 **길게 눌러(0.5초) 끌어** 옮기세요 — 왼쪽·오른쪽 가장자리에 붙어요\n4. 옮긴 자리는 이 기기에 저장돼요 — 앱을 다시 열어도 그 자리에 있어요 (다른 기기에서는 따로 정해요)\n5. 짧게 누르면 종전처럼 코스와 이야기할 수 있어요'},
+  /* ★ 80-D: 전화번호 「-」 자동 */
+  {role:'admin', keys:['하이픈','전화번호','연락처형식','대시','번호입력','-자동'], t:'전화번호에 「-」 를 넣어야 하나요?',
+   a:'1. 숫자만 치면 「-」 가 자동으로 붙어요 — 010-1234-5678 · 02-123-4567 · 031-123-4567 · 1588-1234 · 0505-123-4567\n2. 「010 1234 5678」·「010.1234.5678」·「+82 10…」을 붙여 넣어도 바로잡아요\n3. 중간 숫자를 고치거나 지워도 커서가 끝으로 튀지 않아요\n4. 엑셀로 올릴 때도 숫자만 써도 돼요 — 엑셀이 맨 앞 0 을 지운 번호(1012345678)도 되살려요\n5. 예전에 「-」 없이 넣은 번호도 화면에는 「-」 꼴로 보여요 · 알림톡·문자는 「-」 가 있든 없든 똑같이 가요'},
   {role:'all', keys:['코스야','너는누구','도우미','챗봇','이름'], t:'저는 코스예요',
    a:'1. 저는 코스로드 도우미 「코스」예요 🧭\n2. 앱 사용법을 물어보면 어느 화면에서 어떤 순서로 하는지 알려드려요\n3. 궁금한 낱말만 쳐도 돼요 — 「엑셀」, 「계기판」, 「미납」처럼요\n4. 준비된 문답에 없는 질문이면 AI로 직접 답해드려요 (앱 사용법 범위 안에서만이고, 하루 사용 횟수에 제한이 있어요)\n5. AI 답변이 화면과 다르거나 제가 모르는 건 「✉ 문의 보내기」로 남겨 주세요 — 프리존이 직접 답해드려요'},
   {role:'admin', keys:['탭','메뉴','화면구성','업종'], t:'관리자 탭 구성 (업종별 차이)',
@@ -7309,8 +7389,9 @@ function ensureHelperBtn(){
   /* 그림뿐이라 이름이 안 읽힌다 — 스크린리더·길게 누름에 '코스'가 드러나게 */
   b.setAttribute('aria-label','코스 · 코스로드 도우미에게 물어보기');
   b.title='코스에게 물어보기';
-  b.style.cssText='width:56px;height:56px;border-radius:50%;background:#fff;border:1px solid #FED7AA;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(234,88,12,.35);cursor:pointer;';
-  b.onclick=openHelperChat;
+  b.style.cssText='width:56px;height:56px;border-radius:50%;background:#fff;border:1px solid #FED7AA;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(234,88,12,.35);cursor:pointer;touch-action:none;';
+  /* ★ 80-D: 짧게 누르면 종전대로 챗 · **길게 눌러 끌면** 자리 옮기기(끈 뒤의 누름은 챗을 안 연다) */
+  b.onclick=function(){ if(_fab.suppressClick){ _fab.suppressClick=false; return; } openHelperChat(); };
   wrap.appendChild(b);
   var seen=''; try{ seen=localStorage.getItem(HELPER_SEEN_KEY)||''; }catch(e){}
   if(!seen){
@@ -7321,6 +7402,187 @@ function ensureHelperBtn(){
     wrap.appendChild(lb);
   }
   document.body.appendChild(wrap);
+  fabInit(wrap, b);
+}
+/* ══ ★★ 80-D: 코스 단추가 칸·단추를 가리지 않게 — 「빼꼼」·비키기·끌어 옮기기 ══════════════════
+   왜 — 단추가 늘 오른쪽 아래 같은 자리(bottom:150)에 떠 있어 그 밑의 입력 칸·단추를 가렸다(80-D 가림 전수 표).
+   · **입력 중**(글자 칸에 포커스 · 키보드가 올라옴)·**창이 열림**(`BACK_PANEL_IDS` 의 창) →
+     작게 접어 가장자리로 반쯤 숨는다(빼꼼). 끝나면 제자리.
+   · **겹치면 비킨다** — 단추 밑에 누를 수 있는 것(단추·칸·링크·onclick)이 있으면 같은 쪽 위·아래 →
+     반대쪽 순서로 빈자리를 찾아 미끄러진다. 빈자리가 없으면 빼꼼.
+   · **재치** — 비키거나 숨을 때 말풍선 한 줄(2초) · **하루 세 번까지** · 같은 말 연달아 금지.
+   · **길게 눌러(0.45초) 끌면** 좌·우 가장자리에 붙어 그 자리에 선다 → 기기에 저장(`tkd_fab_pos`).
+     자동으로 비킨 뒤에는 **사용자가 정한 자리로 돌아간다**(한 번 정한 것은 지우기 전까지 그대로).
+   · `prefers-reduced-motion` 이면 움직임 없이 자리만 바뀐다.
+   ★ 기기 저장 칸 둘(`tkd_fab_pos`·`tkd_fab_quip`)은 **기기 설정**이라 업체 꼬리를 안 붙이고 로그아웃에도 남는다
+     (사람·업체 자료가 아니다 — 로그인↔로그아웃 짝 ①의 「기기 설정」). 기사 화면 단추는 늘지 않는다. */
+var FAB_POS_KEY='tkd_fab_pos', FAB_QUIP_KEY='tkd_fab_quip', FAB_SIZE=56, FAB_GAP=16;
+var _fab={ wrap:null, btn:null, side:'right', bottom:150, curSide:'right', curBottom:150, peek:false,
+           suppressClick:false, timer:null, dragging:false, pressT:null, sx:0, sy:0, mo:null };
+var FAB_QUIPS={
+  move:['앗, 가렸네요! 비켜 드릴게요 🙏','저는 구석이 편해요 😌','여기 계셨군요! 자리 양보할게요 🚗'],
+  peek:['입력하시는 동안 숨어 있을게요 🙈','필요하면 콕 불러 주세요!','조용히 기다릴게요 🤫']
+};
+function _fabReduced(){ try{ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+function fabInit(wrap, btn){
+  _fab.wrap=wrap; _fab.btn=btn;
+  try{ var sv=JSON.parse(localStorage.getItem(FAB_POS_KEY)||'null'); if(sv && (sv.side==='left'||sv.side==='right') && isFinite(sv.bottom)){ _fab.side=sv.side; _fab.bottom=Number(sv.bottom); } }catch(e){}
+  wrap.style.right='auto'; wrap.style.left='auto';
+  if(!_fabReduced()) wrap.style.transition='transform .25s ease, left .25s ease, right .25s ease, bottom .25s ease, opacity .25s ease';
+  _fabPlace(_fab.side, _fab.bottom, false);
+  /* 길게 눌러 끌기 */
+  btn.addEventListener('pointerdown', function(ev){
+    _fab.sx=ev.clientX; _fab.sy=ev.clientY; _fab.dragging=false;
+    clearTimeout(_fab.pressT);
+    _fab.pressT=setTimeout(function(){ _fab.dragging=true; _fab.suppressClick=true; wrap.style.transition='none'; btn.style.transform='scale(1.12)'; }, 450);
+    try{ btn.setPointerCapture(ev.pointerId); }catch(e){}
+  });
+  btn.addEventListener('pointermove', function(ev){
+    if(!_fab.dragging){ if(Math.abs(ev.clientX-_fab.sx)+Math.abs(ev.clientY-_fab.sy)>10) clearTimeout(_fab.pressT); return; }
+    ev.preventDefault();
+    var x=Math.max(0, Math.min(window.innerWidth-FAB_SIZE, ev.clientX-FAB_SIZE/2));
+    var y=Math.max(0, Math.min(window.innerHeight-FAB_SIZE, ev.clientY-FAB_SIZE/2));
+    wrap.style.left=x+'px'; wrap.style.right='auto'; wrap.style.bottom=(window.innerHeight-y-FAB_SIZE)+'px';
+  });
+  var up=function(ev){
+    clearTimeout(_fab.pressT);
+    if(!_fab.dragging) return;
+    _fab.dragging=false; btn.style.transform='';
+    if(!_fabReduced()) wrap.style.transition='transform .25s ease, left .25s ease, right .25s ease, bottom .25s ease, opacity .25s ease';
+    var side=(ev.clientX < window.innerWidth/2) ? 'left' : 'right';
+    var bottom=Math.round(Math.max(16, Math.min(window.innerHeight-FAB_SIZE-16, window.innerHeight-ev.clientY-FAB_SIZE/2)));
+    _fab.side=side; _fab.bottom=bottom;
+    try{ localStorage.setItem(FAB_POS_KEY, JSON.stringify({ side:side, bottom:bottom })); }catch(e){}
+    _fabPlace(side, bottom, false);
+    setTimeout(fabCheck, 300);
+  };
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+  /* 다시 볼 때 — 스크롤·크기 바뀜·포커스·화면 바뀜(묶어서 한 번) */
+  /* ★ 「미루기」가 아니라 「묶기」 — 화면이 자주 바뀌면(목록 그리기·말풍선) 미루기 타이머가
+     계속 밀려 **한 번도 안 돌았다**(80-D 시험이 잡았다). 걸려 있으면 새로 걸지 않는다. */
+  var later=function(){ if(_fab.timer) return; _fab.timer=setTimeout(function(){ _fab.timer=null; fabCheck(); }, 180); };
+  window.addEventListener('scroll', later, true);
+  window.addEventListener('resize', later);
+  document.addEventListener('focusin', later, true);
+  document.addEventListener('focusout', later, true);
+  try{ _fab.mo=new MutationObserver(later); _fab.mo.observe(document.body, { childList:true, subtree:true }); }catch(e){}
+  setTimeout(fabCheck, 300);
+}
+function _fabPlace(side, bottom, peek){
+  var w=_fab.wrap; if(!w) return;
+  _fab.curSide=side; _fab.curBottom=bottom; _fab.peek=!!peek;
+  if(side==='left'){ w.style.left=FAB_GAP+'px'; w.style.right='auto'; }
+  else { w.style.right=FAB_GAP+'px'; w.style.left='auto'; }
+  w.style.bottom=bottom+'px';
+  /* 빼꼼 — 가장자리 밖으로 밀어 **14px 만** 보이게 · 살짝 작게 · 반투명.
+     ★ 미는 거리는 묶음 폭으로 셈한다(첫 안내 글이 있으면 묶음이 넓다 — 고정 62px 로는 반 넘게 보였다).
+     안내 글은 빼꼼하는 동안 감춘다. */
+  var ww=w.offsetWidth||FAB_SIZE;
+  var tx=Math.round(ww/2 + FAB_GAP + FAB_SIZE*0.8/2 - 14);
+  w.style.transform=peek ? ('translateX('+(side==='left'?'-':'')+tx+'px) scale(.8)') : '';
+  w.style.opacity=peek ? '.85' : '';
+  var lb=document.getElementById('helper-fab-label'); if(lb) lb.style.visibility=peek?'hidden':'';
+}
+/* 단추 자리 밑에 누를 수 있는 것이 있나 — 단추는 잠깐 「안 보이는 것」으로 친다 */
+function _fabCovers(side, bottom){
+  var w=_fab.wrap; if(!w) return false;
+  /* ★ 묶음(wrap) 안에 첫 안내 글이 함께 있으면 묶음이 넓고 단추는 그 **가운데**·**맨 위**에 놓인다 —
+     실제 묶음 크기(변형 전 offsetWidth·Height)로 단추 자리를 셈한다(처음엔 가장자리라고 셈해 엉뚱한 곳을 쟀다). */
+  var ww=w.offsetWidth||FAB_SIZE, wh=w.offsetHeight||FAB_SIZE;
+  var wl=(side==='left') ? FAB_GAP : (window.innerWidth-FAB_GAP-ww);
+  var x0=wl+(ww-FAB_SIZE)/2;
+  var y0=window.innerHeight-bottom-wh;
+  /* 3×3 아홉 점(가장자리 8px 안쪽) — 작은 단추·카드 가장자리도 놓치지 않게 */
+  var pts=[];
+  [8, FAB_SIZE/2, FAB_SIZE-8].forEach(function(dx){ [8, FAB_SIZE/2, FAB_SIZE-8].forEach(function(dy){ pts.push([x0+dx, y0+dy]); }); });
+  var pe=w.style.pointerEvents; w.style.pointerEvents='none';
+  var hit=false;
+  try{
+    pts.forEach(function(pt){
+      if(hit) return;
+      var el=document.elementFromPoint(pt[0], pt[1]);
+      if(!el || w.contains(el)) return;
+      var c=el.closest('button,a[href],input,select,textarea,label,[onclick],[role="button"]');
+      if(c && c!==document.body && !w.contains(c)) hit=true;
+    });
+  }catch(e){}
+  w.style.pointerEvents=pe;
+  return hit;
+}
+function _fabEditing(){
+  var ae=document.activeElement;
+  if(!ae || !ae.tagName) return false;
+  if(ae.id==='helper-input') return false;                       /* 코스 챗에 쓰는 중이면 그대로 */
+  if(ae.isContentEditable || ae.tagName==='TEXTAREA' || ae.tagName==='SELECT') return true;
+  if(ae.tagName!=='INPUT') return false;
+  var ty=String(ae.type||'text').toLowerCase();
+  return ['checkbox','radio','button','submit','reset','file','hidden','image','range','color'].indexOf(ty)<0;
+}
+function _fabPanelOpen(){
+  try{
+    var ids=(typeof BACK_PANEL_IDS!=='undefined' && BACK_PANEL_IDS) ? BACK_PANEL_IDS : [];
+    for(var i=0;i<ids.length;i++){
+      var e=document.getElementById(ids[i]);
+      if(!e || ids[i]==='helper-modal') continue;
+      var cs=window.getComputedStyle(e);
+      if(cs.display!=='none' && cs.visibility!=='hidden' && (e.offsetWidth||e.offsetHeight)) return true;
+    }
+  }catch(e){}
+  return false;
+}
+function fabCheck(){
+  var w=_fab.wrap; if(!w || _fab.dragging || !document.body.contains(w)) return;
+  if(w.style.display==='none') return;
+  if(_fabEditing() || _fabPanelOpen()){
+    if(!_fab.peek){ _fabPlace(_fab.side, _fab.bottom, true); _fabQuip('peek'); }
+    return;
+  }
+  /* 정한 자리가 비었으면 거기로(자동으로 비켰어도 돌아간다) */
+  if(!_fabCovers(_fab.side, _fab.bottom)){
+    if(_fab.peek || _fab.curSide!==_fab.side || _fab.curBottom!==_fab.bottom) _fabPlace(_fab.side, _fab.bottom, false);
+    return;
+  }
+  var other=(_fab.side==='left') ? 'right' : 'left';
+  var cand=[];
+  [70,140,210,-70,280,350].forEach(function(dv){ cand.push([_fab.side, _fab.bottom+dv]); });
+  [0,70,140,-70,210].forEach(function(dv){ cand.push([other, _fab.bottom+dv]); });
+  for(var i=0;i<cand.length;i++){
+    var bt=cand[i][1];
+    if(bt<16 || bt>window.innerHeight-FAB_SIZE-16) continue;
+    if(!_fabCovers(cand[i][0], bt)){
+      var moved=(cand[i][0]!==_fab.curSide || bt!==_fab.curBottom || _fab.peek);
+      _fabPlace(cand[i][0], bt, false);
+      if(moved) _fabQuip('move');
+      return;
+    }
+  }
+  if(!_fab.peek){ _fabPlace(_fab.side, _fab.bottom, true); _fabQuip('move'); }
+}
+/* 말풍선 — 하루 세 번 · 같은 말 연달아 금지 · 2초 */
+function _fabQuip(kind){
+  try{
+    var w=_fab.wrap; if(!w) return;
+    var st={}; try{ st=JSON.parse(localStorage.getItem(FAB_QUIP_KEY)||'{}')||{}; }catch(e){ st={}; }
+    var day=todayStr();
+    if(st.d!==day){ st={ d:day, n:0, last:'' }; }
+    if(st.n>=3) return;
+    var list=(FAB_QUIPS[kind]||FAB_QUIPS.move).filter(function(t){ return t!==st.last; });
+    var msg=list[Math.floor(Math.random()*list.length)] || '';
+    if(!msg) return;
+    st.n++; st.last=msg;
+    try{ localStorage.setItem(FAB_QUIP_KEY, JSON.stringify(st)); }catch(e){}
+    var old=document.getElementById('helper-fab-quip'); if(old) old.remove();
+    var q=document.createElement('div');
+    q.id='helper-fab-quip';
+    q.textContent=msg;
+    var r=w.getBoundingClientRect();
+    q.style.cssText='position:fixed;z-index:9997;bottom:'+(window.innerHeight-r.top+6)+'px;'
+      +(_fab.curSide==='left' ? 'left:12px;' : 'right:12px;')
+      +'background:#fff;color:#C2410C;font-size:12px;font-weight:700;padding:6px 10px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.18);pointer-events:none;max-width:70vw;';
+    document.body.appendChild(q);
+    setTimeout(function(){ var e=document.getElementById('helper-fab-quip'); if(e) e.remove(); }, 2000);
+  }catch(e){}
 }
 function hideHelperLabel(){
   try{ localStorage.setItem(HELPER_SEEN_KEY,'1'); }catch(e){}
@@ -7402,7 +7664,7 @@ function helperShowInquiry(){
     +'<select id="inq-type" style="width:100%;padding:8px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:6px;">'
     +'<option value="사용법">사용법 질문</option><option value="개선">개선 요청</option><option value="오류">오류 신고</option></select>'
     +'<textarea id="inq-text" rows="3" placeholder="내용을 적어주세요" style="width:100%;padding:8px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:6px;resize:none;"></textarea>'
-    +'<input id="inq-contact" type="tel" value="'+escapeMasterHtml(contact)+'" placeholder="회신 받을 연락처" style="width:100%;padding:8px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:6px;"/>'
+    +'<input id="inq-contact" type="tel" value="'+escapeMasterHtml(fmtPhone(contact))+'" placeholder="회신 받을 연락처" style="width:100%;padding:8px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:6px;"/>'
     +'<button onclick="sendInquiry()" style="width:100%;padding:9px;background:#EA580C;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">보내기</button></div>');
   box.scrollTop=box.scrollHeight;
 }
@@ -9710,8 +9972,8 @@ function renderAdminMembers(){
       +'</label></div></div>'
       +'<div class="member-info">'
       +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+byDayBadge(m,{small:true})+'</span></div>'
-      +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(m.phone||'–')+'</span></div>'
-      +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(m.phone2)+'</span></div>':'')
+      +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone)||'–')+'</span></div>'
+      +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone2))+'</span></div>':'')
       +'</div><div class="days-row">'+dayDots+'</div>'
       +'<span class="car-badge">🚐 '+(car?escapeMasterHtml(car.name):'미배정')+'</span>'
       +(m.note?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
@@ -9764,8 +10026,8 @@ function filterAdminMembers(q){
       +'</label></div></div>'
       +'<div class="member-info">'
       +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+byDayBadge(m,{small:true})+'</span></div>'
-      +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(m.phone||'–')+'</span></div>'
-      +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(m.phone2)+'</span></div>':'')
+      +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone)||'–')+'</span></div>'
+      +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone2))+'</span></div>':'')
       +'</div><div class="days-row">'+dayDots+'</div>'
       +'<span class="car-badge">🚐 '+(car?escapeMasterHtml(car.name):'미배정')+'</span>'
       +(m.note?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
@@ -9817,7 +10079,7 @@ function downloadSampleExcel(){
       ['거래처명','거래처 상호','(주)한빛유통'],
       ['배정차량','1호차~5호차','1호차'],
       ['거래처주소','건물명 또는 도로명+번지까지 입력 (동 이름만 쓰면 위치가 부정확해요)','인천 연수구 용담로 111'],
-      ['거래처전화','하이픈 포함','032-111-2222'],
+      ['거래처전화','숫자만 써도 「-」 가 붙어요','032-111-2222'],
       ['배송요일','쉼표로 구분','월,수,금'],
       ['사업자등록번호','세금계산서용(없으면 빈칸)','123-45-67890'],
       ['대표자','대표자명(없으면 빈칸)','김한빛'],
@@ -9838,7 +10100,7 @@ function downloadSampleExcel(){
       ['배정차량','1호차~5호차','1호차'],
       ['주문번호','주문 식별번호','ORD-001'],
       ['받는분','수령인 이름','홍길동'],
-      ['받는분연락처','하이픈 포함','010-1234-5678'],
+      ['받는분연락처','숫자만 써도 「-」 가 붙어요','010-1234-5678'],
       ['배송지주소','건물명 또는 도로명+번지까지 입력 (동 이름만 쓰면 위치가 부정확해요)','인천 연수구 용담로 111'],
       ['배송요일','쉼표로 구분','월,수,금'],
       ['택배사','택배사명','CJ대한통운, 한진택배, 롯데택배, 우체국택배, 로젠택배'],
@@ -9863,7 +10125,7 @@ function downloadSampleExcel(){
       ['코스(수업반)','설정된 코스 이름과 동일하게','3시30분반, 5~6시반'],
       ['픽업장소','건물명 또는 도로명+번지까지 입력 (동 이름만 쓰면 위치가 부정확해요)','유원아파트 5동, 새말로 91'],
       ['하차장소','하원 시 내려줄 위치 (비우면 픽업장소와 동일)','행복아파트 101동'],
-      ['보호자연락처','하이픈(-) 포함','010-1234-5678'],
+      ['보호자연락처','숫자만 써도 「-」 가 붙어요','010-1234-5678'],
       ['등원요일','쉼표(,)로 구분','월,화,수,목,금'],
       ['차량','1호차~5호차 중','1호차, 2호차'],
       ['하원 차량','하원만 다른 차량일 때 그 차량 이름 (비우면 등원과 같음)','2호차'],
@@ -9919,7 +10181,7 @@ function handleExcelFile(file){
         if(biz==='logistics'){
           // 거래처명/배정차량/거래처주소/거래처전화/배송요일/사업자등록번호/대표자/업태/종목/계산서이메일/특이사항
           name=String(r[0]||'').trim(); carName=String(r[1]||'1호차').trim();
-          location=String(r[2]||'').trim(); phone=String(r[3]||'').trim();
+          location=String(r[2]||'').trim(); phone=fmtPhoneCell(r[3]);
           daysRaw=String(r[4]||'월,화,수,목,금').trim();
           bizNo=String(r[5]||'').trim(); ceo=String(r[6]||'').trim();
           bizCat=String(r[7]||'').trim(); bizItem=String(r[8]||'').trim(); bizEmail=String(r[9]||'').trim();
@@ -9928,11 +10190,11 @@ function handleExcelFile(file){
         } else if(biz==='delivery'){
           // 배정차량/주문번호/받는분/받는분연락처/배송지주소/배송요일/택배사/송장번호/보내는사람/보내는전화/배송메세지
           carName=String(r[0]||'1호차').trim(); ordNo=String(r[1]||'').trim();
-          name=String(r[2]||'').trim(); phone=String(r[3]||'').trim();
+          name=String(r[2]||'').trim(); phone=fmtPhoneCell(r[3]);
           location=String(r[4]||'').trim(); daysRaw=String(r[5]||'월,화,수,목,금').trim();
           var courierName=String(r[6]||'').trim(); courier=courierMap[courierName]||'';
           invoice=String(r[7]||'').trim(); sender=String(r[8]||'').trim();
-          senderPhone=String(r[9]||'').trim(); note=String(r[10]||'').trim();
+          senderPhone=fmtPhoneCell(r[9]); note=String(r[10]||'').trim();
           courseName=''; phone2=''; regfee=0; monthly=0; pin='';
         } else {
           // 학원·공공: 이름/코스/차량/픽업장소/연락처1/연락처2/등원요일/등록비/월정액/PIN/특이사항
@@ -9940,7 +10202,7 @@ function handleExcelFile(file){
           carName=String(r[2]||'1호차').trim();
           dropCarName=_hasDropCar?String(r[3]||'').trim():'';          /* v273 */
           location=String(r[3+_sh]||'').trim();
-          phone=String(r[4+_sh]||'').trim(); phone2=String(r[5+_sh]||'').trim();
+          phone=fmtPhoneCell(r[4+_sh]); phone2=fmtPhoneCell(r[5+_sh]);
           daysRaw=String(r[6+_sh]||'월,화,수,목,금').trim(); regfee=parseInt(r[7+_sh])||0;
           monthly=parseInt(r[8+_sh])||0; pin=String(r[9+_sh]||'').trim(); note=String(r[10+_sh]||'').trim();
           dropLocation=String(r[11+_sh]||'').trim();
@@ -10223,7 +10485,7 @@ function renderDeliverySchedule(){
       var s='<div class="setting-card" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;'+(done?'opacity:0.55;':'')+'">';
       s+='<div><div style="font-size:13px;font-weight:600;color:#344054;">'+escapeMasterHtml(m.name)+(done?' <span style="font-size:10px;color:#12B76A;">✔</span>':'')+'</div>';
       s+='<div style="font-size:11px;color:#98A2B3;margin-top:2px;">'+escapeMasterHtml(fullLoc(m))+byDayBadge(m,{small:true})+'</div></div>';
-      s+='<div style="font-size:11px;color:#475467;text-align:right;flex-shrink:0;">'+escapeMasterHtml(m.phone||'')+'</div>';
+      s+='<div style="font-size:11px;color:#475467;text-align:right;flex-shrink:0;">'+escapeMasterHtml(fmtPhone(m.phone)||'')+'</div>';
       s+='</div>';
       return s;
     };
@@ -10350,7 +10612,7 @@ function renderSettings(){
         <div style="font-size:11.5px;color:#667085;line-height:1.6;margin-bottom:8px;">📍 <b>검색으로 고르면 지역이 정확히 잡혀요</b> — 지원사업 목록을 우리 지역으로 걸러 줘요${(orgSettings.addrSido ? ' (지금: <b>'+escapeMasterHtml(supportSidoOfficial(orgSettings.addrSido)||orgSettings.addrSido)+(orgSettings.addrSigungu?' '+escapeMasterHtml(orgSettings.addrSigungu):'')+'</b>)' : '')}</div>
         ${orgSettings.address ? '' : '<div style="background:#FFF7E6;border:1px solid #FFE0A3;border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:11.5px;color:#8A5A00;line-height:1.6;">⚠️ <b>사업장 주소를 입력해 주세요.</b><br>비어 있으면 거래명세서에 <b>도착지 주소</b>가 대신 인쇄됩니다.<br>사업자등록증의 주소를 넣으시면 됩니다.</div>'}
         <label class="form-label">전화번호</label>
-        <input class="form-input" id="org-tel" value="${orgSettings.tel||''}" placeholder="02-000-0000" style="margin-bottom:0;"/>
+        <input class="form-input" id="org-tel" value="${escapeMasterHtml(fmtPhone(orgSettings.tel||''))}" placeholder="02-000-0000" style="margin-bottom:0;"/>
         <label class="form-label">입금 계좌 (거래명세서 인쇄용)</label>
         <input class="form-input" id="org-bank" value="${orgSettings.bankAccount||''}" placeholder="예) 농협 301-0000-0000-00 예금주: 주식회사 프리존" style="margin-bottom:0;"/>
         <label class="form-label">도장 이미지 (거래명세서 인쇄용)</label>
@@ -11070,8 +11332,8 @@ function renderMembers(){
       </div>
       <div class="member-info">
         <div class="info-row"><span class="info-label">${getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소'}</span><span class="info-val">${fullLoc(m)}${byDayBadge(m,{small:true})}</span></div>
-        <div class="info-row"><span class="info-label">연락처</span><span class="info-val">${m.phone||'–'}</span></div>
-        ${m.phone2?`<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">${m.phone2}</span></div>`:''}
+        <div class="info-row"><span class="info-label">연락처</span><span class="info-val">${escapeMasterHtml(fmtPhone(m.phone)||'–')}</span></div>
+        ${m.phone2?`<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">${escapeMasterHtml(fmtPhone(m.phone2))}</span></div>`:''}
       </div>
       <div class="days-row">${DAYS.map(d=>`<div class="day-dot ${m.days.includes(d)?'on':''}">${d}</div>`).join('')}</div>
       <span class="car-badge">🚐 ${car?.name||'미배정'}</span>
@@ -11325,8 +11587,8 @@ function openEditModal(id){
   document.getElementById('m-class').value=courseExists(m.courseId)?m.courseId:'';
   document.getElementById('m-car').value=m.carId;
   var _dc=document.getElementById('m-dropcar'); if(_dc) _dc.value=String(m.carIdDrop||'');   /* v273 */
-  document.getElementById('m-phone').value=m.phone;
-  document.getElementById('m-phone2').value=m.phone2||'';
+  document.getElementById('m-phone').value=fmtPhone(m.phone);
+  document.getElementById('m-phone2').value=fmtPhone(m.phone2||'');
   document.getElementById('m-location').value=m.location;
   document.getElementById('m-location').setAttribute('data-lat', m.lat||'');
   document.getElementById('m-location').setAttribute('data-lon', m.lon||'');
@@ -11373,7 +11635,7 @@ function openEditModal(id){
   if(getBizType()==='delivery'){
     function setv(id,val){ var e=document.getElementById(id); if(e)e.value=val||''; }
     setv('m-courier',m.courier); setv('m-invoice',m.invoice); setv('m-ordno',m.ordNo);
-    setv('m-sender',m.sender||orgSettings.name); setv('m-senderphone',m.senderPhone||orgSettings.senderPhone||'');
+    setv('m-sender',m.sender||orgSettings.name); setv('m-senderphone',fmtPhone(m.senderPhone||orgSettings.senderPhone||''));
   }
 }
 async function saveMember(){
@@ -11767,7 +12029,7 @@ function renderAttendance(){
       /* ★ v319(73-B): **하원 시각**이 있으면 뒤에 한 조각 더 붙인다(없으면 종전 그대로) */
       var _tiHtml=_ti?('<span style="color:#12B76A;font-weight:700;"> · 🕘 '+_ti.t+' '+(_ti.by==='admin'?'관리자':'PIN')+'</span>'
         +(_ti.out?('<span style="color:#7A5AF8;font-weight:700;"> · 🏠 '+_ti.out+'</span>'):'')):'';
-      h+='<div style="font-size:11px;color:#98A2B3;">'+(cr?escapeMasterHtml(cr.name):'')+(m.phone?' · '+escapeMasterHtml(m.phone):'')+(memberHasPin(m)?' · PIN 설정됨':'')+_tiHtml+'</div></div>';
+      h+='<div style="font-size:11px;color:#98A2B3;">'+(cr?escapeMasterHtml(cr.name):'')+(m.phone?' · '+escapeMasterHtml(fmtPhone(m.phone)):'')+(memberHasPin(m)?' · PIN 설정됨':'')+_tiHtml+'</div></div>';
       h+='<div style="display:flex;gap:6px;">';
       h+='<button onclick="setAttendance('+m.id+',\'present\')" style="padding:7px 12px;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;background:'+(st==='present'?'#12B76A':'#F2F4F7')+';color:'+(st==='present'?'white':'#475467')+';">✅ '+T('출석')+'</button>';
       h+='<button onclick="setAttendance('+m.id+',\'absent\')" style="padding:7px 12px;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;background:'+(st==='absent'?'#F04438':'#F2F4F7')+';color:'+(st==='absent'?'white':'#475467')+';">❌ '+T('결석')+'</button>';
@@ -14411,8 +14673,8 @@ function filterDriverMembers(q){
       +'</div>'
       +'<div class="member-info">'
       +'<div class="info-row"><span class="info-label">'+(getBizType()==='logistics'?'거래처 주소':getBizType()==='delivery'?'배송지 주소':'픽업 장소')+'</span><span class="info-val">'+fullLoc(m)+byDayBadge(m,{small:true})+'</span></div>'
-      +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(m.phone||'–')+'</span></div>'
-      +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(m.phone2)+'</span></div>':'')
+      +'<div class="info-row"><span class="info-label">연락처</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone)||'–')+'</span></div>'
+      +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone2))+'</span></div>':'')
       +'</div>'
       +'<div class="days-row">'+dayDots+'</div>'
       +'<span class="car-badge">🚐 '+(car?escapeMasterHtml(car.name):'미배정')+'</span>'
@@ -20403,7 +20665,7 @@ function renderCars(){
     +'<button onclick="carlogSelCar=\''+car.id+'\';openCarlog();" style="font-size:11px;color:#0E7090;background:#E0F2FE;border:1px solid #B9E6FE;border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:700;">📒 차계부</button></div>';
   html+='<div style="display:flex;gap:6px;flex-wrap:wrap;">';
   html+='<input class="setting-input" style="flex:1;min-width:80px;" placeholder="기사명" value="'+escapeMasterHtml(car.driver)+'" oninput="cars['+i+'].driver=this.value"/>';
-  html+='<input class="setting-input" style="flex:1;min-width:100px;" placeholder="연락처" value="'+escapeMasterHtml(car.phone)+'" oninput="cars['+i+'].phone=this.value" type="tel"/>';
+  html+='<input class="setting-input" style="flex:1;min-width:100px;" placeholder="연락처" value="'+escapeMasterHtml(fmtPhone(car.phone))+'" oninput="cars['+i+'].phone=this.value" type="tel" data-phone="1"/>';
   html+='<input class="setting-input" style="flex:1;min-width:90px;" placeholder="차량번호" value="'+escapeMasterHtml(car.plate)+'" oninput="cars['+i+'].plate=this.value"/>';
   /* v309: 차종 보기도 업종에 맞게 (학원·공공은 승합차 · 물류·택배는 화물차) — 한 벌 `bizPlaceholders` */
   html+='<input class="setting-input" style="flex:1;min-width:90px;" placeholder="'+escapeMasterHtml(bizPlaceholders().car)+'" value="'+escapeMasterHtml(car.model||'')+'" oninput="cars['+i+'].model=this.value"/>';
@@ -20724,7 +20986,7 @@ function showDashDetail(type){
     /* v326(79-C): **그날 차량** 기준(위 차량 카드의 수와 같아야 한다) */
     var carOn=todayAll.filter(function(m){return dayCarOf(m,currentDay,'pick')===type&&m.on;}); var carOff=todayAll.filter(function(m){return dayCarOf(m,currentDay,'pick')===type&&!m.on;});
     h+='<div style="font-size:12px;font-weight:700;color:#344054;margin-bottom:10px;">🚐 '+escapeMasterHtml(car.name)+' 오늘 '+_ddOnWord+' 현황</div>';
-    if(car.driver) h+='<div style="font-size:11px;color:#475467;margin-bottom:8px;">기사: '+escapeMasterHtml(car.driver)+(car.phone?' · '+car.phone:'')+'</div>';
+    if(car.driver) h+='<div style="font-size:11px;color:#475467;margin-bottom:8px;">기사: '+escapeMasterHtml(car.driver)+(car.phone?' · '+escapeMasterHtml(fmtPhone(car.phone)):'')+'</div>';
     h+='<div style="font-size:11px;font-weight:700;color:#12B76A;margin-bottom:6px;">✅ '+_ddOnWord+' ('+carOn.length+TUnit()+')</div>';
     carOn.forEach(function(m){
       h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:#ECFDF3;border-radius:8px;margin-bottom:4px;"><span style="font-size:13px;font-weight:700;flex:1;">'+escapeMasterHtml(m.name)+'</span><span style="font-size:10px;color:#027A48;">'+fullLoc(m)+'</span></div>';

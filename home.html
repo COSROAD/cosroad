@@ -509,6 +509,36 @@
   window._applyDb = { db, collection, addDoc };
 </script>
 <script>
+/* ★ 80-D: 전화번호 「-」 자동 — 앱(index.html)의 `fmtPhone` 과 **같은 규칙**이다(홈페이지는 앱 코드를
+   불러오지 못해 작은 사본을 둔다 · 묶음 run80d 가 두 함수의 답을 맞댄다). 연락처 칸 둘(f-phone·inq-contact). */
+function fmtPhone(raw){
+  var s=String(raw==null?'':raw);
+  if(/[A-Za-z@가-힣]/.test(s)) return s.trim();
+  var d=s.replace(/[^0-9]/g,'');
+  if(d.indexOf('82')===0 && d.length>=11) d='0'+d.slice(2);
+  if(!d) return '';
+  var g=function(a,b){ if(d.length<=a) return d; if(d.length<=a+b) return d.slice(0,a)+'-'+d.slice(a); return d.slice(0,a)+'-'+d.slice(a,a+b)+'-'+d.slice(a+b); };
+  if(/^02/.test(d)) return (d.length>=10) ? g(2,4) : g(2,3);
+  if(/^1[568]\d\d/.test(d) && d.length<=8) return (d.length<=4) ? d : d.slice(0,4)+'-'+d.slice(4);
+  if(/^050[0-9]/.test(d)){ if(d.length>=12) return g(4,4); if(/^0505/.test(d)) return g(4,3); return g(4,4); }
+  if(/^01[016789]/.test(d)) return (d.length>=11 || d.slice(0,3)==='010') ? g(3,4) : g(3,3);
+  if(/^0[3-7]\d/.test(d)) return (d.length>=11) ? g(3,4) : g(3,3);
+  return d;
+}
+document.addEventListener('input', function(ev){
+  var el=ev.target;
+  if(!el || (el.id!=='f-phone' && el.id!=='inq-contact')) return;
+  var v=String(el.value||'');
+  var pos=(typeof el.selectionStart==='number') ? el.selectionStart : v.length;
+  var before=v.slice(0,pos).replace(/[^0-9]/g,'').length;
+  var d=v.replace(/[^0-9]/g,'');
+  if(ev.inputType==='deleteContentBackward' && d===String(el._phPrev||'') && before>0){ d=d.slice(0,before-1)+d.slice(before); before--; }
+  var out=fmtPhone(d); el._phPrev=d;
+  if(out===v) return;
+  el.value=out;
+  var p=0, n=0; while(p<out.length && n<before){ if(/[0-9]/.test(out[p])) n++; p++; }
+  try{ el.setSelectionRange(p,p); }catch(e){}
+}, true);
 function toggleMenu(){
   var nav=document.querySelector('.nav-links');
   var ham=document.getElementById('hamburger');
