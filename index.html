@@ -721,7 +721,11 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 335;
+const APP_VERSION = 336;
+/* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
+   ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
+     부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
+const ROLLOVER_SINCE = '2026-12-01';
 (function checkAppVersion(){
   try{
     // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
@@ -4120,7 +4124,10 @@ function saveRideStateFromMembers(){
    → 끌 때 `offDay`(등원·물류 토글) / `offOnDay`(하원 토글)에 **그날 날짜**를 적고, 불러올 때
      **그 날짜가 오늘이 아니면 켠다**(`rideRollover` · 메모리에서만 — 다음 저장이 정리한다).
    ★ 날짜가 **없는** 옛 꺼짐: 물류·택배는 **켠다**(종전 `renderDrive` 와 같은 동작) ·
-     학원·공공은 **그대로 둔다**(오늘 아침 이미 태운 «회원» 이 배포 직후 되살아나지 않게 — 한 번 다시 누르면 날짜가 붙는다).
+     학원·공공은 **배포 기준일(`ROLLOVER_SINCE`) 당일만 그대로**, 그 **다음 날부터 켠다** (80-E2 · 사장님 12-01 21:46).
+     당일을 지키는 까닭 — 그날 아침 이미 태운 «회원» 이 배포 직후 「안 태움」으로 되살아나지 않게.
+     ★ 기준일은 **기기마다 적지 않는다**(처음 본 날을 기기 칸에 적으면 기기마다 풀리는 날이 달라진다) —
+       코드에 박은 **고정 날짜 한 칸**이다(이 커밋 날짜 · KST). 날짜 있는 꺼짐은 종전대로 「그날이 아니면 켬」.
    ★ 「완료」는 토글이 아니라 **그날 기록**이다 — 납품/배송 `delivDone` · 하차 `dropDone`(날짜 값이라 날이 바뀌면 저절로 빠진다). */
 function rideCell(r, k){
   var o={}; o[k]=r[k];
@@ -4137,12 +4144,13 @@ function rideStateOf(m){
 function rideRollover(list){
   var today=todayStr();
   var logi=false; try{ var b=getBizType(); logi=(b==='logistics'||b==='delivery'); }catch(e){}
+  var pastSince = (today > ROLLOVER_SINCE);   /* 'YYYY-MM-DD' 글자 비교 = 날짜 비교 */
   (list||[]).forEach(function(m){
     if(!m) return;
     if(m.on===false){
-      if(m.offDay ? (m.offDay!==today) : logi){ m.on=true; delete m.offDay; }
+      if(m.offDay ? (m.offDay!==today) : (logi || pastSince)){ m.on=true; delete m.offDay; }
     }
-    if(m.offOn===false && m.offOnDay && m.offOnDay!==today){ m.offOn=true; delete m.offOnDay; }
+    if(m.offOn===false && (m.offOnDay ? (m.offOnDay!==today) : pastSince)){ m.offOn=true; delete m.offOnDay; }
   });
   return list;
 }

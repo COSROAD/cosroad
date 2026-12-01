@@ -66,6 +66,9 @@ function seed(biz, extra) {
 async function boot(b, file, biz, role, extra, vp) {
   const ctx = await b.newContext({ viewport: vp || { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const p = await ctx.newPage();
+  /* ★ 80-E2: 시계를 **배포 기준일(2026-12-01 KST)** 에 못 박는다 — 이 묶음은 v335 의 약속(날짜 없는 학원 꺼짐 = 그대로)을
+     재므로, 기준일 다음 날 돌리면 v336 이 그것을 켜서 거짓으로 깨진다. 기준일 뒤의 동작은 run80e2.js 가 잰다. */
+  await p.clock.setFixedTime(new Date(process.env.COS_80E_NOW || '2026-12-01T10:00:00+09:00'));
   p.__errs = [];
   p.on('pageerror', (e) => p.__errs.push(String(e && e.message).slice(0, 140)));
   await p.addInitScript(seed(biz, extra));
