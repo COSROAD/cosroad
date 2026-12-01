@@ -191,7 +191,11 @@ console.log(NL + '════ ④ 샘플이 엑셀 문법과 맞물린다 (왕�
 
 console.log(NL + '════ ⑤ 문답표 — 새 셋 · 검색어 · 고친 자리 · 없어진 안내 0');
 {
-  ck('문답 수 84 (v326 81 + 셋)', QA.length, 84);
+  /* ★ 80-B: 「그 회차에 84」는 **그 커밋의 글**로 잰다 — 뒷 회차가 문답을 더하면 작업트리는 늘어난다
+     (CLAUDE.md 「회차 기록 묶음은 그 커밋에 고정」 · v315 아홉 묶음과 같은 자리) */
+  ck('문답 수 84 (v326 81 + 셋) — v327 커밋 글',
+     qaOf(LF(T.srcAt(process.env.COS_SRC_NEW_REF || T.thisRef(327)))).length, 84);
+  ck('  (지금도 84 이상)', QA.length >= 84, true);
   const byT = (t) => QA.find((x) => x.t === t) || null;
   const NEW3 = ['요일마다 장소·차량·반이 달라요 (요일별 설정)',
     '🚶 혼자 하차 (마중 없음)',

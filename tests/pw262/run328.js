@@ -150,7 +150,12 @@ const seed = `(function(){
                when: /귀가\(하원\) 알림이 실제로 나갔으면/.test(byT('알림톡·문자는 언제 나가나요').a || ''),
                q1: ask('혼자 하차', 'admin'), q2: ask('알림톡', 'admin'), q3: ask('하원 알림', 'admin') };
     });
-    say(r.n === 84, '문답 수 84(이번에 더하지 않고 **글만** 고쳤다)', r.n + '개');
+    /* ★ 80-B: 「그 회차에 84」는 **그 커밋의 글**로 잰다 — 뒷 회차가 문답을 더하면 작업트리는 늘어난다 */
+    const _qaAt = (function () { try { const T = require('../thisref.js'); const s = T.srcAt(T.thisRef(328));
+      const i = s.indexOf('var HELP_QA=['); const j = s.indexOf(String.fromCharCode(10) + '];', i);
+      return (s.slice(i, j).match(/{role:'/g) || []).length; } catch (e) { return -1; } })();
+    say(_qaAt === 84, '문답 수 84(이번에 더하지 않고 **글만** 고쳤다) — v328 커밋 글', _qaAt + '개');
+    say(r.n >= 84, '  (지금도 84 이상)', r.n + '개');
     say(r.ready === false, '★★ 「하차 알림 규칙은 준비 중」 **0**');
     say(r.walk, '★ 🚶 문답이 「늘 나가요」로 고쳐졌다');
     say(r.leave, '★★ 하원 알림 문답에 「끈 업체는 하차 알림 그대로」');

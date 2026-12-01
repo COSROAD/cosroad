@@ -156,7 +156,12 @@ const draw = (p, a) => p.evaluate(async (o) => {
                copy: /운행 정보 복사/.test(all), share: /문자로 공유/.test(all),
                btn: /공유 단추/.test(all) };
     });
-    say(r.n === 84, '★ 문답 수 84', r.n + '개');
+    /* ★ 80-B: 「그 회차에 84」는 **그 커밋의 글**로 잰다 — 뒷 회차가 문답을 더하면 작업트리는 늘어난다 */
+    const _qaAt = (function () { try { const T = require('../thisref.js'); const s = T.srcAt(T.thisRef(327));
+      const i = s.indexOf('var HELP_QA=['); const j = s.indexOf(String.fromCharCode(10) + '];', i);
+      return (s.slice(i, j).match(/{role:'/g) || []).length; } catch (e) { return -1; } })();
+    say(_qaAt === 84, '★ 문답 수 84 — v327 커밋 글', _qaAt + '개');
+    say(r.n >= 84, '  (지금도 84 이상)', r.n + '개');
     say(r.d1.join(',') === '요일마다 장소·차량·반이 달라요 (요일별 설정)', '★★ 「요일별」 → 새 문답 하나', r.d1.join(','));
     say(r.d2.indexOf('요일마다 장소·차량·반이 달라요 (요일별 설정)') >= 0, '  「요일마다 달라요」도 찾힌다');
     say(r.d3.indexOf('🚶 혼자 하차 (마중 없음)') >= 0, '★ 「혼자 하차」(관리자)', r.d3.join(','));

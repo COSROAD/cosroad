@@ -477,10 +477,15 @@ console.log(NL + '════ ⑧ 자리·문서 — api 12 · search-addr · �
   const RULES = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));
   ck('★★ 규칙에 carLive·liveView·departSent 글자 0', /carLive|liveView|departSent/.test(RULES), false);
   const changed = cp.execSync('git -C ' + COS_ROOT + ' status --porcelain', { maxBuffer: 1 << 24 }).toString();
-  const head = cp.execSync('git -C ' + COS_ROOT + ' log -1 --format=%s').toString();
-  /* 커밋 전에는 작업트리, 커밋 뒤에는 이 회차 커밋의 바뀐 파일을 본다 */
-  const names = /\(v329 유지\)$/m.test(head) && /실시간 위치 서버 뼈대/.test(head)
-    ? cp.execSync('git -C ' + COS_ROOT + ' show --name-only --format= HEAD').toString()
+  /* 커밋 전에는 작업트리, 커밋 뒤에는 **이 회차 커밋**(제목으로 찾는다)의 바뀐 파일을 본다.
+     ★ 80-B: 전에는 「HEAD 가 이 회차일 때만」 커밋을 보아, 뒷 회차가 올라오자 **작업트리**로 떨어져
+       뒷 회차의 `index.html` 변경을 이 회차 탓으로 셌다(거짓 실패) — 제목으로 그 커밋을 찾는다. */
+  const TAB = String.fromCharCode(9);
+  const row = cp.execSync('git -C ' + COS_ROOT + ' log --format=%H%x09%s -400', { maxBuffer: 1 << 24 }).toString()
+    .split(NL).find((x) => x.slice(x.indexOf(TAB) + 1).indexOf('실시간 위치 서버 뼈대') === 0) || '';
+  const ref77b = row.split(TAB)[0] || '';
+  const names = ref77b
+    ? cp.execSync('git -C ' + COS_ROOT + ' show --name-only --format= ' + ref77b).toString()
     : changed;
   ck('★★ firestore.rules · storage.rules 0줄', /firestore\.rules|storage\.rules/.test(names), false);
   ck('  index.html 0줄(앱·화면 변화 0)', /index\.html/.test(names), false);

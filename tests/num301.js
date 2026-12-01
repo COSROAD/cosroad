@@ -320,8 +320,13 @@ const set = (p, id, v) => { const e = p.R.byId[id]; if (e) e.value = String(v); 
     ck('`numOf` 한 벌', (NEW_SRC.match(/^function numOf\(/mg) || []).length, 1);
     ck('`xlsxNumFmt` 한 벌', (NEW_SRC.match(/^function xlsxNumFmt\(/mg) || []).length, 1);
     /* 안쪽 포맷 함수 **다섯**이 `fmtNum` 을 쓴다 — `won()` 셋 · `num()` 하나 · `_certComma` 하나 */
-    ck('★ 안쪽 `won()`·`num()`·`_certComma` 가 `fmtNum` 을 쓴다',
-      (NEW_SRC.match(/fmtNum\(v\)|fmtNum\(Number\(n\)\|\|0\)/g) || []).length, 5);
+    /* ★ 80-B: 「다섯」은 **v301 회차를 두고 한 수**다 — 그 커밋의 글로 잰다(뒷 회차가 `fmtNum(v)` 를 새로
+       쓰면 작업트리는 늘어난다 · v331 기사 계기판 저장 알림이 그랬다). 지금은 「다섯 이상」을 본다. */
+    const _src301 = cp.execSync('git -C ' + COS_ROOT + ' show ' + THIS_REF + ':index.html',
+      { maxBuffer: 1 << 26 }).toString().replace(/\r\n/g, '\n');
+    ck('★ 안쪽 `won()`·`num()`·`_certComma` 가 `fmtNum` 을 쓴다 — v301 커밋 글',
+      (_src301.match(/fmtNum\(v\)|fmtNum\(Number\(n\)\|\|0\)/g) || []).length, 5);
+    ck('  (지금도 다섯 이상)', (NEW_SRC.match(/fmtNum\(v\)|fmtNum\(Number\(n\)\|\|0\)/g) || []).length >= 5, true);
     ck('  `parseAmountInput` 도 `numOf` 를 쓴다', /return Math\.trunc\(numOf\(el\)\) \|\| 0;/.test(NEW_SRC), true);
     ck('  `fmtAmountInput` 이 커서 자리를 지킨다', /setSelectionRange\(pos, pos\)/.test(NEW_SRC), true);
     ck('  (대조) 옛 판에는 `fmtNum`·`numOf` 가 없었다',

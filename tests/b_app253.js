@@ -145,7 +145,9 @@ const blockedUp = (R) => !!R.byId['testorg-blocked'] ||
       la.indexOf('testOrgBlockedIfNotMaster') < la.indexOf('getTrialStatus'), true);
     ck('loginAdmin: 게이트가 로그인유지 저장보다 먼저',
       la.indexOf('testOrgBlockedIfNotMaster') < la.indexOf("keepLoginKey(),'admin'"), true);
-    const ta = seg(NEW, 'function tryAutoLogin()', 'function autoLoginFailed()');
+    /* ★ 80-B(v331): `autoLoginFailed(msg)` 로 인자가 생기고 업주 길은 `autoLoginByProfile` 로 갈라졌다 —
+       그 함수는 `tryAutoLogin` 과 `autoLoginFailed` **사이**에 있어 같은 구간 안에서 순서를 잰다. */
+    const ta = seg(NEW, 'function tryAutoLogin()', 'function autoLoginFailed(');
     ck('tryAutoLogin: 기사 분기가 먼저',
       ta.indexOf('window._isDriverAcct') < ta.indexOf('testOrgBlockedIfNotMaster'), true);
     ck('tryAutoLogin: 게이트가 승인 검사보다 먼저',
