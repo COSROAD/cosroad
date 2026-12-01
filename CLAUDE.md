@@ -209,7 +209,7 @@
     · 위치 화면 `track.html` = 공유 껍데기 꼴 · 그리는 글은 `share/view.js renderTrack`(Firestore 안 읽음 · `api/live view` 만) ·
       `?t=` 를 읽자마자 `replaceState` 로 지움 · POST 본문 · 15초 · 가려지면 멈춤 · 끝 상태·`off` 면 스스로 멈춤.
       ★ 카카오 지도(77-C2): 키 = `index.html` `KAKAO_JS_KEY` 같은 값 · SDK 는 **위치 화면에서만** · 지도 **하나** · 15초마다 **차량 점만 옮김** ·
-        못 띄우면 글로만 · B-2 에 **`biz`** 한 칸(expired 에는 없음) → 학원 픽업/하차 · 공공 픽업/귀가 · 물류 납품 · 택배 배송.
+        못 띄우면 글로만 · B-2 에 **`biz`** 한 칸(expired 에는 없음) → 학원 픽업/귀가 · 공공 픽업/귀가 · 물류 납품 · 택배 배송(학원 하원 「귀가」 = 위치 판 템플릿 UO_4332 · 사장님 12-02 01:26).
     · 앱 `LIVE_APP_ON` 한 칸 = 서버 `LIVE_ON`(묶음이 맞댄다) · `liveStart`/`stopLive` 한 벌 · 끝 여섯이 `stopLive`(퇴근·모든 지점 완료
       ·단계 바꿈·`csQueueReset`(로그아웃·도우미 차량 바뀜)·2시간 타이머) · 관리자 운행은 안 올림(권고).
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은

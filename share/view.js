@@ -292,11 +292,12 @@ const TRACK_EVERY = 15000;
 const KAKAO_MAP_KEY = '94961729e3fc7ed924bd6e41f03b2ee8';   /* = index.html KAKAO_JS_KEY (같은 값 한 벌) */
 const TRACK_TOKEN_OK = /^[A-Za-z0-9_-]{22}$/;
 /* ★★ 77-C2: 업종·다리별 낱말 — 응답의 `biz`(academy·public·logistics·delivery) + `leg`(pick·drop·depart) 로 고른다.
-   학원 등원 「픽업」 · 하원 「하차」 · 공공 「픽업」·「귀가」 · 물류 「납품」 · 택배 「배송」(사장님 12-02 00:25).
+   학원 등원 「픽업」 · 하원 「귀가」 · 공공 「픽업」·「귀가」 · 물류 「납품」 · 택배 「배송」(사장님 12-02 00:25 ·
+   학원 하원은 01:26 에 「하차」→「귀가」 — 위치 판 템플릿 UO_4332 「귀가 알림」과 같게 · 완료 글·지점 글은 그대로).
    `biz` 가 없는 옛 토큰(77-C 발급분)은 다리 낱말(`LEG_WORD`)로 떨어진다. */
 const BIZ_WORD = {
   'academy:pick':     { head: '픽업 차량', what: '픽업', place: '타는 곳',   done: '',                  sfx: ' 님' },
-  'academy:drop':     { head: '하차 차량', what: '하차', place: '내리는 곳', done: '안전하게 내렸어요', sfx: ' 님' },
+  'academy:drop':     { head: '귀가 차량', what: '귀가', place: '내리는 곳', done: '안전하게 내렸어요', sfx: ' 님' },
   'public:pick':      { head: '픽업 차량', what: '픽업', place: '타는 곳',   done: '',                  sfx: ' 님' },
   'public:drop':      { head: '귀가 차량', what: '귀가', place: '내리는 곳', done: '안전하게 내리셨어요', sfx: ' 님' },
   'logistics:depart': { head: '납품 차량', what: '납품', place: '거래처',    done: '납품을 마쳤어요',   sfx: '' },
@@ -304,7 +305,7 @@ const BIZ_WORD = {
 };
 const LEG_WORD = {
   pick:   { head: '픽업 차량', what: '픽업', place: '타는 곳', done: '', sfx: ' 님' },
-  drop:   { head: '하차 차량', what: '하차', place: '내리는 곳', done: '안전하게 내렸어요', sfx: ' 님' },
+  drop:   { head: '귀가 차량', what: '귀가', place: '내리는 곳', done: '안전하게 내렸어요', sfx: ' 님' },   /* 옛 토큰 하원 — 학원·공공 둘 다 「귀가」 */
   depart: { head: '납품·배송 차량', what: '도착', place: '받는 곳', done: '납품·배송을 마쳤어요', sfx: ' 님' }
 };
 function wordOf(j){ return BIZ_WORD[String(j.biz||'') + ':' + String(j.leg||'')] || LEG_WORD[j.leg] || LEG_WORD.pick; }

@@ -1,7 +1,7 @@
 /* tests/ 로 옮김(코스로드53) — 저장소 루트는 이 줄로 찾는다(절대경로 금지). */
 const COS_ROOT = require('path').resolve(__dirname, '../..').replace(/\\/g, '/');
 /* 코스로드77-C2(v338) 실제 크롬 — 위치 화면 카카오 지도 · 업종 낱말(B-2 biz) (꺼진 채)
-   ① 낱말 표 — 학원 픽업/하차 · 공공 픽업/귀가 · 물류 납품 · 택배 배송 · biz 없는 옛 토큰은 다리 낱말
+   ① 낱말 표 — 학원 픽업/귀가 · 공공 픽업/귀가 · 물류 납품 · 택배 배송 · biz 없는 옛 토큰은 다리 낱말
    ② 지도(흉내 SDK) — wait·live 에만 · 지도 객체 **하나** · 15초마다 **차량 점만 옮김** · 차량 점은 live 때만 ·
       확대는 둘을 함께 담게 한 번 · done·ended 면 지도 숨김 · SDK 실패 → 글로만
    ③ SDK 는 위치 화면에서만 — 공유 화면 넷(s·notice·invoice·payslip) SDK 요청 0
@@ -189,7 +189,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   console.log('\n① 업종 낱말 (B-2 biz)');
   const WORDS = [
     ['academy', 'pick', '가하은 님 픽업', '픽업 예정', '', '타는 곳'],
-    ['academy', 'drop', '가하은 님 하차', '하차 예정', '안전하게 내렸어요', '내리는 곳'],
+    ['academy', 'drop', '가하은 님 귀가', '귀가 예정', '안전하게 내렸어요', '내리는 곳'],   /* ★ 01:26 「하차」→「귀가」(UO_4332) */
     ['public', 'pick', '가하은 님 픽업', '픽업 예정', '', '타는 곳'],
     ['public', 'drop', '가하은 님 귀가', '귀가 예정', '안전하게 내리셨어요', '내리는 곳'],
     ['logistics', 'depart', '가하은 납품', '납품 예정', '납품을 마쳤어요', '거래처'],
@@ -208,6 +208,18 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
       await p.__ctx.close();
     }
     wordTable.push([biz, leg, wantH1, wantEta, wantDone || '—', wantPlace]);
+  }
+  {
+    /* ★ 01:26: 학원 하원 = 공공 귀가와 **같은 낱말**(제목·예정) — 완료 글은 각자 그대로 */
+    const wd = (biz) => openTrack(b, S.port, [390, 844], () => viewBody('live', 'drop', { biz }));
+    const pa = await wd('academy'), pb = await wd('public');
+    const ha = (await h1(pa)).replace('가하은 님 ', ''), hb = (await h1(pb)).replace('가하은 님 ', '');
+    const ea = /귀가 예정/.test(await txt(pa)), eb = /귀가 예정/.test(await txt(pb));
+    say(ha === '귀가' && hb === '귀가' && ea && eb && !/하차/.test(await txt(pa)), ('학원 하원 = 공공 귀가 같은 낱말(「귀가」 · 「하차」 0)').padEnd(46) + ha + ' = ' + hb);
+    await pa.__ctx.close(); await pb.__ctx.close();
+    const p2 = await openTrack(b, S.port, [390, 844], () => viewBody('live', 'drop', { biz: null }));
+    say((await h1(p2)) === '가하은 님 귀가', ('biz 없는 옛 토큰 하원 → 「귀가」').padEnd(46) + (await h1(p2)));
+    await p2.__ctx.close();
   }
   {
     const p = await openTrack(b, S.port, [390, 844], () => viewBody('wait', 'depart', { biz: null }));
