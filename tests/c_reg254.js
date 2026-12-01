@@ -42,7 +42,9 @@ const raw = {
   tkd_attendance_time: JSON.stringify({ '2026-10-26': { s1: { in: '08:00', out: '18:00' } } }),
   tkd_products: JSON.stringify([{ code: 'P1', name: '박스', price: 1000 }]),
   tkd_invoices: JSON.stringify([]),
-  tkd_ridestate: JSON.stringify({ '1': { on: true, offOn: true }, '2': { on: false, offOn: true } })
+  /* ★ 80-E2(v336): 날짜 없는 꺼짐은 배포 기준일(2026-12-01) **다음 날부터 풀린다** — 이 묶음이 보려는 것은
+     「rideState 가 덮어쓴다」이므로 **오늘 끈 것**(`offDay` = 오늘)으로 둔다(옛 판은 그 칸을 모른 채 똑같이 덮는다). */
+  tkd_ridestate: JSON.stringify({ '1': { on: true, offOn: true }, '2': { on: false, offOn: true, offDay: (function(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() } })
 };
 const store = {};
 Object.keys(raw).forEach(k => { store[k + SUF] = raw[k]; });

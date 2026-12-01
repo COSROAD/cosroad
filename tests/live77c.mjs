@@ -182,8 +182,10 @@ const runDoc = (org, car) => S.docs['carLive/' + org + '_' + car];
 import vm from 'vm';
 const KEYS_BASE = 'car,doneAt,eta,leg,name,ok,orgName,carName,place,state';
 const keysOf = (o) => Object.keys(o || {}).sort().join(',');
-const withTel = KEYS_BASE.split(',').concat(['driverTel']).sort().join(',');
-const noTel = KEYS_BASE.split(',').sort().join(',');
+/* ★ 77-C2: B-2 에 `biz` 한 칸 — wait·live·done·ended 에 있고 **expired 에는 없다** */
+const withTel = KEYS_BASE.split(',').concat(['driverTel', 'biz']).sort().join(',');
+const noTel = KEYS_BASE.split(',').concat(['biz']).sort().join(',');
+const expKeys = KEYS_BASE.split(',').sort().join(',');
 function seedTel(carPhone, orgTel) {
   seed();
   S.docs['orgs/' + ORG + '/data/cars'] = { value: JSON.stringify([{ id: 'car1', name: '1호차', phone: carPhone }, { id: 'car2', name: '2호차', phone: '010-9999-0000' }]) };
@@ -218,8 +220,40 @@ console.log(NL + '════ ① view — B-2 + driverTel · 상태 다섯별 
   ck('★ ended — 번호 칸 없음', v.body.state + ' ' + keysOf(v.body), 'ended ' + noTel);
   /* expired */
   v = await call({ action: 'view', t: 'A'.repeat(22) });
-  ck('★ expired — 번호 칸 없음', v.body.state + ' ' + keysOf(v.body), 'expired ' + noTel);
+  ck('★ expired — 번호 칸·biz 칸 없음(있는지 새지 않게)', v.body.state + ' ' + keysOf(v.body), 'expired ' + expKeys);
   NOW = Date.UTC(2026, 10, 30, 6, 0, 0);
+}
+
+console.log(NL + '════ ①-2 (77-C2) biz 칸 — 발급 때 토큰 문서에 · 업종 넷');
+{
+  for (const biz of ['academy', 'public', 'logistics', 'delivery']) {
+    seedTel('010-1234-5678', '');
+    S.docs['users/OWNER'].bizType = biz;
+    S.docs['orgs/' + ORG + '/data/orgDriver'] = { value: JSON.stringify({ name: '코스로드', bizType: biz }) };
+    consent('drv_' + ORG + '_car1');
+    const leg = (biz === 'logistics' || biz === 'delivery') ? 'depart' : 'drop';
+    const iv = await LV.issueView(FB, ORG, M[0], leg);
+    const r0 = S.reads;
+    const v = await call({ action: 'view', t: iv.token });
+    ck('[' + biz + '] 토큰 문서 biz · 응답 biz · 다리', S.docs['liveView/' + iv.token].biz + '/' + v.body.biz + '/' + v.body.leg, biz + '/' + biz + '/' + leg);
+    ck('  보기 한 번 읽기 수 그대로(biz 때문에 더 읽지 않음)', S.reads - r0 <= 4, true);
+  }
+  /* 옛 토큰(77-C 발급 · biz 칸 없음) → 빈 글자 */
+  seedTel('010-1234-5678', ''); consent('drv_' + ORG + '_car1');
+  const iv = await LV.issueView(FB, ORG, M[0], 'drop');
+  delete S.docs['liveView/' + iv.token].biz;
+  const v = await call({ action: 'view', t: iv.token });
+  ck('옛 토큰(biz 없음) → 빈 글자 · 칸은 있다', JSON.stringify(v.body.biz), '""');
+  /* 카카오 키 — index.html 과 share/view.js 가 같은 값(값은 출력하지 않는다) */
+  const APPS = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
+  const VIEW = LF(fs.readFileSync(COS_ROOT + '/share/view.js', 'utf8'));
+  const ka = (APPS.match(/^var KAKAO_JS_KEY\s*=\s*'([0-9a-f]{32})'/m) || [])[1] || '';
+  const kv = (VIEW.match(/^const KAKAO_MAP_KEY = '([0-9a-f]{32})'/m) || [])[1] || '';
+  ck('★ 카카오 JS 키 — index.html = share/view.js (같은 값 · 값 출력 0)', !!ka && ka === kv, true);
+  const others = ['s.html', 'notice.html', 'invoice.html', 'payslip.html', 'track.html', 'home.html'].filter((f) => ka && LF(fs.readFileSync(COS_ROOT + '/' + f, 'utf8')).indexOf(ka) >= 0);
+  ck('  그 밖의 파일(입구 넷·위치 화면·홈페이지)에는 키 0', others.join(',') || '없음', '없음');
+  const apiHas = fs.readdirSync(COS_ROOT + '/api').concat(fs.readdirSync(COS_ROOT + '/lib').map((x) => '../lib/' + x)).filter((f) => /\.js$/.test(f) && ka && fs.readFileSync(COS_ROOT + '/api/' + f, 'utf8').indexOf(ka) >= 0);
+  ck('  서버(api·lib)에도 키 0', apiHas.join(',') || '없음', '없음');
 }
 
 console.log(NL + '════ ② 번호 출처 한 벌 — 차량 연락처 → 업체 전화 → 없음');

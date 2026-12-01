@@ -208,7 +208,8 @@
       `ROLLOVER_SINCE` 두 곳 같은 값 · `tests/live77c.mjs` 가 56칸 표로 맞댄다).
     · 위치 화면 `track.html` = 공유 껍데기 꼴 · 그리는 글은 `share/view.js renderTrack`(Firestore 안 읽음 · `api/live view` 만) ·
       `?t=` 를 읽자마자 `replaceState` 로 지움 · POST 본문 · 15초 · 가려지면 멈춤 · 끝 상태·`off` 면 스스로 멈춤.
-      ★ 카카오 지도 키(`KAKAO_MAP_KEY`)는 **비워 두었다** — 절대규칙 1 의 예외는 `index.html` 뿐(사장님 판단 대기) · 비면 글로만.
+      ★ 카카오 지도(77-C2): 키 = `index.html` `KAKAO_JS_KEY` 같은 값 · SDK 는 **위치 화면에서만** · 지도 **하나** · 15초마다 **차량 점만 옮김** ·
+        못 띄우면 글로만 · B-2 에 **`biz`** 한 칸(expired 에는 없음) → 학원 픽업/하차 · 공공 픽업/귀가 · 물류 납품 · 택배 배송.
     · 앱 `LIVE_APP_ON` 한 칸 = 서버 `LIVE_ON`(묶음이 맞댄다) · `liveStart`/`stopLive` 한 벌 · 끝 여섯이 `stopLive`(퇴근·모든 지점 완료
       ·단계 바꿈·`csQueueReset`(로그아웃·도우미 차량 바뀜)·2시간 타이머) · 관리자 운행은 안 올림(권고).
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
@@ -920,6 +921,9 @@
 ## 절대 규칙
 1. **API 키는 Vercel 환경변수에만.** 코드·커밋·로그·주석 어디에도 키를 넣지 않는다.
    - 예외(사장님 결정 2026-10-14): 카카오 **JavaScript 키**만 `index.html` 포함 허용 — 공개용이고 도메인 제한(JavaScript SDK 도메인)이 걸린 키다. REST 키 등 나머지는 종전대로 환경변수만.
+   - ★ 77-C2(사장님 2026-12-02 00:25): 그 **같은 키를 `share/view.js`(위치 화면 지도)에도** 둔다 — **`index.html`·`share/view.js` 두 곳 · 같은 값 한 벌**
+     (도메인 셋 `cosroad.com`·`www.cosroad.com`·`cosroad.vercel.app` 등록 · 카카오맵 사용 켜짐 — 사장님 확인).
+     값은 보고서·채팅에 적지 않는다 · 두 곳이 **같은 값인지**는 `tests/live77c.mjs` 가 값을 출력하지 않고 맞댄다.
 2. **지시문에 명시된 것 외 다른 코드는 건드리지 않는다.**
 3. 삭제 동작은 반드시 확인 모달을 거친다.
 4. `index.html` 변경 시 `version.json`(과 APP_VERSION)을 1 올린다. `api/`만 변경 시 버전 유지.
@@ -997,7 +1001,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **113** · 에뮬레이터 **30** · 크롬 **65**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **113** · 에뮬레이터 **30** · 크롬 **66**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

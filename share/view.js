@@ -283,19 +283,31 @@ async function load(){
    ★ 보이는 것은 B-2 칸 + `driverTel` 뿐이다 — 다른 아이·다른 지점·명단 0(서버가 애초에 안 준다).
    ★ 15초마다 다시 묻는다 · **화면이 가려지면 멈추고** 다시 보이면 곧바로 묻는다 ·
      `done`·`ended`·`expired`(또는 서버가 꺼짐 `off`)를 받으면 **스스로 멈춘다**.
-   ★ 카카오 지도 키는 **비워 두었다**(`KAKAO_MAP_KEY`) — JS 키를 `index.html` 밖에 두는 것은 사장님 판단(77-C 「여쭐 것」).
-     비어 있거나 지도를 못 띄우면 **글로만** 보여 준다(지점·도착 예정·전화). */
+   ★★ 77-C2: 지도 = **카카오**(사장님 12-02 00:25) — 키는 앱 `index.html` 의 `KAKAO_JS_KEY` 와 **같은 값 한 벌**
+     (공개용 JavaScript 키 · 도메인 셋 제한 · 절대규칙 1 의 예외 — CLAUDE.md · 묶음이 두 값이 같은지 맞댄다).
+     지도 SDK 는 **이 화면에서만** 부른다(공유 화면 넷은 0) · 못 띄우면 **글로만**(지점·도착 예정·전화).
+     지도는 **한 번만** 만든다 — 15초마다 **차량 점만 옮긴다**(다시 만들기 0) · 보이는 것은 차량 점(live 때만) + 그 지점 하나. */
 const TRACK_API = 'https://cosroad.vercel.app/api/live';
 const TRACK_EVERY = 15000;
-const KAKAO_MAP_KEY = '';
+const KAKAO_MAP_KEY = '94961729e3fc7ed924bd6e41f03b2ee8';   /* = index.html KAKAO_JS_KEY (같은 값 한 벌) */
 const TRACK_TOKEN_OK = /^[A-Za-z0-9_-]{22}$/;
-/* 다리별 낱말 — 응답에는 업종이 없다(B-2 칸 전수) → 학원·공공은 「픽업·하차」, 물류·택배는 「납품·배송」 으로 함께 쓴다.
-   (알림톡 템플릿 신청 글: 등원 픽업 · 귀가(하차) · 납품 출발 · 배송 출발 — 같은 낱말) */
-const LEG_WORD = {
-  pick:   { head: '픽업 차량', what: '픽업', place: '타는 곳', done: '' },
-  drop:   { head: '하차 차량', what: '하차', place: '내리는 곳', done: '안전하게 내렸어요' },
-  depart: { head: '납품·배송 차량', what: '도착', place: '받는 곳', done: '납품·배송을 마쳤어요' }
+/* ★★ 77-C2: 업종·다리별 낱말 — 응답의 `biz`(academy·public·logistics·delivery) + `leg`(pick·drop·depart) 로 고른다.
+   학원 등원 「픽업」 · 하원 「하차」 · 공공 「픽업」·「귀가」 · 물류 「납품」 · 택배 「배송」(사장님 12-02 00:25).
+   `biz` 가 없는 옛 토큰(77-C 발급분)은 다리 낱말(`LEG_WORD`)로 떨어진다. */
+const BIZ_WORD = {
+  'academy:pick':     { head: '픽업 차량', what: '픽업', place: '타는 곳',   done: '',                  sfx: ' 님' },
+  'academy:drop':     { head: '하차 차량', what: '하차', place: '내리는 곳', done: '안전하게 내렸어요', sfx: ' 님' },
+  'public:pick':      { head: '픽업 차량', what: '픽업', place: '타는 곳',   done: '',                  sfx: ' 님' },
+  'public:drop':      { head: '귀가 차량', what: '귀가', place: '내리는 곳', done: '안전하게 내리셨어요', sfx: ' 님' },
+  'logistics:depart': { head: '납품 차량', what: '납품', place: '거래처',    done: '납품을 마쳤어요',   sfx: '' },
+  'delivery:depart':  { head: '배송 차량', what: '배송', place: '받는 곳',   done: '배송을 마쳤어요',   sfx: ' 님' }
 };
+const LEG_WORD = {
+  pick:   { head: '픽업 차량', what: '픽업', place: '타는 곳', done: '', sfx: ' 님' },
+  drop:   { head: '하차 차량', what: '하차', place: '내리는 곳', done: '안전하게 내렸어요', sfx: ' 님' },
+  depart: { head: '납품·배송 차량', what: '도착', place: '받는 곳', done: '납품·배송을 마쳤어요', sfx: ' 님' }
+};
+function wordOf(j){ return BIZ_WORD[String(j.biz||'') + ':' + String(j.leg||'')] || LEG_WORD[j.leg] || LEG_WORD.pick; }
 let _tk = { token: '', timer: null, stopped: false, last: null, fails: 0, map: null, mapTried: false, carMk: null, placeMk: null };
 
 function hm(ms){ const d = new Date(Number(ms)||0); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
@@ -347,9 +359,19 @@ function telHtml(j){
   return '<a class="tk-call" href="tel:'+esc(t)+'">📞 기사에게 전화</a>'
        + '<div class="tk-small">운행 중 통화는 짧게 부탁드려요</div>';
 }
+/* 화면 틀은 **한 번만** 만든다 — 지도 칸(#tk-map)이 다시 그리기에 지워지지 않게(지도는 하나 · 점만 옮긴다) */
+function trackShell(){
+  if(document.getElementById('tk-map')) return;
+  _tk.map = null; _tk.carMk = null; _tk.placeMk = null;
+  root.innerHTML = '<div class="doc tk" role="status" aria-live="polite">'
+    + '<div id="tk-top"></div><div id="tk-mid"></div>'
+    + '<div class="tk-map" id="tk-map" role="img" aria-label="차량과 도착 지점 지도"></div>'
+    + '<div id="tk-bot"></div></div>';
+}
 function renderTrack(j, offline){
-  const w = LEG_WORD[j.leg] || LEG_WORD.pick;
+  const w = wordOf(j);
   if(j.state === 'expired'){
+    _tk.map = null;
     show('링크가 만료되었거나 주소가 올바르지 않아요', ['위치 보기는 운행하는 날, 정해진 시간 동안만 열려요.']);
     return;
   }
@@ -366,43 +388,55 @@ function renderTrack(j, offline){
     const where = (j.state === 'live' && j.car)
       ? '<div class="tk-line">🚐 마지막 위치 <b>'+esc(agoText(j.car.at))+'</b></div>'
       : '<div class="tk-line">🚐 차량이 아직 위치를 보내지 않았어요</div>';
-    mid = eta + where + '<div class="tk-map" id="tk-map" role="img" aria-label="차량과 '+esc(w.place)+' 지도"></div>';
+    mid = eta + where;
   }
   const place = j.place
     ? '<div class="tk-line">📍 '+esc(w.place)+': '+esc(j.place.label || '등록된 장소')+'</div>'
     : '<div class="tk-line">📍 '+esc(w.place)+' 위치 정보 없음</div>';
-  root.innerHTML = '<div class="doc tk" role="status" aria-live="polite">'
-    + '<div class="org">'+esc(j.orgName || '')+(j.carName ? ' · '+esc(j.carName) : '')+'</div>'
-    + '<h1>'+esc(j.name ? j.name+' 님 ' : '')+esc(w.what)+'</h1>'
-    + (offline ? '<div class="tk-warn">연결이 끊겼어요 — 다시 시도 중</div>' : '')
-    + mid + place + telHtml(j)
-    + '</div>';
+  trackShell();
+  document.getElementById('tk-top').innerHTML =
+      '<div class="org">'+esc(j.orgName || '')+(j.carName ? ' · '+esc(j.carName) : '')+'</div>'
+    + '<h1>'+esc(j.name ? j.name + w.sfx + ' ' : '')+esc(w.what)+'</h1>'
+    + (offline ? '<div class="tk-warn">연결이 끊겼어요 — 다시 시도 중</div>' : '');
+  document.getElementById('tk-mid').innerHTML = mid;
+  document.getElementById('tk-bot').innerHTML = place + telHtml(j);
+  const box = document.getElementById('tk-map');
   if(j.state === 'wait' || j.state === 'live') trackMap(j);
+  else if(box) box.style.display = 'none';
 }
-/* 카카오 지도 — 키가 있을 때만 · 못 띄우면 지도 칸을 숨기고 글로만 */
+/* 카카오 지도 — **이 화면에서만** SDK 를 부른다 · 지도는 하나 · 15초마다 차량 점만 옮긴다 ·
+   못 띄우면 지도 칸을 숨기고 글로만(지점·도착 예정·전화). */
 function trackMap(j){
   const box = document.getElementById('tk-map');
   if(!box) return;
-  if(!KAKAO_MAP_KEY || !(j.place || j.car)){ box.style.display = 'none'; return; }
-  const draw = function(){
-    try{
-      const K = window.kakao.maps;
-      const c0 = j.car ? new K.LatLng(j.car.lat, j.car.lon) : new K.LatLng(j.place.lat, j.place.lon);
-      const map = new K.Map(box, { center: c0, level: 5 });
-      const b = new K.LatLngBounds();
-      if(j.place){ const p = new K.LatLng(j.place.lat, j.place.lon); new K.Marker({ map: map, position: p, title: '📍' }); b.extend(p); }
-      if(j.car){ const c = new K.LatLng(j.car.lat, j.car.lon); new K.Marker({ map: map, position: c, title: '🚐' }); b.extend(c); }
-      if(j.place && j.car) map.setBounds(b);
-    }catch(e){ box.style.display = 'none'; }
-  };
-  if(window.kakao && window.kakao.maps && window.kakao.maps.Map){ draw(); return; }
-  if(_tk.mapTried){ box.style.display = 'none'; return; }
-  _tk.mapTried = true;
-  const s = document.createElement('script');
-  s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent(KAKAO_MAP_KEY);
-  s.onload = function(){ try{ window.kakao.maps.load(function(){ if(_tk.last) trackMap(_tk.last); }); }catch(e){ box.style.display = 'none'; } };
-  s.onerror = function(){ box.style.display = 'none'; };
-  document.head.appendChild(s);
+  if(!KAKAO_MAP_KEY || !(j.place || j.car) || _tk.mapFailed){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  const K = window.kakao && window.kakao.maps;
+  if(!(K && K.Map)){
+    if(_tk.mapTried) return;                        /* SDK 받는 중 — 받으면 마지막 응답으로 다시 그린다 */
+    _tk.mapTried = true;
+    const sc = document.createElement('script');
+    sc.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent(KAKAO_MAP_KEY);
+    sc.onload = function(){ try{ window.kakao.maps.load(function(){ if(_tk.last) trackMap(_tk.last); }); }catch(e){ _tk.mapFailed = true; box.style.display = 'none'; } };
+    sc.onerror = function(){ _tk.mapFailed = true; const b2 = document.getElementById('tk-map'); if(b2) b2.style.display = 'none'; };
+    document.head.appendChild(sc);
+    return;
+  }
+  try{
+    const pl = j.place ? new K.LatLng(j.place.lat, j.place.lon) : null;
+    const cl = (j.state === 'live' && j.car) ? new K.LatLng(j.car.lat, j.car.lon) : null;
+    if(!_tk.map){
+      _tk.map = new K.Map(box, { center: cl || pl, level: 5 });
+      _tk.fitted = false;
+      if(pl) _tk.placeMk = new K.Marker({ map: _tk.map, position: pl, title: '📍' });
+    }
+    if(cl){
+      if(!_tk.carMk) _tk.carMk = new K.Marker({ map: _tk.map, position: cl, title: '🚐' });
+      else { _tk.carMk.setPosition(cl); _tk.carMk.setMap(_tk.map); }
+    } else if(_tk.carMk){ _tk.carMk.setMap(null); }
+    /* 확대는 **둘을 함께 담게** — 차량 점이 처음 생길 때 한 번(15초마다 다시 맞추지 않는다) */
+    if(cl && pl && !_tk.fitted){ const bd = new K.LatLngBounds(); bd.extend(pl); bd.extend(cl); _tk.map.setBounds(bd); _tk.fitted = true; }
+  }catch(e){ _tk.mapFailed = true; box.style.display = 'none'; }
 }
 function trackMain(){
   let t = '';
