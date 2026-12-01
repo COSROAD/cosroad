@@ -138,7 +138,9 @@ console.log(NL + '════ ⓞ 대조 시험 — v328 에서는 이랬다');
 
 console.log(NL + '════ ① 탑승/하차 토글 — 오늘만');
 {
-  const tg = grabLine(CODE, 'toggleStudent');
+  /* ★ 80-E(v335): 토글이 여러 줄이 되었다(끈 날짜) — 한 줄이면 grabLine, 아니면 grab(끝 `\n}`) */
+  const _tg1 = grabLine(CODE, 'toggleStudent');
+  const tg = /saveRideStateFromMembers/.test(_tg1) ? _tg1 : grab(CODE, 'toggleStudent');
   ck('토글 **첫 줄**에서 막는다', /^function toggleStudent\(mIdx\)\{ if\(notTodayBlocked\('바꿀'\)\) return;/.test(tg), true);
   ck('  막히면 **쓰지 않는다**(`saveRideStateFromMembers` 가 뒤에 있다)',
     tg.indexOf('notTodayBlocked') < tg.indexOf('saveRideStateFromMembers'), true);
@@ -150,7 +152,8 @@ console.log(NL + '════ ① 탑승/하차 토글 — 오늘만');
     (CODE.match(/if\(notTodayBlocked\(\)\) return;/g) || []).length, 5);
   ck('  토글만 「바꿀」', (CODE.match(/notTodayBlocked\('바꿀'\)/g) || []).length, 1);
   /* 실제로 돌려 본다 — 오늘이면 통과, 다른 요일이면 쓰기 0 */
-  const names = ['notTodayBlocked', 'viewingToday', 'todayDay', 'toggleStudent', 'isDropLeg'];
+  /* ★ 80-E(v335): 토글이 끌 때 그날 날짜(`todayStr`)를 적는다 — 함께 떠 온다(없으면 ReferenceError) */
+  const names = ['notTodayBlocked', 'viewingToday', 'todayDay', 'todayStr', 'toggleStudent', 'isDropLeg'];
   let body = '';
   names.forEach((n) => { body += grab(CODE, n) + NL; });
   const mk = (day) => {
