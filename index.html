@@ -147,6 +147,8 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
 .btn-optimize{padding:13px 11px;border-radius:var(--radius);border:1.5px solid var(--primary);background:white;color:var(--primary);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
 .btn-optimize.loading{opacity:0.6;pointer-events:none;}
 .btn-share{padding:13px 11px;border-radius:var(--radius);border:1.5px solid var(--success);background:white;color:var(--success);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+/* ★ 82-A ①: 누르면 **카톡이 실제로 나갈 때만**(실시간 위치 켜짐) 카카오 노란색 — 판정은 `shareBtnLook()` 한 벌 */
+.btn-share.kko-on{background:var(--kakao);color:var(--kakao-ink);border-color:var(--kakao);}
 
 .section{padding:10px 16px 0;}
 .section-label{font-size:10px;font-weight:700;color:var(--gray-400);letter-spacing:0.5px;margin-bottom:8px;}
@@ -502,7 +504,7 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
   </div>
 
   <div class="bottom-action" id="bottom-action" style="display:none;">
-    <button class="btn-share" onclick="showSharePanel()">📍 공유</button>
+    <button class="btn-share" id="share-btn" onclick="showSharePanel()">📍 공유</button>
     <button class="btn-optimize" id="optimize-btn" onclick="optimizeRoute()">🔀 최적화</button>
     <button class="btn-tmap" onclick="openTmap()">T맵 출발 →</button>
   </div>
@@ -721,7 +723,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 341;
+const APP_VERSION = 342;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -7229,10 +7231,10 @@ var HELP_QA=[
    a:'1. 운행 화면 → 「🔀 최적화」\n2. T맵 실시간 교통을 반영해 최적 순서로 정렬돼요\n3. <b>위치(좌표)가 없는 지점</b>은 카드에 <b>「⚠ 위치 확인 필요」</b>로 보여요 (v326) — 그분은 최적화·T맵 안내에서 <b>빠지고</b> 「위치가 없는 N명은 빼고 계산해요」라고 알려 드려요\n4. 그 지점은 «회원» 수정 → 주소 「📍 검색」으로 위치를 잡아 주세요. <b>기관 좌표로 대신 넣지 않아요</b> — 엉뚱한 곳으로 안내되면 더 위험하니까요\n5. 요일별 장소를 쓰는 분은 <b>그 요일 장소의 위치</b>를 봐요 (고른 요일 기준)'},
   {role:'all', keys:['티맵','tmap','5곳','출발','내비'], t:'T맵 5곳씩 이어가기',
    a:'1. 「T맵 출발 →」을 누르면 남은 순서의 앞 5곳만 안내돼요 (티맵 앱 제한)\n2. 도착할 때마다 완료 체크\n3. 다시 「T맵 출발」을 누르면 다음 5곳이 이어져요\n💡 경유지에 못 갔으면 "아리아, 경유지 취소"라고 말하면 다음 지점으로 넘어가요'},
-  {role:'all', keys:['공유','위치공유','카톡공유','출발알림'], t:'출발 알림 보내기 (옛 「📍 공유」)',
-   a:'1. 운행 화면 위쪽 「📍 공유」 — <b>「🚐 운행 안내」</b> 창이 열려요 (실시간 위치가 켜지면 「🚐 출발 알림 보내기」 창이 돼요)\n2. 차량·요일·반·출발 시각·도착 예정이 보이고, 오늘 그 차 «회원» 수가 함께 나와요\n3. <b>«회원» 이름·주소는 «학부모»에게 보이지 않아요</b> — 전에는 오늘 타는 아이 <b>전원의 이름과 집 주소</b>가 글에 들어가 있었어요 (받는 분이 남의 집 주소를 보게 돼서 없앴어요)\n4. 전에 있던 「📋 복사」·「📱 문자 보내기」는 없앴어요 — 문자는 <b>첫 «학부모» 한 명에게만</b> 그 목록을 보내는 것이어서요\n5. <b>「📩 출발 알림 보내기」</b>는 <b>실시간 위치가 켜지면</b> 열려요 — 그때는 「○명에게 보낼까요?」를 확인하면 오늘 그 차 «학부모»께 <b>한 번에</b> 나가고, <b>한 분에게 하루 한 번만</b> 가요 (받는 번호·횟수는 서버가 정해요)\n5-1. 위치가 켜진 뒤 보내면 「보냄 · 이미 받음 · 번호 없음 · 실패」 수가 떠요 — <b>이미 받음</b>은 오늘 벌써 보낸 분이에요(하원 단계라면 하원 PIN 귀가 알림을 받은 분도 포함)\n5-2. 지금은 실시간 위치가 <b>준비 중</b>이라 그 단추가 <b>없어요</b> — 하원 PIN 귀가 알림·출석 알림·하차 알림은 지금도 그대로 나가요\n6. 「🗺 네이버지도」·「🗺 T맵으로 경로 확인」은 그대로예요 — <b>기사님 길찾기</b>용이에요 (아래 「T맵 출발 →」는 경유지까지 넣어 띄우는 다른 단추예요)\n7. 실시간 위치 보기는 준비 중이에요 (77 회차) — 켜지면 <b>기사·동승 도우미 폰</b>의 위치만 올라가요. 관리자 화면에서 운행해도 위치는 올리지 않아요(관리자 기기가 차에 없을 수 있어서요)'},
-  {role:'admin', keys:['명세서','거래명세'], t:'거래명세서 작성',
-   a:'1. 물류 → 거래명세서 탭\n2. 날짜·거래처 선택 → 품목 선택(또는 바코드 스캔)\n3. 품목을 고르면 명세서 종류에 맞는 단가만 자동으로 들어와요 — 매입은 「입고가」, 매출은 「출고가」 (0원이면 단가는 비어 있어요)\n4. 「💾 저장」 → 목록에서 「📄 보기 · 인쇄 · 💬 카톡」(매출)과 「🧾 영수증」\n5. 저장 목록 위 「날짜로 보기」 달력을 열면 날짜마다 거래처·매출/매입·금액이 색으로 표시되고, 날짜를 누르면 그날 명세서만 모아 볼 수 있어요.\n6. 품목이 많으면 인쇄·PDF가 자동으로 여러 장으로 나뉘어요 (합계는 마지막 장에).'},
+  {role:'all', keys:['공유','위치공유','카톡공유','출발알림','픽업출발','귀가출발','납품출발','배송출발'], t:'출발 알림 보내기 (옛 「📍 공유」)',
+   a:'1. 운행 화면 아래 줄 맨 왼쪽 단추 — 이름이 <b>업종·단계에 따라</b> 달라요: 픽업 「🚐 픽업 출발 알림」 · 하원 「🏠 귀가 출발 알림」 · 물류 「📦 납품 출발 알림」 · 택배 「🚚 배송 출발 알림」 (폰이 좁으면 「알림」이 빠져요). 누르면 지금은 <b>「🚐 운행 안내」</b> 창이 열려요 (실시간 위치가 켜지면 그 이름의 「… 보내기」 창이 되고, 단추가 <b>카톡 노란색</b>으로 바뀌어요 — 노란색은 누르면 카톡이 실제로 나갈 때만이에요)\n2. 차량·요일·반·출발 시각·도착 예정이 보이고, 오늘 그 차 «회원» 수가 함께 나와요\n3. <b>«회원» 이름·주소는 «학부모»에게 보이지 않아요</b> — 전에는 오늘 타는 아이 <b>전원의 이름과 집 주소</b>가 글에 들어가 있었어요 (받는 분이 남의 집 주소를 보게 돼서 없앴어요)\n4. 전에 있던 「📋 복사」·「📱 문자 보내기」는 없앴어요 — 문자는 <b>첫 «학부모» 한 명에게만</b> 그 목록을 보내는 것이어서요\n5. 창 안의 <b>「📩 … 출발 알림 보내기」</b>는 <b>실시간 위치가 켜지면</b> 열려요 — 그때는 「○명에게 보낼까요?」를 확인하면 오늘 그 차 «학부모»께 <b>한 번에</b> 나가고, <b>한 분에게 하루 한 번만</b> 가요 (받는 번호·횟수는 서버가 정해요)\n5-1. 위치가 켜진 뒤 보내면 「보냄 · 이미 받음 · 번호 없음 · 실패」 수가 떠요 — <b>이미 받음</b>은 오늘 벌써 보낸 분이에요(하원 단계라면 하원 PIN 귀가 알림을 받은 분도 포함)\n5-2. 지금은 실시간 위치가 <b>준비 중</b>이라 그 단추가 <b>없어요</b> — 하원 PIN 귀가 알림·출석 알림·하차 알림은 지금도 그대로 나가요\n6. 「🗺 네이버지도」·「🗺 T맵으로 경로 확인」은 그대로예요 — <b>기사님 길찾기</b>용이에요 (아래 「T맵 출발 →」는 경유지까지 넣어 띄우는 다른 단추예요)\n7. 실시간 위치 보기는 준비 중이에요 (77 회차) — 켜지면 <b>기사·동승 도우미 폰</b>의 위치만 올라가요. 관리자 화면에서 운행해도 위치는 올리지 않아요(관리자 기기가 차에 없을 수 있어서요)'},
+  {role:'admin', keys:['명세서','거래명세','명세서수정'], t:'거래명세서 작성',
+   a:'1. 물류 → 거래명세서 탭\n2. 날짜·거래처 선택 → 품목 선택(또는 바코드 스캔)\n3. 품목을 고르면 명세서 종류에 맞는 단가만 자동으로 들어와요 — 매입은 「입고가」, 매출은 「출고가」 (0원이면 단가는 비어 있어요)\n4. 「💾 저장」 → 목록에서 「📄 보기 · 인쇄 · 💬 카톡」(매출)과 「🧾 영수증」\n5. 저장 목록 위 「날짜로 보기」 달력을 열면 날짜마다 거래처·매출/매입·금액이 색으로 표시되고, 날짜를 누르면 그날 명세서만 모아 볼 수 있어요.\n6. 품목이 많으면 인쇄·PDF가 자동으로 여러 장으로 나뉘어요 (합계는 마지막 장에).\n7. 고치려면 목록의 「✏ 날짜·품목 수정」 — 위 작성 칸으로 불러와 맨 위에 「✏ 수정 중」 띠가 떠요. <b>거래일자·거래처·구분·품목 모두</b> 고칠 수 있고, 다 고친 뒤 「✏ 수정 저장」(그만두려면 띠의 「수정 취소」). «알림장»·차계부 기록 「수정」도 같은 띠가 떠요.'},
   {role:'admin', keys:['영수증','감열','프린터','rawbt','구매'], t:'영수증 인쇄 (감열 프린터)',
    a:'1. 프린터는 「블루투스 + 감열(영수증) + 58/80mm + ESC/POS」면 대부분 됩니다 — 특정 제품에 묶이지 않아요\n2. 명세서 목록 위 「🖨 프린터 연결 안내」를 누르면 확인된 모델과 연결 6단계가 나와요\n3. 안드로이드 폰 + 무료 앱 RawBT + 블루투스 프린터 연결 필요\n4. 명세서 목록에서 「🧾 영수증」 → 용지 폭(58/80mm)은 목록 위에서 선택\n5. RawBT에서 막히는 두 곳: 기기 목록이 비어 있으면 「GRANT PERMISSION」으로 근처 기기 검색을 허용하고, 연결 뒤에는 「Your printers」에서 내 프린터에 체크하세요 (처음엔 Emulator에 체크돼 있어 종이로 안 나가요)\n6. 한글은 앱이 이미지로 만들어 보내니 자동으로 처리돼요 (프린터에 한글 글꼴이 없어도 정상)\n7. 다른 프린터로 성공하셨다면 알려주세요 — 목록에 추가할게요!'},
   {role:'admin', keys:['바코드','스캔','품목'], t:'바코드 스캔',
@@ -8658,6 +8660,7 @@ function helperBarHtml(car){
 }
 function renderDrive(){
   cars=loadCars(); members=loadMembers(); courses=loadCourses();
+  try{ shareBtnSync(); }catch(e){}   /* ★ 82-A ①: 단계·요일·차량이 바뀔 때마다 아래 줄 이름·색을 다시 적는다 */
   const content=document.getElementById('app-content');
   /* ★ 80-B: 계기판 km 칸의 포커스·커서를 떠 둔다 — 아래에서 화면을 갈아 끼운 뒤 되살린다 */
   var _odoSt=_drvOdoSnap();
@@ -9123,6 +9126,37 @@ function openTmap(){
    `live_off` 로 거절한다 — 켜진 뒤 기사 동의가 없으면 그때만 **위치 없는 판**(귀가 알림톡 / 문자)으로 간다. */
 var BIZ_DEPART_TEMPLATE_CODES = { academy:'UO_4687', public:'UO_4688', logistics:'UO_4334', delivery:'UO_4335' };
 function departTplCode(){ return BIZ_DEPART_TEMPLATE_CODES[getBizType()] || ''; }
+/* ══ ★★ 82-A ①: 운행 아래 줄 「📍 공유」 → **업종·단계별 이름** + **색 판정 한 벌** (사장님 12-02 21:43·21:52) ══
+   · 이름은 템플릿 이름과 같은 낱말 — 학원·공공 픽업 「🚐 픽업 출발 알림」 · 하원 「🏠 귀가 출발 알림」
+     · 물류 「📦 납품 출발 알림」 · 택배 「🚚 배송 출발 알림」.
+   · 색: 위치 꺼짐 = **종전 초록 테두리 그대로** · 켜짐 = **카카오 노란색**(누르면 카톡이 실제로 나간다 — 61-2 원칙).
+   ★ 켜짐 판정은 **`LIVE_APP_ON` 하나만** 읽는다 — 77-G(보류)가 그것을 기관 목록 판정 접근자로 바꾸면
+     이 함수가 **그대로** 따라간다(여기 따로 적지 않는다).
+   ★ 단계·요일·차량이 바뀌면 `renderDrive()` 끝의 `shareBtnSync()` 가 다시 적는다.
+   ★ 좁은 폭에서 아래 줄이 넘치면 「알림」을 뺀 짧은 이름(`short`)으로 떨어진다(`shareBtnSync` 가 잰다). */
+function shareBtnLook(){
+  var b = getBizType(), drop = isDropLeg(), ic, w;
+  if(b==='logistics'){ ic='📦'; w='납품 출발'; }
+  else if(b==='delivery'){ ic='🚚'; w='배송 출발'; }
+  else if(drop){ ic='🏠'; w='귀가 출발'; }
+  else { ic='🚐'; w='픽업 출발'; }
+  var live = !!LIVE_APP_ON;
+  return { icon: ic, word: w+' 알림', label: ic+' '+w+' 알림', short: ic+' '+w, live: live, cls: live ? 'kko-on' : '' };
+}
+function shareBtnSync(){
+  var btn = document.getElementById('share-btn'); if(!btn) return;
+  var L = shareBtnLook();
+  btn.classList.toggle('kko-on', L.live);
+  btn.textContent = L.label;
+  /* 아래 줄(공유·최적화·T맵)이 화면보다 넓어지거나 T맵 글이 접히면 짧은 이름으로 */
+  try{
+    var bar = document.getElementById('bottom-action'), tm = bar && bar.querySelector('.btn-tmap');
+    if(bar && bar.offsetParent !== null && bar.clientWidth > 0){
+      var over = bar.scrollWidth > bar.clientWidth + 1 || (tm && tm.scrollHeight > tm.clientHeight + 2) || (tm && tm.getClientRects().length && tm.offsetHeight > btn.offsetHeight + 2);
+      if(over) btn.textContent = L.short;
+    }
+  }catch(e){}
+}
 function showSharePanel(){
   const active=getActiveStudents();
   const car=cars.find(c=>c.id===currentCarId)||cars[0];
@@ -9145,7 +9179,8 @@ function showSharePanel(){
   /* ★★ 77-D2(사장님 12-02 09:46): 실시간 위치가 **켜지기 전**(`LIVE_APP_ON=false`)에는 「📩 출발 알림 보내기」를
      **아예 그리지 않는다**(단추·까닭 상자·인원 줄 · 창 제목도 「운행 안내」) — 서버도 `live_off` 로 거절한다.
      창에는 운행 안내 글과 기사 길찾기만 남고, 「위치가 켜지면 열려요」 한 줄로 알린다. */
-  const _live=!!LIVE_APP_ON;
+  const _look=shareBtnLook();   /* ★ 82-A ①: 단추·창 제목·보내기 글이 같은 낱말 */
+  const _live=_look.live;
   document.getElementById('share-content').innerHTML=`
     <div style="background:var(--gray-100);border-radius:var(--radius-sm);padding:12px;font-size:12px;color:var(--gray-700);white-space:pre-line;margin-bottom:10px;">${shareText}</div>
     ${_live?`<div style="font-size:11px;color:#98A2B3;line-height:1.7;margin-bottom:12px;">
@@ -9156,7 +9191,7 @@ function showSharePanel(){
     <div style="display:flex;flex-direction:column;gap:8px;">
       ${_live?`<button ${_on?'':'disabled'} onclick="${_on?'sendDepartNotify()':''}"
         style="padding:12px;background:${_on?'var(--success)':'#F2F4F7'};color:${_on?'white':'#98A2B3'};border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:${_on?'pointer':'not-allowed'};">
-        📩 출발 알림 보내기 (${fmtNum(_n)}명)</button>
+        📩 ${_look.word} 보내기 (${fmtNum(_n)}명)</button>
       ${_on?'':'<div style="font-size:11px;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:8px 10px;line-height:1.6;">'
         + (_today
             ? ('카카오 알림톡 <b>승인 뒤에 켜집니다</b> — 승인되면 이 단추로 오늘 ' + escapeMasterHtml(T('학부모')) + '께 한 번에 보낼 수 있어요')
@@ -9168,7 +9203,7 @@ function showSharePanel(){
   // 모달 제목·설명은 정적 HTML이라 열 때 업종 용어로 채운다 (학부모/담당자/보호자/받는분)
   var _guardian=T('학부모');
   var _shTitle=document.getElementById('share-modal-title');
-  if(_shTitle) _shTitle.textContent=_live?'🚐 출발 알림 보내기':'🚐 운행 안내';
+  if(_shTitle) _shTitle.textContent=_live?(_look.label+' 보내기'):'🚐 운행 안내';
   var _shSub=document.getElementById('share-modal-sub');
   if(_shSub) _shSub.textContent=_live?('오늘 운행 출발을 '+_guardian+'에게 알립니다.'):'오늘 운행 정보와 기사님 길찾기예요.';
   document.getElementById('share-modal').classList.add('show');
@@ -9517,6 +9552,21 @@ function renderAdminTab(tab){
 
 // ── 알림장 기능 ──
 var noticeTarget = 'all'; // 'all' 또는 회원 id
+/* ══ ★★ 82-A ②: 「수정 중」 띠 한 벌 (사장님 12-02 21:52 — 「폰에서 날짜·품목은 안 고쳐지는 줄 알았다」) ══
+   목록에서 「수정」을 누르면 **위쪽 작성 칸으로 불러와 고치는** 화면 셋(거래명세서·«알림장»·차계부)이
+   같은 띠를 쓴다: 무엇을 고칠 수 있는지 · 「수정 취소」 · 띠가 화면 안에 오게 올림(`editBandReveal`).
+   ★ 거래명세서는 전에 `window.scrollTo` 만 불렀는데 그 화면은 **`#admin-content` 가 스크롤**이라
+     폰에서 위로 안 올라갔다 — 그래서 아래에서 누르면 작성 칸이 바뀐 것을 못 봤다. */
+function editBandHtml(what, cancelJs){
+  return '<div class="edit-band" style="display:flex;gap:8px;align-items:flex-start;background:#F3EEFF;border:1px solid #DDD6FE;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12px;color:#7C3AED;font-weight:700;line-height:1.6;">'
+    + '<span style="flex:1;min-width:0;">✏ 수정 중 — '+what+' 모두 고칠 수 있어요 · 다 고친 뒤 아래 「저장」</span>'
+    + '<button type="button" onclick="event.stopPropagation();'+cancelJs+'" style="flex-shrink:0;padding:5px 9px;background:white;color:#7C3AED;border:1px solid #DDD6FE;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">수정 취소</button></div>';
+}
+function editBandReveal(scroller){
+  try{ if(scroller){ if(scroller.scrollTo) scroller.scrollTo({top:0, behavior:'auto'}); else scroller.scrollTop = 0; } }catch(e){ try{ scroller.scrollTop = 0; }catch(e2){} }
+  try{ window.scrollTo(0,0); }catch(e){}
+  try{ var b = document.querySelector('.edit-band'); if(b && b.scrollIntoView) b.scrollIntoView({block:'nearest'}); }catch(e){}
+}
 var noticeEditId = null; // 수정 중인 알림장 id (null이면 새 작성)
 var noticeImages = []; // 작성/수정 중 첨부 이미지(압축된 dataURL) 임시 보관
 var NOTICE_IMAGE_MAX = 2; // 최대 첨부 장수
@@ -9531,6 +9581,7 @@ function renderNotice(){
   // 작성 영역
   h += '<div style="padding:14px;">';
   h += '<div style="background:white;border-radius:12px;border:1px solid '+(editing?'#FEC84B':'#EAECF0')+';padding:14px;margin-bottom:12px;">';
+  if(editing) h += editBandHtml('받는 대상·내용·사진', 'cancelNoticeEdit()');   /* ★ 82-A ② */
   h += '<div style="font-size:13px;font-weight:700;color:#344054;margin-bottom:10px;">'+(editing?'✏️ '+T('알림장')+' 수정':'📝 '+T('알림장')+' 작성')+'</div>';
 
   // 대상 선택 (체크박스 목록)
@@ -9882,9 +9933,8 @@ function startNoticeEdit(id){
   document.getElementById('admin-content').innerHTML = renderNotice();
   renderNoticeImagePreview();
   var ta = document.getElementById('notice-content');
-  if(ta){ ta.focus(); }
-  var sc = document.getElementById('admin-content');
-  if(sc && sc.scrollTo){ sc.scrollTo({top:0,behavior:'smooth'}); }
+  if(ta){ try{ ta.focus({preventScroll:true}); }catch(e){ ta.focus(); } }
+  editBandReveal(document.getElementById('admin-content'));   /* ★ 82-A ②: 띠가 화면 안에 */
 }
 
 function cancelNoticeEdit(){
@@ -15511,6 +15561,7 @@ function renderInvoice(){
   var h = '<div style="padding:0 16px 12px;">';
   h += '<div style="position:sticky;top:0;z-index:96;background:var(--gray-100);margin:0 -16px;padding:12px 16px 6px;">';
   h += '<div style="background:white;border-radius:12px;border:1px solid #EAECF0;padding:14px;">';
+  if(invEditId) h += editBandHtml('거래일자·거래처·구분·품목', 'cancelEditInvoice()');   /* ★ 82-A ②: 거래일자 위 */
   var _selM = members.find(function(m){return String(m.id)===String(invoiceSelMember);});
   var _kindTxt = invoiceKind==='purchase'?'매입':'매출';
   h += '<div onclick="invToggleHead()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;'+(invHeadCollapsed?'':'margin-bottom:10px;')+'">';
@@ -15613,7 +15664,8 @@ function renderInvoice(){
   h += '<div style="display:flex;justify-content:space-between;font-size:15px;color:#7C3AED;border-top:1px solid #EAECF0;padding-top:8px;"><span style="font-weight:800;">합계</span><span id="inv-total" style="font-weight:800;">'+(supply+vat).toLocaleString()+'원</span></div>';
   h += '</div>';
   if(invEditId){
-    h += '<div style="background:#F3EEFF;border:1px solid #DDD6FE;border-radius:8px;padding:8px 12px;margin-top:12px;font-size:12px;color:#7C3AED;font-weight:700;">✏ 수정 중인 거래명세서입니다.</div>';
+    /* ★ 82-A ②: 위 띠와 **같은 글**(아래에서도 무엇을 고칠 수 있는지 보이게) */
+    h += '<div style="background:#F3EEFF;border:1px solid #DDD6FE;border-radius:8px;padding:8px 12px;margin-top:12px;font-size:12px;color:#7C3AED;font-weight:700;line-height:1.6;">✏ 수정 중 — 거래일자·거래처·구분·품목 모두 고칠 수 있어요 · 다 고친 뒤 아래 「저장」</div>';
     h += '<button onclick="saveInvoice()" style="width:100%;padding:13px;background:#7C3AED;color:white;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;">✏ 수정 저장</button>';
     h += '<button onclick="cancelEditInvoice()" style="width:100%;padding:11px;background:#F2F4F7;color:#667085;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;margin-top:6px;">수정 취소</button>';
   } else {
@@ -15728,7 +15780,7 @@ function renderInvoice(){
         h += '<button onclick="openInvoiceDocView(\''+inv.id+'\')" style="flex:1 1 150px;font-size:11px;color:#1570EF;background:#EFF8FF;border:1px solid #B2DDFF;border-radius:6px;padding:7px;cursor:pointer;font-weight:700;word-break:keep-all;">📄 보기 · 인쇄 · <span style="background:var(--kakao);color:var(--kakao-ink);padding:1px 6px;border-radius:5px;font-weight:800;">💬 카톡</span></button>';
         h += '<button onclick="receiptPrintInvoice(\''+inv.id+'\')" style="flex:1 1 78px;font-size:11px;color:#B54708;background:#FFFAEB;border:1px solid #FEDF89;border-radius:6px;padding:7px;cursor:pointer;font-weight:700;white-space:nowrap;">🧾 영수증</button>';
       }
-      h += '<button onclick="startEditInvoice(\''+inv.id+'\')" style="flex:1 1 68px;font-size:11px;color:#7C3AED;background:#F3EEFF;border:1px solid #DDD6FE;border-radius:6px;padding:7px;cursor:pointer;font-weight:700;white-space:nowrap;">✏ 수정</button>';
+      h += '<button onclick="startEditInvoice(\''+inv.id+'\')" style="flex:1 1 110px;font-size:11px;color:#7C3AED;background:#F3EEFF;border:1px solid #DDD6FE;border-radius:6px;padding:7px;cursor:pointer;font-weight:700;white-space:nowrap;">✏ 날짜·품목 수정</button>';
       h += '<button onclick="deleteInvoice(\''+inv.id+'\')" style="font-size:11px;color:#F04438;background:#FEF3F2;border:1px solid #FECDCA;border-radius:6px;padding:7px 12px;cursor:pointer;font-weight:700;">삭제</button>';
       h += '</div>';
       h += '</div>';
@@ -15939,8 +15991,10 @@ function startEditInvoice(id){
     return {name:it.name||'', spec:it.spec||'', unit:it.unit||'', qty:Number(it.qty)||0, price:Number(it.price)||0, taxType:it.taxType||'add'};
   });
   if(invoiceItems.length===0) invoiceItems=[{name:'',spec:'',unit:'',qty:1,price:0,taxType:'add'}];
+  /* ★ 82-A ②: 머리가 접혀 있으면 펼친다(거래일자·거래처·구분이 보이게) — 기기 설정(접힘 기억)은 안 바꾼다 */
+  invHeadCollapsed = false;
   renderInvoice();
-  try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
+  editBandReveal(document.getElementById('admin-content'));
 }
 function cancelEditInvoice(){
   invEditId = null;
@@ -18818,7 +18872,7 @@ function renderCarlogModal(){
     +'<button onclick="exportDriveLogbook(carlogSelCar,(document.getElementById(\'cl-export-ym\')||{}).value)" style="padding:8px 12px;background:#12B76A;color:white;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">📄 운행기록부 내보내기</button></div>';
   // 입력 폼
   h+='<div style="border:1px solid #EAECF0;border-radius:10px;padding:10px;margin-bottom:12px;background:#F9FAFB;">';
-  if(editRec) h+='<div style="font-size:11px;color:#7C3AED;font-weight:700;margin-bottom:6px;">✏ 기록 수정 중 <span onclick="carlogEditId=null;renderCarlogModal();" style="color:#98A2B3;cursor:pointer;">(취소)</span></div>';
+  if(editRec) h+=editBandHtml('날짜·종류·금액·km', 'carlogEditId=null;renderCarlogModal();');   /* ★ 82-A ② (옛 「✏ 기록 수정 중 (취소)」 한 줄) */
   h+='<div style="display:flex;gap:5px;margin-bottom:6px;">';
   [['fuel','⛽ 주유'],['repair','🔧 정비'],['etc','💳 기타'],['odo','📏 계기판']].forEach(function(t){
     var on=carlogType===t[0];
@@ -18999,6 +19053,8 @@ function editCarlogEntry(id){
   /* 계기판 기록: 출근값만 있는 기록이면 출근 시로 열어 준다 (그 외는 기존대로 퇴근 시) */
   if(r.type==='odo') carlogOdoWhen=(Number(r.odoStart)>0 && !(Number(r.odo)>0))?'start':'end';
   renderCarlogModal();
+  /* ★ 82-A ②: 목록 아래쪽에서 눌러도 작성 칸(띠)이 화면 안에 오게 — 창 안쪽 상자가 스크롤이다 */
+  try{ var _b=document.querySelector('#carlog-modal .edit-band'); if(_b && _b.scrollIntoView) _b.scrollIntoView({block:'nearest'}); }catch(e){}
 }
 function addCarlogPlan(){
   var item=(((document.getElementById('cl-plan-item')||{}).value)||'').trim();
@@ -21723,8 +21779,8 @@ function getDriverTourSteps(biz){
     { screen:'driver', selector:'.btn-share', title:(LIVE_APP_ON?'③ 출발 알림':'③ 운행 안내'),
       preAction:function(){ try{ if(currentMode!=='driver'&&typeof loginDriver==='function') loginDriver(); if(typeof switchTab==='function') switchTab('drive'); }catch(e){} },
       body:(LIVE_APP_ON
-        ? '"📍 공유"를 누르면 "🚐 출발 알림 보내기" 창이 열려요. 차량·요일·반·출발 시각만 보이고 '+T('회원')+' 이름·주소는 '+T('학부모')+'에게 보이지 않아요. 길찾기(네이버·T맵) 단추도 여기 있어요. 이 버튼이에요. "다음"을 누르세요.'
-        : '"📍 공유"를 누르면 "🚐 운행 안내" 창이 열려요. 차량·요일·반·출발 시각과 길찾기(네이버·T맵) 단추가 있어요. 출발 알림은 실시간 위치가 켜지면 열려요. 이 버튼이에요. "다음"을 누르세요.') },
+        ? '"'+shareBtnLook().label+'"을 누르면 "'+shareBtnLook().label+' 보내기" 창이 열려요. 차량·요일·반·출발 시각만 보이고 '+T('회원')+' 이름·주소는 '+T('학부모')+'에게 보이지 않아요. 길찾기(네이버·T맵) 단추도 여기 있어요. 이 버튼이에요. "다음"을 누르세요.'
+        : '"'+shareBtnLook().label+'"을 누르면 "🚐 운행 안내" 창이 열려요. 차량·요일·반·출발 시각과 길찾기(네이버·T맵) 단추가 있어요. 출발 알림은 실시간 위치가 켜지면 열려요. 이 버튼이에요. "다음"을 누르세요.') },
     { screen:'driver', selector:'#optimize-btn', title:'④ 노선 최적화',
       preAction:function(){ try{ if(typeof switchTab==='function') switchTab('drive'); }catch(e){} },
       body:'"🔀 최적화"를 누르면 등록된 '+whoReg+' 위치를 기준으로 가장 효율적인 운행 순서로 자동 정렬돼요. 지역을 몰라도 최적 코스가 나옵니다. 이 버튼이에요. "다음"을 누르세요.' },

@@ -168,7 +168,10 @@ console.log(NL + '════ ④ 「📍 공유」 고침');
   ck('★ 「복사」 함수 0회(코드)', (CODE.match(/copyShareText/g) || []).length, 0);
   ck('★ 「문자 보내기」(sendSMS) 0회(코드)', (CODE.match(/\bsendSMS\b/g) || []).length, 0);
   ck('★ 옛 GPS 문구 0회', (APP.match(/실시간 GPS 위치 공유는 GitHub Pages/g) || []).length, 0);
-  ck('제목이 「출발 알림 보내기」', /🚐 출발 알림 보내기/.test(body), true);
+  /* ★ 82-A: 이 칸은 **그 회차의 약속** — v325 커밋 글로 잰다(82-A 가 창 제목을 업종·단계별 이름 `_look.label` 로 바꿨다) */
+  { const O = codeOnly(LF(T.srcAt(T.thisRef(325)) || APP)); const oi = O.indexOf('function showSharePanel(');
+    ck('제목이 「출발 알림 보내기」 — v325 커밋 글', /🚐 출발 알림 보내기/.test(O.slice(oi, O.indexOf(NL + '}', oi))), true); }
+  ck('  지금은 제목·보내기 글이 `shareBtnLook()` 한 벌(82-A)', /_look=shareBtnLook\(\)/.test(body) && /_look\.label\+' 보내기'/.test(body), true);
   /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
   ck('꺼진 단추 — `TPL` 이 비면 꺼진다 — v325 커밋 글', /var BIZ_DEPART_TEMPLATE_CODES = \{ academy:'', public:'' \}/.test(String(T.srcAt(T.thisRef(325), 'index.html') || '')), true);
   ck('  `departTplCode()` 로 켜고 끈다', /_on=!!departTplCode\(\)/.test(body), true);
