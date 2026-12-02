@@ -9141,7 +9141,9 @@ function shareBtnLook(){
   else if(drop){ ic='🏠'; w='귀가 출발'; }
   else { ic='🚐'; w='픽업 출발'; }
   var live = !!LIVE_APP_ON;
-  return { icon: ic, word: w+' 알림', label: ic+' '+w+' 알림', short: ic+' '+w, live: live, cls: live ? 'kko-on' : '' };
+  /* ★ 82-A 보정(사장님 12-03 00:10): 창 안 「📩 … 보내기」도 **보낼 수 있을 때만** 카톡 노랑 — 못 보내면 종전 회색 */
+  function send(canSend){ return canSend ? { bg:'var(--kakao)', fg:'var(--kakao-ink)' } : { bg:'#F2F4F7', fg:'#98A2B3' }; }
+  return { icon: ic, word: w+' 알림', label: ic+' '+w+' 알림', short: ic+' '+w, live: live, cls: live ? 'kko-on' : '', send: send };
 }
 function shareBtnSync(){
   var btn = document.getElementById('share-btn'); if(!btn) return;
@@ -9190,7 +9192,7 @@ function showSharePanel(){
     </div>`}
     <div style="display:flex;flex-direction:column;gap:8px;">
       ${_live?`<button ${_on?'':'disabled'} onclick="${_on?'sendDepartNotify()':''}"
-        style="padding:12px;background:${_on?'var(--success)':'#F2F4F7'};color:${_on?'white':'#98A2B3'};border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:${_on?'pointer':'not-allowed'};">
+        style="padding:12px;background:${_look.send(_on).bg};color:${_look.send(_on).fg};border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:${_on?'pointer':'not-allowed'};">
         📩 ${_look.word} 보내기 (${fmtNum(_n)}명)</button>
       ${_on?'':'<div style="font-size:11px;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:8px 10px;line-height:1.6;">'
         + (_today

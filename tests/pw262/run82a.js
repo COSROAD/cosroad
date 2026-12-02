@@ -154,6 +154,12 @@ const shareState = (p) => p.evaluate(() => {
               const bt = [...document.querySelectorAll('#share-content button')].map((x) => x.textContent.trim()); closeModal('share-modal'); return { t, bt }; });
             ck(`①켬 창제목 ${tag}`, t1.t === full + ' 보내기', t1);
             ck(`①켬 보내기 글 ${tag}`, t1.bt.some((x) => x.indexOf('📩 ' + full.slice(full.indexOf(' ') + 1) + ' 보내기') === 0), t1.bt);
+            /* ★ 82-A 보정(12-03): 창 안 보내기 — 보낼 수 있으면(오늘) 카톡 노랑 · 못 보내면(다른 요일) 종전 회색 */
+            const sb = await p.evaluate(() => { const st = (d) => { currentDay = d; showSharePanel(); const x = [...document.querySelectorAll('#share-content button')].find((e) => /보내기/.test(e.textContent));
+              const r = x ? { bg: getComputedStyle(x).backgroundColor, fg: getComputedStyle(x).color, dis: x.disabled } : null; closeModal('share-modal'); return r; };
+              const d0 = currentDay, other = todayDay() === '월' ? '화' : '월'; const on = st(todayDay()), off = st(other); currentDay = d0; return { on, off }; });
+            ck(`①켬 보내기 노랑(오늘) ${tag}`, sb.on && !sb.on.dis && sb.on.bg === 'rgb(254, 229, 0)' && /rgba?\(0, 0, 0/.test(sb.on.fg), sb);
+            ck(`①켬 보내기 회색(다른 요일) ${tag}`, sb.off && sb.off.dis && sb.off.bg === 'rgb(242, 244, 247)', sb);
             await p.evaluate(() => { window.LIVE_APP_ON = false; renderDrive(); });
             await wait(p, 60);
             const t0 = await p.evaluate(() => { showSharePanel(); const t = document.getElementById('share-modal-title').textContent;
