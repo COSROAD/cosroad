@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">코스로드</string>
+    <string name="live_channel">위치 공유</string>
+    <string name="live_notice">📍 코스로드 위치 공유 중 — 운행이 끝나면 꺼져요</string>
+    <!-- ★ 눈에 띄는 공개(Play 규정) — 권한을 묻기 **전에** 띄운다. 무엇을·왜·언제 끄는지 -->
+    <string name="disclosure_title">위치 정보를 이렇게 써요</string>
+    <string name="disclosure_body">코스로드는 기사님이 운행을 시작하면(「출발 알림 보내기」·「하차」) 이 차의 위치를 모아 보호자·거래처·받는 분에게 보여 줍니다.\n\n· 운행하는 동안에는 화면을 끄거나 다른 앱을 보고 있어도 위치를 보내요 — 그동안 알림줄에 「위치 공유 중」이 떠 있어요.\n· 출근·퇴근을 누를 때 그 자리 위치를 한 번 적어요.\n· 운행이 끝나면(퇴근 · 모든 곳 완료 · 2시간) 자동으로 꺼지고, 위치 기록은 남기지 않아요.\n· 앱이 꺼져 있을 때는 위치를 모으지 않아요.\n\n동의하면 다음 화면에서 위치 권한을 묻습니다.</string>
+    <string name="disclosure_ok">동의하고 계속</string>
+    <string name="disclosure_no">동의 안 함</string>
+    <string name="back_again">한 번 더 누르면 나가요</string>
+    <string name="saved_file">「다운로드」에 저장했어요: %1$s</string>
+    <string name="save_failed">파일을 저장하지 못했어요</string>
+    <string name="no_app">열 수 있는 앱이 없어요</string>
+</resources>

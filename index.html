@@ -721,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 340;
+const APP_VERSION = 341;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -4397,6 +4397,13 @@ function driverGetLoc(){
   });
 }
 
+/* ★★ 77-E: **코스로드 안드로이드 앱 안**인가 — 한 벌.
+   앱은 다리(`window.CosroadNative`)를 늘 붙이고 첫 주소에 `?app=android` 를 단다.
+   주소 꼬리는 로그아웃 새로 받기(v287)에서 빠질 수 있어 **다리가 있으면 그것으로** 본다. */
+function isNativeApp(){
+  try{ if(window.CosroadNative) return true; }catch(e){}
+  try{ return new URLSearchParams(location.search).get('app')==='android'; }catch(e){ return false; }
+}
 function driverLoginErr(msg){
   var el=document.getElementById('login-err');
   if(el){ el.textContent=msg; el.style.display='block'; }
@@ -4428,7 +4435,8 @@ async function loginDriverPin(){
     var j=await r.json();
     if(!j || !j.ok){
       reset();
-      driverLoginErr((j&&j.message)||'로그인하지 못했어요.');
+      /* ★ 77-E: 앱은 저장 칸이 브라우저와 따로라 **처음에 새 기기**로 센다 — 막히면 「기기 풀기」 한 번 */
+      driverLoginErr(((j&&j.message)||'로그인하지 못했어요.') + ((j && j.why==='device' && isNativeApp()) ? ' — 코스로드 앱은 처음에 새 기기로 셉니다. 관리자에게 「📱 기기 풀기」를 한 번 부탁해 주세요.' : ''));
       return;
     }
     /* 서버가 준 custom token 으로 Firebase 로그인 → 그 뒤는 규칙이 기사 권한을 본다 */
@@ -5166,7 +5174,7 @@ function suSignupDone(digits, pw){
         + '② 입금·확인 후 관리자가 승인하면 이용하실 수 있어요.\n'
         + '③ 승인되면 체험 기간과 계약 기간 동안 이용하실 수 있어요.\n\n문의: cosroad@cosroad.com');
   try{ loginAdmin(); }catch(e){}
-  try{ if(typeof showInstallGuide==='function') setTimeout(showInstallGuide, 400); }catch(e){}
+  try{ if(typeof showInstallGuide==='function' && !isNativeApp()) setTimeout(showInstallGuide, 400); }catch(e){}   /* ★ 77-E: 앱 안이면 안 띄움 */
 }
 
 /* ── 비밀번호 변경 (이메일 가입 계정만) ──────────────────────────────────── */
@@ -9228,8 +9236,17 @@ function liveCan(){
   /* currentMode==='driver' — 기사·도우미만. 관리자 화면 운행은 안 올린다(확정 · 관리자 기기가 차에 없을 수 있다) */
   return !!LIVE_APP_ON && currentMode==='driver' && !(typeof isDemoMode==='function' && isDemoMode())
       && !isReadOnlyMode() && okToWriteNow() && viewingToday() && !!driverLockedCarId()
-      && !!(navigator && navigator.geolocation);
+      && (liveNative() || !!(navigator && navigator.geolocation));
 }
+/* ★★ 77-E: 안드로이드 앱이면 위치는 **앱이 올린다**(구글 Fused · 포그라운드 서비스 · 15초) —
+   웹은 서버에서 열쇠를 받아 **다리로 넘기기만** 한다(`watchPosition`·Wake Lock 안 씀).
+   `LIVE_APP_ON=false` 면 위 `liveCan()` 에서 막혀 **둘 다 안 쓴다**. 열쇠는 앱 **메모리에만**(디스크·로그 0). */
+function liveNative(){ try{ return !!(window.CosroadNative && typeof window.CosroadNative.startLive==='function'); }catch(e){ return false; } }
+/* 앱이 알려 오는 끝 — 'denied'(공개 창·권한 거절) · 'stopped'(앱이 스스로 끝냄: 2시간·권한 회수·새로고침) · 'server'(서버가 거절) */
+window.__cosNativeEvent = function(ev){
+  var L = _live; if(!L || !L.native) return;
+  stopLive(ev==='server' ? 'server' : 'native');
+};
 async function liveApi(body, auth){
   var h = { 'Content-Type':'application/json' };
   if(auth){ try{ var u = window._auth && window._auth.currentUser; if(u) h.Authorization = 'Bearer '+(await u.getIdToken()); }catch(e){} }
@@ -9254,10 +9271,15 @@ async function liveStart(leg){
   var L = { org: org, carId: carId, leg: leg, key: r.body.key, runId: r.body.runId, expiresAt: Number(r.body.expiresAt)||0,
             startedAt: Date.now(), watch: null, wake: null, timer: null, last: null, onVis: null };
   _live = L;
-  try{ L.watch = navigator.geolocation.watchPosition(livePos, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:20000 }); }catch(e){}
-  liveWake(L);
-  L.onVis = function(){ if(document.visibilityState==='visible' && _live===L) liveWake(L); };
-  document.addEventListener('visibilitychange', L.onVis);
+  if(liveNative()){
+    L.native = true;
+    try{ window.CosroadNative.startLive(JSON.stringify({ org: L.org, carId: L.carId, leg: L.leg, key: L.key, expiresAt: L.expiresAt })); }catch(e){}
+  } else {
+    try{ L.watch = navigator.geolocation.watchPosition(livePos, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:20000 }); }catch(e){}
+    liveWake(L);
+    L.onVis = function(){ if(document.visibilityState==='visible' && _live===L) liveWake(L); };
+    document.addEventListener('visibilitychange', L.onVis);
+  }
   var left = (L.expiresAt ? L.expiresAt - Date.now() : 2*3600*1000);
   L.timer = setTimeout(function(){ if(_live===L) stopLive('time'); }, Math.max(1000, left));
   try{ renderDrive(); }catch(e){}
@@ -9290,6 +9312,7 @@ function liveEta(){
 function stopLive(why){
   var L = _live; if(!L) return;
   _live = null;
+  if(L.native){ try{ window.CosroadNative.stopLive(); }catch(e){} }   /* ★ 77-E: 앱 서비스 멈춤 · 열쇠 지움 */
   try{ if(L.watch!=null && navigator.geolocation) navigator.geolocation.clearWatch(L.watch); }catch(e){}
   try{ if(L.timer) clearTimeout(L.timer); }catch(e){}
   try{ if(L.wake) L.wake.release(); }catch(e){}
@@ -10970,8 +10993,9 @@ function deleteCourse(i){
 
 // ── 설정 ──
 function renderSettings(){
+  /* ★ 77-E: 「📲 홈 화면에 추가」 카드는 **앱 안이면** 그리지 않는다(이미 앱이다) */
   return`<div class="setting-section">
-    <div class="setting-card" style="background:linear-gradient(135deg,#F4EBFF,#EEF2FF);border:1px solid #E9D7FE;">
+    <div class="setting-card" style="background:linear-gradient(135deg,#F4EBFF,#EEF2FF);border:1px solid #E9D7FE;${isNativeApp()?'display:none;':''}">
       <div class="setting-row" style="align-items:center;justify-content:space-between;">
         <div><div style="font-size:14px;font-weight:800;color:#6941C6;">📲 홈 화면에 추가</div><div style="font-size:12px;color:#7A5AF8;margin-top:2px;">앱처럼 바로 실행하기</div></div>
         <button onclick="showInstallGuide()" style="padding:9px 16px;background:#7C3AED;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">방법 보기</button>

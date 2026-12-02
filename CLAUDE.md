@@ -229,6 +229,17 @@
     · 기사 카드 📞·📞²·💬·곧도착은 `LIVE_APP_ON` 이 켜질 때만 숨긴다(꺼진 동안 그대로).
     · ★ 묶음 헬퍼 둘(`sendenv`·`drvenv`)이 `lib/live-core.js` 를 **괄호 안에 가둬** 붙인다(이름 겹침) · `sendenv` 에 `where`·`limit`·`delete`
       ·창구별 답(`atReply`·`smsReply`)을 더했다 · `S.liveOn` 이면 깃발 켠 판.
+  - **77-E(v341) 기사용 안드로이드 앱** — `android/`(Kotlin · AGP 8.13.2 · Gradle 8.13 Wrapper 체크섬 고정 · compile/target 36 · min 26).
+    화면은 WebView 로 `https://cosroad.com/?app=android` · **위치만 앱**(Fused 15초 · 포그라운드 서비스 type=location).
+    · 다리 `window.CosroadNative`(코스로드 주소에서 연 쪽만 받는다): `startLive(json)`·`stopLive()`·`liveStatus()`·`saveFile`·`print`·`share`·`setScrollUp`
+      · 앱 → 웹 `window.__cosNativeEvent('denied'|'stopped'|'server')`.
+    · 웹은 `liveNative()` 면 `watchPosition`·Wake Lock 대신 **열쇠만 다리로** 넘긴다(`LIVE_APP_ON=false` 면 둘 다 0) ·
+      `isNativeApp()` 한 벌(다리 있음 또는 `?app=android`) — 앱 안이면 「📲 홈 화면에 추가」 숨김 · 403 device 에 「기기 풀기」 한 줄.
+    · ★ 열쇠는 앱 **메모리에만**(`LiveState` · 인텐트·디스크·로그 0) · 올리기 주소는 앱에 **박혀 있다**(웹이 안 보낸다) ·
+      새로 받기·앱 닫기·최근 앱에서 밀기 → 앱이 끄고 서버 stop.
+    · ★ 배경 위치 권한 **없음**(합친 매니페스트로 확인) · 권한을 묻기 **전에** 눈에 띄는 공개 창.
+    · 시험판만 인텐트 값 `startUrl`·`liveApi`(`http://10.0.2.2:`)를 받는다 — 에뮬레이터 측정 도구 `tests/android/device77e.sh` + `mock77e.js`(돌림판 밖).
+    · 서명 열쇠는 사장님만(`android/KEYS.md`) · `.gitignore` 가 `*.jks`·`*.keystore`·`keystore.properties`·`*.apk` 를 막는다.
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
     바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
     Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
@@ -1034,7 +1045,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **114** · 에뮬레이터 **30** · 크롬 **68**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **114** · 에뮬레이터 **30** · 크롬 **69**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

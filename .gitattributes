@@ -11,3 +11,8 @@ tests/** text eol=lf
 #   윈도우에서 새로 clone 하면 작업트리가 CRLF 가 되어 그 파일을 서버로 옮기면
 #   `bash: $'\r': command not found` 로 **아예 안 돈다**. 그래서 못 박아 둔다.
 relay/*.sh text eol=lf
+# ★ 77-E: 안드로이드 Gradle Wrapper — 유닉스용 gradlew 는 LF · 윈도용 gradlew.bat 은 CRLF · wrapper jar 는 이진
+android/gradlew text eol=lf
+android/gradlew.bat text eol=crlf
+android/gradle/wrapper/gradle-wrapper.jar binary
+android/app/src/main/res/drawable-nodpi/*.png binary

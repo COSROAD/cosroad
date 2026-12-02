@@ -1,0 +1,22 @@
+# 빌드 결과물·도구 칸 — 커밋하지 않는다(APK 는 드라이브로)
+/build/
+/app/build/
+/.gradle/
+/local.properties
+/.idea/
+*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# ★ 서명 열쇠 — 저장소·보고·채팅 어디에도 두지 않는다(업로드 키는 사장님만 · KEYS.md)
+*.jks
+*.keystore
+keystore.properties
+
+# 윈도용 Gradle Wrapper 는 커밋한다(저장소 맨 위 .gitignore 의 *.bat 예외)
+!gradlew.bat
