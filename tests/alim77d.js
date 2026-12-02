@@ -2,10 +2,10 @@
 const COS_ROOT = require('path').resolve(__dirname, '..').replace(/\\/g, '/');
 /* 코스로드77-D — 알림톡: 템플릿 8종 글자 · 출발 알림 일괄 발송 · 두 번 구멍 · 출석·하차 새 코드 · 완료 시각
    ① 글자 — 부록 원문(`tests/fixtures/tpl77d.md` = 드라이브 「코스로드77-D_부록_템플릿원문.md」 바이트 그대로)과
-      서버 본문 7 + 앱 하차 UO_4686 두 꼴 + 앱·서버 출석 UO_4685 를 **바이트로** 맞댄다(변수는 부록 예시 값)
+      서버 본문 7 + 앱 하차 UO_4686(77-D2 확정 · 하차 장소 줄 있음) + 앱·서버 출석 UO_4685 를 **바이트로** 맞댄다(변수는 부록 예시 값)
    ② 단추 — 단추 없음 승인(UO_4685·UO_4686·UN_7423·UN_7424)은 늘 없음 · 위치 판은 「실시간 위치 보기」 track 주소
    ③ 일괄 발송(`send-alimtalk mode:'depart'`) — 업종 넷 × 단계 × (처음 · 두 번째 = 이미 받음 · 번호 없음 ·
-      다른 차 = 건너뜀) · 위치 꺼짐 = 위치 없는 판만 · 켜짐(흉내) = 위치 판 · 토큰 실패(동의 없음) → 위치 없는 판 + 까닭
+      다른 차 = 건너뜀) · ★ 77-D2: 위치 꺼짐 = live_off 거절(발송 0) · 켜짐(흉내) = 위치 판 · 토큰 실패(동의 없음) → 위치 없는 판 + 까닭
    ④ 두 번 구멍 — 하원 일괄 뒤 하원 PIN 귀가 = 0 (고치기 전 626e413 재현 = 1)
    ⑤ 출석 기기 = UO_4685 단추 없음 · 앱·서버·허용 목록 같은 코드 · 옛 코드 쓰는 곳 0
    ⑥ 완료 시각 — view `doneAt` = `dropAt`/`delivAt` · 옛 자료(시각 없음) 빈 값
@@ -48,12 +48,13 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   const fill = (t) => Object.keys(V).reduce((s, k) => s.split(k).join(V[k]), t);
   /* 앱 함수 — 소스에서 떠서 돌린다 */
   const grab = (name) => { const a = APP.indexOf('function ' + name + '('); const b = APP.indexOf('\n}\n', a); return APP.slice(a, b + 2); };
-  const appRun = (form) => {
-    const ctx = { UO_4686_FORM: form }; vm.createContext(ctx);
-    vm.runInContext('var UO_4686_FORM=' + JSON.stringify(form) + ';' + grab('buildDropoffMessage') + grab('buildAlimtalkMessage'), ctx);
+  /* ★ 77-D2: UO_4686 꼴 확정(하차 장소 줄 있음) — 꼴 고르기 칸을 지웠다 */
+  const appRun = () => {
+    const ctx = {}; vm.createContext(ctx);
+    vm.runInContext(grab('buildDropoffMessage') + grab('buildAlimtalkMessage'), ctx);
     return ctx;
   };
-  const place = appRun('place'), plain = appRun('plain');
+  const place = appRun();
   const cases = [
     ['UO_4332 학원 귀가(위치)', 0, AT.buildLiveMessage('academy', 'drop', '코스로드학원', '홍길동', '15:05')],
     ['UO_4333 공공 귀가(위치)', 1, AT.buildLiveMessage('public', 'drop', '코스로드학원', '홍길동', '15:05')],
@@ -63,14 +64,14 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
     ['UO_4688 공공 등원 픽업(위치)', 5, AT.buildLiveMessage('public', 'pick', '코스로드학원', '홍길동', '15:05', '행복아파트 정문')],
     ['UO_4686 학원 하차 — 하차 장소 있음(앱)', 6, vm.runInContext('buildDropoffMessage("academy","코스로드학원","홍길동","15:05","OO피아노학원")', place)],
     ['UO_4685 학원 출석(서버)', 7, AT.buildAlimtalkMessage('academy', '코스로드학원', '홍길동', '15:05')],
-    ['UO_4685 학원 출석(앱)', 7, vm.runInContext('buildAlimtalkMessage("academy","코스로드학원","홍길동","15:05")', place)],
-    ['UO_4686 학원 하차 — 하차 장소 없음(앱 · 다른 꼴)', 8, vm.runInContext('buildDropoffMessage("academy","코스로드학원","홍길동","15:05","OO피아노학원")', plain)]
+    ['UO_4685 학원 출석(앱)', 7, vm.runInContext('buildAlimtalkMessage("academy","코스로드학원","홍길동","15:05")', place)]
   ];
   for (const [nm, i, got] of cases) {
     const want = fill(blocks[i].body);
     ck('★ ' + nm + ' — 바이트 같음', got === want ? 'SAME ' + Buffer.byteLength(got) + 'B' : 'DIFF', 'SAME ' + Buffer.byteLength(want) + 'B');
   }
-  ck('앱 UO_4686 기본 꼴 = place(하차 장소 줄 있음 · 사장님 확인 대기)', (APP.match(/^var UO_4686_FORM = '(place|plain)';/m) || [])[1], 'place');
+  ck('★ 77-D2 UO_4686 확정 — 「하차 장소 없음」 꼴과 다르다(그 길 0)', vm.runInContext('buildDropoffMessage("academy","코스로드학원","홍길동","15:05","OO피아노학원")', place) === fill(blocks[8].body), false);
+  ck('★ 77-D2 꼴 고르기 칸(UO_4686_FORM)·plain 갈래 지움', /UO_4686_FORM|'plain'/.test(APP), false);
   ck('공공 하차(UJ_4932)는 종전 그대로(하차 장소 줄 0)', /하차 장소/.test(vm.runInContext('buildDropoffMessage("public","A","B","15:05","X")', place)), false);
 
   /* ═══ ② 단추 ═══ */
@@ -95,7 +96,8 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
     const o = over || {};
     const ORG = biz + '_acme';
     const S = SE.makeState({ now: NOW });
-    S.liveOn = !!o.liveOn;
+    /* ★ 77-D2: 위치 꺼짐이면 일괄 발송 자체를 거절하므로, 발송 흐름은 「켜짐(흉내) + 동의 없음」으로 잰다 */
+    S.liveOn = (o.liveOn !== false);
     S.atReply = o.atReply || { code: 0, message: '성공', info: {} };
     S.smsReply = o.smsReply || { result_code: 1, message: 'success', success_cnt: 1 };
     const MEM = [
@@ -115,6 +117,16 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   }
   const isAt = (x) => /alimtalk/.test(x.url);
   const dep = (S, leg, ids) => SE.call(SE.SRC.alim, S, { mode: 'depart', org: S.ORG, leg: leg, ids: ids || ['1', '2', '3'] }, 'drv');
+  /* ★★ 77-D2: 위치 꺼짐(LIVE_ON=false · 실제 깃발) → live_off · 발송 0 · 표시 0 · 빈도 기록 0 */
+  for (const [biz, leg] of [['academy', 'pick'], ['academy', 'drop'], ['public', 'pick'], ['public', 'drop'], ['logistics', 'depart'], ['delivery', 'depart']]) {
+    const S = seedS(biz, { liveOn: false });
+    const before = JSON.stringify(Object.keys(S.docs).sort());
+    const r = await dep(S, leg);
+    const after = JSON.stringify(Object.keys(S.docs).sort());
+    ck('★ [' + biz + ' · ' + leg + '] 위치 꺼짐 → 403 live_off · 발송 0 · 새 문서 0',
+      r.code + '/' + r.body.code + '/' + S.aligo.length + '/' + (before === after), '403/live_off/0/true');
+  }
+  ck('  서버 맨 앞에서 끊는다(로그인 확인보다 앞)', /async function departBulk[^{]*\{[\s\S]{0,600}?if \(!LV\.LIVE_ON\)[\s\S]{0,300}?whoIsCalling/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
   const flow = [];
   for (const [biz, leg] of [['academy', 'pick'], ['academy', 'drop'], ['public', 'pick'], ['public', 'drop'], ['logistics', 'depart'], ['delivery', 'depart']]) {
     const S = seedS(biz);
@@ -124,12 +136,12 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
     const r2 = await dep(S, leg);
     const n2 = S.aligo.length - n1;
     const wantTpl = (leg === 'drop') ? (biz === 'public' ? 'UN_7424' : 'UN_7423') : '';
-    const okFirst = r1.code === 200 && r1.body.sent === 1 && r1.body.nophone === 1 && r1.body.skipped === 1 && r1.body.live === 0 && r1.body.why === 'off';
+    const okFirst = r1.code === 200 && r1.body.sent === 1 && r1.body.nophone === 1 && r1.body.skipped === 1 && r1.body.live === 0 && r1.body.why === 'consent';
     const okWay = (leg === 'drop') ? (tpl1 === wantTpl && sms1.length === 0 && at1[0].form.get('button_1') === null)
                                    : (at1.length === 0 && sms1.length === 1);
     const okSecond = r2.body.already === 1 && r2.body.sent === 0 && n2 === 0;
     flow.push([biz, leg, (leg === 'drop' ? '알림톡 ' + tpl1 : '문자'), JSON.stringify({ s: r1.body.sent, np: r1.body.nophone, sk: r1.body.skipped }), '두 번째 이미 ' + r2.body.already]);
-    ck('[' + biz + ' · ' + leg + '] 처음 보냄 1 · 번호 없음 1 · 다른 차 1 · 위치 꺼짐(off)', okFirst, true);
+    ck('[' + biz + ' · ' + leg + '] (켜짐·동의 없음) 처음 보냄 1 · 번호 없음 1 · 다른 차 1', okFirst, true);
     ck('  위치 없는 판 — ' + (leg === 'drop' ? '귀가 알림톡 ' + wantTpl + '(단추 없음)' : '문자'), okWay, true);
     ck('  같은 날 두 번째 → 이미 받음 1 · 발송 0', okSecond, true);
     const sms = sms1[0] && sms1[0].form.get('msg');
@@ -242,7 +254,7 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   ck('앱 LIVE_APP_ON = false', /^var LIVE_APP_ON = false;$/m.test(APP), true);
   ck('api/ 12개', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f)).length, 12);
 
-  console.log(NL + '■ 발송 흐름 표(위치 꺼짐)');
+  console.log(NL + '■ 발송 흐름 표(위치 켜짐 흉내 · 동의 없음 = 위치 없는 판)');
   flow.forEach((r) => console.log('  ' + r.join(' | ')));
   console.log(NL + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass : '✔ ' + pass + '/' + pass + ' 전부 통과'));
   console.log('※ 가짜 Firestore·가짜 알리고 — 실서비스 Firestore 0 · 진짜 발송 0 · 키 값 0');

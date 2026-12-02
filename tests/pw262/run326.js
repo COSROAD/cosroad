@@ -182,7 +182,9 @@ const seed = `(function(){
       window.__fetches = []; window.__sms = []; window.__toasts = [];
       const before = JSON.stringify(loadDropoffDone());
       sendDropoffDone(1); sendDropoffSoon(1); sendArrivalSoon(1); sendDeliveryDone(1);
+      LIVE_APP_ON = true;     /* ★ 77-D2: 꺼진 동안은 그 앞에서 멈춘다 — 「오늘만」 문지기를 재려면 켠 흉내 */
       sendDepartNotify();
+      LIVE_APP_ON = false;
       await new Promise((x) => setTimeout(x, 400));
       return { f: window.__fetches.length, s: window.__sms.length,
                toasts: window.__toasts.slice(), same: before === JSON.stringify(loadDropoffDone()) };

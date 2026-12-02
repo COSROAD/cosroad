@@ -67,11 +67,15 @@ async function memberOwnsRcv(A, org, memberId, rcv) {
      ② **하루 한 번** — 하원(drop)은 `leaveSentToday`(하원 PIN 귀가와 **같은 표시**) · 그 밖은 `departSentToday`
      ③ 번호 = 그 «회원» 의 phone·phone2 가운데 **명부 범위**(`orgPhones` 그 차량) 안의 것
      ④ 상한 `rateHit` · ⑤ 위치 토큰(`issueView`) → 위치 판 알림톡(단추 「실시간 위치 보기」)
-     ⑥ 못 붙이면(`LIVE_ON=false` · 동의 없음 …) **위치 없는 판** — 하원 = `UN_7423`·`UN_7424`(→ 실패면 문자) ·
+     ⑥ 못 붙이면(동의 없음 · 차량 없음 … — `LIVE_ON=false` 는 77-D2 부터 **맨 앞에서 거절**) **위치 없는 판** — 하원 = `UN_7423`·`UN_7424`(→ 실패면 문자) ·
         픽업·출발 = **문자**(위치 없는 알림톡 판이 없다 · 사장님 11-30 ④) · 그 까닭을 `why` 로 돌려준다
      ⑦ **정말 나갔을 때만** 하루 한 번 표시를 찍는다(v275 보정1)
    응답: { ok, sent, already, nophone, failed, skipped, live:(위치 판으로 나간 수), why } — 번호·이름 0. */
 async function departBulk(A, req, res, b) {
+  /* ★★ 77-D2(사장님 12-02 09:46): 실시간 위치가 **켜지기 전**(`LIVE_ON=false`)에는 일괄 발송을 **받지 않는다** —
+     로그인·명부·빈도 기록·발송·하루 한 번 표시 **모두 0**(맨 앞에서 끊는다 · Firestore 읽기 0).
+     앱은 그 동안 단추를 그리지 않는다(`LIVE_APP_ON`). 하원 PIN 귀가·출석·하차 알림은 이 길이 아니라 그대로다. */
+  if (!LV.LIVE_ON) return res.status(403).json({ ok: false, result_code: -1, code: 'live_off', message: '출발 알림은 실시간 위치가 켜지면 열려요.' });
   const caller = await whoIsCalling(A, req);
   if (!caller) return fail(res, 401, '로그인이 필요해요. 다시 로그인한 뒤 보내 주세요.');
   const can = await canSendFor(A, caller, String(b.org || ''));

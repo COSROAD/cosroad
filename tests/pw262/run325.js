@@ -225,6 +225,7 @@ const seed = `(function(){
       const ms = loadMembers() || [];
       ms.forEach((m) => { m.on = true; });
       saveMembers();
+      LIVE_APP_ON = true;     /* ★ 77-D2: 위치가 꺼진 동안은 단추를 안 그린다 — 여기는 「켜진 모양」을 잰다(꺼진 모양은 run77d ②) */
       showSharePanel();
       await new Promise((x) => setTimeout(x, 400));
       const box = document.getElementById('share-content');
@@ -258,6 +259,7 @@ const seed = `(function(){
       const btns = Array.from(document.getElementById('share-content').querySelectorAll('button'));
       const on = btns.filter((x) => !x.disabled).map((x) => String(x.textContent || '').trim().slice(0, 16));
       BIZ_DEPART_TEMPLATE_CODES.academy = '';
+      LIVE_APP_ON = false;
       return on;
     });
     say(r2.some((x) => /출발 알림 보내기/.test(x)), '★★ 코드 **한 줄만 채우면 켜진다**', r2.join(','));

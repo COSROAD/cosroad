@@ -2,7 +2,7 @@
 const COS_ROOT = require('path').resolve(__dirname, '../..').replace(/\\/g, '/');
 /* 코스로드77-D(v339) 실제 크롬 — 알림톡 앱 쪽
    ① 기사 카드 📞·📞²·💬·「곧도착」 — 깃발 꺼짐 = 고치기 전(626e413)과 같음 · 켜짐(흉내) = 숨김 · 완료 단추는 그대로 (업종 넷)
-   ② 「🚐 출발 알림 보내기」 — 켜짐 · 확인 창 · 취소면 요청 0 · 50명씩 나눔 · id 만 보냄(번호·본문 0) · 결과 글 · 위치 없이 갔다는 한 줄
+   ② 「🚐 출발 알림 보내기」 — ★ 77-D2: 위치 꺼짐이면 단추 0(업종 넷 × 기사·도우미·관리자) · 켜짐(흉내)이면 확인 창 · 취소면 요청 0 · 50명씩 나눔 · id 만 보냄(번호·본문 0) · 결과 글 · 위치 없이 갔다는 한 줄
    ③ 학원 하차 알림 — UO_4686 · 본문에 그날 하차 장소 · 공공은 종전
    ④ 완료 시각 — 하차·납품 완료가 그 차량 문서에 dropAt·delivAt HH:MM
    ★ 바깥 요청 전부 차단 · 가짜 api · 진짜 발송·실서버 0 */
@@ -146,20 +146,51 @@ const summary = (p, leg) => p.evaluate((leg) => {
   }
 
   /* ═══ ② 출발 알림 보내기 ═══ */
-  console.log('\n② 「🚐 출발 알림 보내기」');
+  /* ★★ 77-D2(사장님 12-02 09:46): 위치가 꺼진 동안(LIVE_APP_ON=false — 지금 깃발)은 단추를 **그리지 않는다** —
+     업종 넷 × 기사·도우미·관리자 화면 전수 · 창 제목 「운행 안내」 · 까닭 상자(「승인 뒤에」) 0 · 남은 길로 불러도 요청 0 */
+  console.log('\n② 「🚐 출발 알림 보내기」 — 위치 꺼짐: 숨김(77-D2) · 켜짐(흉내): 일괄 발송');
+  for (const biz of ['academy', 'public', 'logistics', 'delivery']) {
+    for (const role of ['driver', 'helper', 'admin']) {
+      const p = await boot(b, APP, biz, role === 'admin' ? 'admin' : 'driver');
+      const r = await p.evaluate(async (role) => {
+        if (role === 'helper') window._isHelperAcct = true;
+        window.__n = 0; window.fetch = async () => { window.__n++; return { json: async () => ({}) }; };
+        showSharePanel();
+        const c = document.getElementById('share-content');
+        const btn = Array.from(c.querySelectorAll('button')).filter((x) => /출발 알림 보내기/.test(x.textContent)).length;
+        const title = document.getElementById('share-modal-title').textContent;
+        const txt = c.textContent;
+        sendDepartNotify(true);
+        await new Promise((ok) => setTimeout(ok, 200));
+        return { btn, title, why: /승인 뒤에/.test(txt), note: /실시간 위치가 켜지면/.test(txt), nav: /네이버지도/.test(txt) && /T맵으로/.test(txt), calls: window.__n, flag: LIVE_APP_ON };
+      }, role);
+      say(r.flag === false && r.btn === 0 && r.title === '🚐 운행 안내' && !r.why && r.note && r.nav && r.calls === 0,
+        ('[' + biz + ' · ' + role + '] 꺼짐 → 단추 0 · 「운행 안내」 · 길찾기 그대로 · 요청 0').padEnd(46) + JSON.stringify(r));
+      await p.__ctx.close();
+    }
+  }
+  {
+    /* ★ 77-D2 연관: 택배는 반(코스)이 늘 없어 「📍 공유」가 `course.name` 에서 멈췄다(창이 안 열림) — 고치기 전 재현 */
+    const p = await boot(b, OLD, 'delivery', 'driver');
+    const e = await p.evaluate(() => { try { showSharePanel(); return 'ok'; } catch (x) { return String(x).slice(0, 60); } });
+    say(/TypeError/.test(e), ('[대조 ' + OLD_REF + ' · 택배] 「📍 공유」 → 오류로 창 안 열림(재현)').padEnd(46) + e);
+    await p.__ctx.close();
+  }
   for (const biz of ['academy', 'logistics']) {
     const p = await boot(b, APP, biz, 'driver');
     await p.evaluate(() => {
+      LIVE_APP_ON = true;                      /* 켜짐 흉내 — 단추·흐름은 77-D 그대로 */
       window.__calls = [];
       window._auth = { currentUser: { isAnonymous: false, getIdToken: async () => 'tok' } };
       window.fetch = async (u, init) => {
+        if (!/send-alimtalk/.test(String(u))) return { json: async () => ({ ok: false, why: 'off' }) };   /* 위치 올리기(api/live)는 가짜로 끔 */
         const bd = JSON.parse(init.body); window.__calls.push({ u: String(u), b: bd });
         return { json: async () => ({ ok: true, sent: bd.ids.length - 1, already: 1, nophone: 0, failed: 0, skipped: 0, live: 0, why: 'off' }) };
       };
       window.__alerts = []; window.alert = (m) => window.__alerts.push(String(m));
     });
-    const r0 = await p.evaluate(() => { showSharePanel(); const bt = Array.from(document.querySelectorAll('#share-content button')).find((x) => /출발 알림 보내기/.test(x.textContent)); return { dis: bt ? bt.disabled : null }; });
-    say(r0.dis === false, ('[' + biz + '] 단추 켜짐(승인 코드 채움)').padEnd(46) + JSON.stringify(r0));
+    const r0 = await p.evaluate(() => { showSharePanel(); const bt = Array.from(document.querySelectorAll('#share-content button')).find((x) => /출발 알림 보내기/.test(x.textContent)); return { dis: bt ? bt.disabled : null, title: document.getElementById('share-modal-title').textContent }; });
+    say(r0.dis === false && r0.title === '🚐 출발 알림 보내기', ('[' + biz + '] 켜짐(흉내) → 단추 켜짐 · 제목 「출발 알림 보내기」').padEnd(46) + JSON.stringify(r0));
     /* 취소 */
     await p.evaluate(() => { sendDepartNotify(); });
     const title = await p.evaluate(() => document.querySelector('#confirm-modal div div:nth-child(2)').textContent);
@@ -181,7 +212,7 @@ const summary = (p, leg) => p.evaluate((leg) => {
   /* 오늘이 아닌 요일·둘러보기는 막힘 */
   {
     const p = await boot(b, APP, 'academy', 'driver');
-    const r = await p.evaluate(() => { window.__c = 0; window.fetch = async () => { window.__c++; return { json: async () => ({}) }; }; const keep = currentDay; currentDay = (todayDay() === '월') ? '화' : '월'; sendDepartNotify(true); currentDay = keep; return window.__c; });
+    const r = await p.evaluate(() => { LIVE_APP_ON = true; window.__c = 0; window.fetch = async () => { window.__c++; return { json: async () => ({}) }; }; const keep = currentDay; currentDay = (todayDay() === '월') ? '화' : '월'; sendDepartNotify(true); currentDay = keep; return window.__c; });
     await wait(p, 200);
     say(r === 0, ('오늘이 아닌 요일 → 요청 0').padEnd(46) + r);
     await p.__ctx.close();

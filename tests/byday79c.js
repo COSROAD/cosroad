@@ -245,8 +245,10 @@ console.log(NL + '════ ⑤ 보완 D — 오늘 아닌 요일이면 보�
     'sendDeliveryDone', 'sendDepartNotify'];
   gates.forEach((n) => {
     const b = grab(CODE, n);
+    /* ★ 77-D2: `sendDepartNotify` 는 그 앞에 「위치 꺼짐이면 멈춤」(쪽지 한 줄 + `if(!LIVE_APP_ON)` 한 줄)이 하나 더 있다 —
+       둘 다 **머리**이고 둘 다 요청 0 이다(그 꼴만 받는다 · 다른 줄이 끼면 깨진다) */
     ck(n + ' **첫 줄**에서 막는다',
-      /^function [^\n]*\n\s*if\(notTodayBlocked\(\)\) return;/.test(b), true);
+      /^function [^\n]*\n(?:\s*(?:\/\*[^\n]*\*\/)?\s*if\(!LIVE_APP_ON\)\{[^\n]*return; \}\n)?\s*if\(notTodayBlocked\(\)\) return;/.test(b), true);
   });
   ck('`notTodayBlocked()` 부르는 곳은 **다섯**',
     (CODE.match(/if\(notTodayBlocked\(\)\) return;/g) || []).length, gates.length);
