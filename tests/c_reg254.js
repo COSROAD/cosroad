@@ -123,7 +123,9 @@ console.log('\n════ 1. 화면 HTML 바이트 비교 (업종 4 × 화면 
         if (typeof R.sandbox[fn] !== 'function') return 'NOFN';
         try { return String(R.sandbox[fn]()); } catch (e) { return 'ERR:' + e.message; }
       };
-      const a = call(A), b = norm299(call(B));
+      /* ★ 81-A(v340): 빈 자료가 칸에 「undefined」로 들어가던 것을 고쳤다 — 옛 쪽의 `value="undefined"` 를 빈 값으로,
+         아이콘 칸은 기본 🚐 로 맞춰 견준다(그 두 모양만 · 나머지는 바이트 동일해야 한다 — 위 예외들과 같은 방식) */
+      const a = call(A).replace(/value="undefined"/g, 'value=""').replace(/id="org-icon-input" value=""/g, 'id="org-icon-input" value="🚐"').replace(/위도: undefined \/ 경도: undefined/g, '위도:  / 경도: '), b = norm299(call(B));
       /* v256 보정3: 설정 화면의 회색 글자 한 곳(--gray-300 → --gray-400)만 달라진다 — 그 색은 빼고 견준다 */
       if (a === b || a.split('var(--gray-300)').join('var(--gray-400)') === b) same++;
       else {

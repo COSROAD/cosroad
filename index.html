@@ -721,7 +721,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 339;
+const APP_VERSION = 340;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -3744,6 +3744,7 @@ async function saveStaffEdit(id, _okd){
     obj.hasPin=false;
   }
   var list=loadStaff();
+  cleanRecStr(obj);   /* ★ 81-A */
   var i=list.findIndex(function(s){ return String(s.id)===String(obj.id); });
   if(i>=0) list[i]=obj; else list.push(obj);
   saveStaff(list);
@@ -4887,7 +4888,7 @@ function phoneLoginId(raw){
      031~064·070 ...... 3-3-4 / 3-4-4      0505 ......... 4-3-4 · 050x(12자리) 4-4-4
      15xx·16xx·18xx ... 4-4 (대표번호 8자리) · 그 밖 ... 숫자 그대로 */
 function fmtPhone(raw){
-  var s=String(raw==null?'':raw);
+  var s=vs(raw);   /* ★ 81-A: 옛 "undefined"·"null" 글자도 빈 값 */
   if(/[A-Za-z@가-힣]/.test(s)) return s.trim();          /* 이메일·글자가 섞이면 손대지 않는다 */
   var d=phoneDigits(s);
   if(!d) return '';
@@ -7144,8 +7145,26 @@ function drawMasterPanel(){
    v247까지는 & < > 만 바꿨다. 그러면 속성 자리(value="…" · src="…" 등)에 들어간 값이
    따옴표 하나로 속성을 닫고 onfocus= 같은 것을 끼워 넣을 수 있다(XSS).
    & 를 먼저 바꾸는 순서는 그대로 — 나중에 바꾸면 &amp;quot; 처럼 두 번 escape 된다. */
+/* ★★ 81-A: 자료 칸을 화면·입력 칸에 넣을 때의 **한 벌** — 없는 값(undefined·null·NaN)과
+   예전에 글자로 저장돼 버린 "undefined"·"null"·"NaN" 은 **빈 값**으로 본다(옛 값은 옮기지 않고 읽을 때 비운다).
+   ★ 전에는 `escapeMasterHtml(car.driver)` · 설정 화면 아이콘 칸 · «회원» 메모 칸이 빈 자료에서
+     **「undefined」를 칸에 넣었고, 그대로 저장되어** 글자로 남았다(시연 검수 · 업종 넷). */
+function vs(v){
+  if(v===undefined || v===null) return '';
+  if(typeof v==='number' && isNaN(v)) return '';
+  var s=String(v);
+  return (s==='undefined' || s==='null' || s==='NaN') ? '' : s;
+}
+/* 업체 아이콘 — 비었거나 옛 「undefined」 글자면 기본 🚐(새 업체 기본값과 같다 · `loadOrgSettings` 기본) */
+function orgIconOf(){ return vs(orgSettings && orgSettings.icon) || '🚐'; }
+/* 저장 쪽 — 글자 칸이 "undefined"·"null"·"NaN" 이면 빈 값으로(레코드 안 글자 칸만 · 숫자·참거짓·배열은 그대로) */
+function cleanRecStr(o){
+  if(!o || typeof o!=='object') return o;
+  Object.keys(o).forEach(function(k){ if(typeof o[k]==='string' && vs(o[k])==='' && o[k]!=='') o[k]=''; });
+  return o;
+}
 function escapeMasterHtml(s){
-  return String(s)
+  return vs(s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
@@ -7268,7 +7287,7 @@ var HELP_QA=[
   /* ── v212에서 추가: 앱 전 기능 기준 확장 (각 항목 실코드 대조 완료) ── */
   /* ★ 80-D: 코스 단추 비켜나기·옮기기 */
   {role:'all', keys:['코스단추','단추가가려','가려요','가린다','챗봇옮','단추옮','코스옮기','빼꼼'], t:'코스(도우미) 단추가 가려요 · 옮기고 싶어요',
-   a:'1. 글자를 넣는 동안이나 창이 열려 있으면 코스 단추가 화면 가장자리로 쏙 숨어요(빼꼼) — 다 쓰면 제자리로 돌아와요\n2. 단추 밑에 누를 단추·칸이 있으면 코스가 알아서 빈자리로 비켜요\n3. 원하는 자리가 있으면 단추를 **길게 눌러(0.5초) 끌어** 옮기세요 — 왼쪽·오른쪽 가장자리에 붙어요\n4. 옮긴 자리는 이 기기에 저장돼요 — 앱을 다시 열어도 그 자리에 있어요 (다른 기기에서는 따로 정해요)\n5. 짧게 누르면 종전처럼 코스와 이야기할 수 있어요'},
+   a:'1. 글자를 넣는 동안이나 창이 열려 있으면 코스 단추가 화면 가장자리로 쏙 숨어요(빼꼼) — 다 쓰면 제자리로 돌아와요\n2. 단추 밑에 누를 단추·칸이나 <b>글자</b>가 있으면 코스가 알아서 빈자리로 비켜요 — 빈자리가 없으면 가장자리로 숨어요\n2-1. 코스 둘레의 빈 곳은 그대로 눌려요 — 코스는 <b>동그란 단추만</b> 눌림을 받아요\n2-2. 「코스에게 물어보세요」 이름표는 이 기기에서 <b>처음 세 번</b>만 잠깐(6초) 보이고 접혀요\n3. 원하는 자리가 있으면 단추를 **길게 눌러(0.5초) 끌어** 옮기세요 — 왼쪽·오른쪽 가장자리에 붙어요\n4. 옮긴 자리는 이 기기에 저장돼요 — 앱을 다시 열어도 그 자리에 있어요 (다른 기기에서는 따로 정해요)\n5. 짧게 누르면 종전처럼 코스와 이야기할 수 있어요'},
   /* ★ 80-D: 전화번호 「-」 자동 */
   {role:'admin', keys:['하이픈','전화번호','연락처형식','대시','번호입력','-자동'], t:'전화번호에 「-」 를 넣어야 하나요?',
    a:'1. 숫자만 치면 「-」 가 자동으로 붙어요 — 010-1234-5678 · 02-123-4567 · 031-123-4567 · 1588-1234 · 0505-123-4567\n2. 「010 1234 5678」·「010.1234.5678」·「+82 10…」을 붙여 넣어도 바로잡아요\n3. 중간 숫자를 고치거나 지워도 커서가 끝으로 튀지 않아요\n4. 엑셀로 올릴 때도 숫자만 써도 돼요 — 엑셀이 맨 앞 0 을 지운 번호(1012345678)도 되살려요\n5. 예전에 「-」 없이 넣은 번호도 화면에는 「-」 꼴로 보여요 · 알림톡·문자는 「-」 가 있든 없든 똑같이 가요'},
@@ -7490,24 +7509,33 @@ function cosFaceSvg(size){
 }
 /* 안내 라벨은 이 기기에서 챗을 한 번 열면 다시 안 나옴 (기관 무관 — 기기 기준) */
 var HELPER_SEEN_KEY='cosroad_helper_seen';
+/* ★ 81-A: 이름표를 보여 준 횟수 — **기기 설정**(업체 꼬리 없음 · 로그아웃에도 남는다 · 사람·업체 자료가 아니다) */
+var HELPER_LABEL_N_KEY='cosroad_helper_label_n';
 function ensureHelperBtn(){
   if(document.getElementById('helper-fab')) return;
   /* 데모 투어 버튼(bottom:80px)·운행 하단 바와 안 겹치게 bottom:150px */
   var wrap=document.createElement('div');
   wrap.id='helper-fab-wrap';
-  wrap.style.cssText='position:fixed;right:16px;bottom:150px;z-index:9997;display:flex;flex-direction:column;align-items:center;gap:5px;';
+  /* ★★ 81-A: 틀은 **눌림을 통과**시킨다(pointer-events:none) — 단추(56×56)만 받는다.
+     전에는 틀(112×85)이 단추와 이름표 **사이·둘레 빈 곳까지** 눌림을 먹어 그 밑 단추·칸이 안 눌렸다(시연 검수 표 10자리). */
+  wrap.style.cssText='position:fixed;right:16px;bottom:150px;z-index:9997;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;';
   var b=document.createElement('button');
   b.id='helper-fab';
   b.innerHTML=cosFaceSvg(38);
   /* 그림뿐이라 이름이 안 읽힌다 — 스크린리더·길게 누름에 '코스'가 드러나게 */
   b.setAttribute('aria-label','코스 · 코스로드 도우미에게 물어보기');
   b.title='코스에게 물어보기';
-  b.style.cssText='width:56px;height:56px;border-radius:50%;background:#fff;border:1px solid #FED7AA;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(234,88,12,.35);cursor:pointer;touch-action:none;';
+  b.style.cssText='width:56px;height:56px;border-radius:50%;background:#fff;border:1px solid #FED7AA;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(234,88,12,.35);cursor:pointer;touch-action:none;pointer-events:auto;';
   /* ★ 80-D: 짧게 누르면 종전대로 챗 · **길게 눌러 끌면** 자리 옮기기(끈 뒤의 누름은 챗을 안 연다) */
   b.onclick=function(){ if(_fab.suppressClick){ _fab.suppressClick=false; return; } openHelperChat(); };
   wrap.appendChild(b);
   var seen=''; try{ seen=localStorage.getItem(HELPER_SEEN_KEY)||''; }catch(e){}
-  if(!seen){
+  /* ★ 81-A: 이름표는 **이 기기에서 처음 세 번**만 · 한 번에 **6초** 보이고 접는다(접히면 틀이 단추 크기로 줄어든다).
+     그동안에도 이름표 자리를 「가림」 판정에 넣어, 글자·단추 위에 떠 있지 않게 한다. */
+  var _ln=0; try{ _ln=Number(localStorage.getItem(HELPER_LABEL_N_KEY)||0)||0; }catch(e){}
+  if(!seen && _ln<3){
+    try{ localStorage.setItem(HELPER_LABEL_N_KEY, String(_ln+1)); }catch(e){}
+    setTimeout(function(){ var l=document.getElementById('helper-fab-label'); if(l){ l.style.display='none'; try{ fabCheck(); }catch(e){} } }, 6000);
     var lb=document.createElement('div');
     lb.id='helper-fab-label';
     lb.textContent='코스에게 물어보세요';
@@ -7579,7 +7607,20 @@ function fabInit(wrap, btn){
   window.addEventListener('resize', later);
   document.addEventListener('focusin', later, true);
   document.addEventListener('focusout', later, true);
-  try{ _fab.mo=new MutationObserver(later); _fab.mo.observe(document.body, { childList:true, subtree:true }); }catch(e){}
+  /* ★ 81-A: 탭·창은 **보이기·숨기기(style·class)**로만 바뀌는 일이 많다 — 전에는 자식 바뀜만 들어
+     탭을 옮겨도 다시 보지 않았다. 속성도 듣되 **코스 자신의 바뀜**(틀·단추·이름표·말풍선)은 빼야 한다
+     (가림 판정이 단추 style 을 잠깐 바꾸므로 안 빼면 스스로 계속 불린다). */
+  try{
+    _fab.mo=new MutationObserver(function(recs){
+      for(var i=0;i<recs.length;i++){
+        var t=recs[i].target;
+        if(_fab.wrap && (t===_fab.wrap || _fab.wrap.contains(t))) continue;
+        if(t && t.id==='helper-fab-quip') continue;
+        later(); return;
+      }
+    });
+    _fab.mo.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['style','class'] });
+  }catch(e){}
   setTimeout(fabCheck, 300);
 }
 function _fabPlace(side, bottom, peek){
@@ -7597,30 +7638,60 @@ function _fabPlace(side, bottom, peek){
   w.style.opacity=peek ? '.85' : '';
   var lb=document.getElementById('helper-fab-label'); if(lb) lb.style.visibility=peek?'hidden':'';
 }
-/* 단추 자리 밑에 누를 수 있는 것이 있나 — 단추는 잠깐 「안 보이는 것」으로 친다 */
-function _fabCovers(side, bottom){
-  var w=_fab.wrap; if(!w) return false;
-  /* ★ 묶음(wrap) 안에 첫 안내 글이 함께 있으면 묶음이 넓고 단추는 그 **가운데**·**맨 위**에 놓인다 —
-     실제 묶음 크기(변형 전 offsetWidth·Height)로 단추 자리를 셈한다(처음엔 가장자리라고 셈해 엉뚱한 곳을 쟀다). */
+/* 단추 자리 밑에 누를 수 있는 것이 있나 — 단추는 잠깐 「안 보이는 것」으로 친다
+   ★★ 81-A: 판정을 **틀 전체**(단추 + 보이는 이름표)로 바꿨다 — 80-D 는 단추 아홉 점만 재서, 이름표·둘레가 가린
+   자리를 「0」으로 셌다. 이제 **누를 것**(단추·칸·링크·onclick)뿐 아니라 **글자**도 가리면 「가림」이다
+   (그 자리 글자 조각의 실제 상자와 겹치는지로 본다 · 같은 잣대를 묶음 `run81a.js` 가 쓴다). */
+function _fabRects(side, bottom){
+  var w=_fab.wrap; if(!w) return [];
   var ww=w.offsetWidth||FAB_SIZE, wh=w.offsetHeight||FAB_SIZE;
   var wl=(side==='left') ? FAB_GAP : (window.innerWidth-FAB_GAP-ww);
-  var x0=wl+(ww-FAB_SIZE)/2;
-  var y0=window.innerHeight-bottom-wh;
-  /* 3×3 아홉 점(가장자리 8px 안쪽) — 작은 단추·카드 가장자리도 놓치지 않게 */
-  var pts=[];
-  [8, FAB_SIZE/2, FAB_SIZE-8].forEach(function(dx){ [8, FAB_SIZE/2, FAB_SIZE-8].forEach(function(dy){ pts.push([x0+dx, y0+dy]); }); });
-  var pe=w.style.pointerEvents; w.style.pointerEvents='none';
-  var hit=false;
+  var wt=window.innerHeight-bottom-wh;
+  var bx=wl+(ww-FAB_SIZE)/2;
+  var out=[{ l:bx, t:wt, r:bx+FAB_SIZE, b:wt+FAB_SIZE }];
+  var lb=document.getElementById('helper-fab-label');
+  /* ★ 빼꼼 동안 이름표는 visibility:hidden 이지만 **제자리로 오면 다시 보인다** — 그래서 visibility 는 보지 않는다
+     (보면 빼꼼 상태에서 고른 자리가 「이름표가 글자를 가리는 자리」가 된다 · 묶음이 잡았다) */
+  if(lb && lb.style.display!=='none' && lb.offsetWidth){
+    out.push({ l:wl+lb.offsetLeft, t:wt+lb.offsetTop, r:wl+lb.offsetLeft+lb.offsetWidth, b:wt+lb.offsetTop+lb.offsetHeight });
+  }
+  return out;
+}
+function _fabOver(a, b){ return Math.min(a.r,b.r)-Math.max(a.l,b.l) >= 2 && Math.min(a.b,b.b)-Math.max(a.t,b.t) >= 2; }
+function _fabCovers(side, bottom){
+  var w=_fab.wrap; if(!w) return false;
+  var rects=_fabRects(side, bottom);
+  var bt=_fab.btn, pe=bt ? bt.style.pointerEvents : '';
+  if(bt) bt.style.pointerEvents='none';
+  var hit=false, seen=[];
+  var SEL='button,a[href],input,select,textarea,label,[onclick],[role="button"]';
   try{
-    pts.forEach(function(pt){
+    rects.forEach(function(R){
       if(hit) return;
-      var el=document.elementFromPoint(pt[0], pt[1]);
-      if(!el || w.contains(el)) return;
-      var c=el.closest('button,a[href],input,select,textarea,label,[onclick],[role="button"]');
-      if(c && c!==document.body && !w.contains(c)) hit=true;
+      /* 5×5 점(가장자리 2px 안쪽) — 작은 글자·단추도 놓치지 않게 */
+      for(var ix=0; ix<5 && !hit; ix++) for(var iy=0; iy<5 && !hit; iy++){
+        var x=R.l+2+(R.r-R.l-4)*ix/4, y=R.t+2+(R.b-R.t-4)*iy/4;
+        if(x<0 || y<0 || x>=window.innerWidth || y>=window.innerHeight) continue;
+        var el=document.elementFromPoint(x, y);
+        if(!el || w.contains(el) || seen.indexOf(el)>=0) continue;
+        seen.push(el);
+        var c=el.closest(SEL);
+        if(c && c!==document.body && !w.contains(c)){ hit=true; break; }
+        /* 글자 — 그 요소의 글자 조각 상자가 틀과 겹치나 */
+        for(var k=0; k<el.childNodes.length && !hit; k++){
+          var tn=el.childNodes[k];
+          if(tn.nodeType!==3 || !String(tn.nodeValue||'').trim()) continue;
+          var rg=document.createRange(); rg.selectNodeContents(tn);
+          var rs=rg.getClientRects();
+          for(var q=0; q<rs.length && !hit; q++){
+            var o={ l:rs[q].left, t:rs[q].top, r:rs[q].right, b:rs[q].bottom };
+            rects.forEach(function(R2){ if(!hit && _fabOver(o, R2)) hit=true; });
+          }
+        }
+      }
     });
   }catch(e){}
-  w.style.pointerEvents=pe;
+  if(bt) bt.style.pointerEvents=pe;
   return hit;
 }
 function _fabEditing(){
@@ -7837,7 +7908,7 @@ function initApp(){
   document.getElementById('today-date').textContent=`${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 (${['일','월','화','수','목','금','토'][now.getDay()]})`;
   document.getElementById('org-name-display').textContent=orgSettings.name;
   applyOrgNameFit();
-  document.getElementById('org-icon').textContent=orgSettings.icon;document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgSettings.icon);
+  document.getElementById('org-icon').textContent=orgIconOf();document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgIconOf());   /* ★ 81-A */
   const badge=document.getElementById('mode-badge');
   const header=document.getElementById('main-header');
   /* v259: 배지 글자를 「기사」로 — 앱의 다른 글이 모두 「기사」다(클래스 이름은 그대로) */
@@ -8713,7 +8784,7 @@ function renderDrive(){
     <div class="summary-item"><div class="summary-num">${course?.arrive||'–'}</div><div class="summary-label">도착</div></div>
   </div>`;
 
-  if(car.driver) html+=`<div class="info-box">🚐 ${car.name} · 기사: ${car.driver}${car.licenseVerified?' <span style="background:#ECFDF3;color:#027A48;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;">✓ 면허확인</span>':''}${car.phone?' · 📞 '+car.phone:''}</div>`;
+  if(vs(car.driver)) html+=`<div class="info-box">🚐 ${escapeMasterHtml(car.name)} · 기사: ${escapeMasterHtml(car.driver)}${car.licenseVerified?' <span style="background:#ECFDF3;color:#027A48;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;">✓ 면허확인</span>':''}${car.phone?' · 📞 '+car.phone:''}</div>`;
 
   if(activeSt.length>0){
     html+=`<div class="route-preview"><div class="route-header">📍 ${_logiDrive?'납품 순서':(_drop?'하차 순서':'픽업 순서')} ${optimizedOrder?'<span style="color:var(--success)">✅ 최적화됨</span>':''}${Object.keys(etaMap||{}).length?'':'<span style="font-size:11px;font-weight:600;color:#98A2B3;margin-left:6px;">도착 예정 정보 없음</span>'}</div>`;
@@ -8779,7 +8850,7 @@ function renderDrive(){
         </div>
         <button class="toggle-btn ${s.on?'on':'off'}" onclick="toggleStudent(${mIdx})"></button>
       </div>
-      ${s.note?`<div class="card-note">※ ${s.note}</div>`:''}
+      ${vs(s.note)?`<div class="card-note">※ ${escapeMasterHtml(s.note)}</div>`:''}
       ${etaMap[s.id]?`<div class="card-eta">⏱ ${etaMap[s.id]} 도착예정</div>`:''}
     </div>`;
   });
@@ -10167,7 +10238,7 @@ function renderDashboard(){
   <div class="stat-grid">
     <div class="stat-card" onclick="showDashDetail('all')" style="cursor:pointer;"><div class="stat-num">${total}</div><div class="stat-label">전체 ${T('회원')}</div><div class="stat-sub">${_subInfo}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
     <div class="stat-card" onclick="showDashDetail('today')" style="cursor:pointer;"><div class="stat-num">${todayOn.length}</div><div class="stat-label">오늘(${currentDay}) ${_onWord}</div><div class="stat-sub">${_offWord} ${todayAll.length-todayOn.length}${_unit}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
-    ${cars.map(car=>{const cnt=todayAll.filter(m=>dayCarOf(m,currentDay,'pick')===car.id&&dashOnOf(m)).length;return`<div class="stat-card" onclick="showDashDetail('${car.id}')" style="cursor:pointer;"><div class="stat-num">${cnt}</div><div class="stat-label">${car.name} 오늘</div><div class="stat-sub">${car.driver?'기사: '+car.driver:'기사 미배정'}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>`;}).join('')}
+    ${cars.map(car=>{const cnt=todayAll.filter(m=>dayCarOf(m,currentDay,'pick')===car.id&&dashOnOf(m)).length;return`<div class="stat-card" onclick="showDashDetail('${car.id}')" style="cursor:pointer;"><div class="stat-num">${cnt}</div><div class="stat-label">${car.name} 오늘</div><div class="stat-sub">${vs(car.driver)?'기사: '+escapeMasterHtml(car.driver):'기사 미배정'}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>`;}).join('')}
   </div>
   <div id="dash-detail-panel" style="margin:0 16px 10px;display:none;"></div>
   <div style="padding:0 16px 10px;">
@@ -10304,7 +10375,7 @@ function renderAdminMembers(){
       +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone2))+'</span></div>':'')
       +'</div><div class="days-row">'+dayDots+'</div>'
       +'<span class="car-badge">🚐 '+(car?escapeMasterHtml(car.name):'미배정')+'</span>'
-      +(m.note?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
+      +(vs(m.note)?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
       +'</div>';
   }
   html+='</div>';
@@ -10358,7 +10429,7 @@ function filterAdminMembers(q){
       +(m.phone2?'<div class="info-row"><span class="info-label">연락처2</span><span class="info-val">'+escapeMasterHtml(fmtPhone(m.phone2))+'</span></div>':'')
       +'</div><div class="days-row">'+dayDots+'</div>'
       +'<span class="car-badge">🚐 '+(car?escapeMasterHtml(car.name):'미배정')+'</span>'
-      +(m.note?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
+      +(vs(m.note)?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
       +'</div>';
   });
   if(filtered.length===0) html='<div class="empty-state">검색 결과가 없습니다.</div>';
@@ -10845,11 +10916,11 @@ function renderSchedule(){
     <div class="setting-card">
       ${courses.map((c,i)=>`
       <div class="setting-row" style="flex-wrap:wrap;gap:8px;">
-        <div style="flex:1;min-width:80px;"><div class="setting-row-label">${c.name}</div></div>
+        <div style="flex:1;min-width:80px;"><div class="setting-row-label">${escapeMasterHtml(c.name)}</div></div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input type="time" class="setting-input" value="${c.depart}" oninput="courses[${i}].depart=this.value" placeholder="출발"/>
+          <input type="time" class="setting-input" value="${escapeMasterHtml(c.depart)}" oninput="courses[${i}].depart=this.value" placeholder="출발"/>
           <span style="font-size:12px;color:var(--gray-400);">→</span>
-          <input type="time" class="setting-input" value="${c.arrive}" oninput="courses[${i}].arrive=this.value" placeholder="도착"/>
+          <input type="time" class="setting-input" value="${escapeMasterHtml(c.arrive)}" oninput="courses[${i}].arrive=this.value" placeholder="도착"/>
         </div>
       </div>`).join('')}
     </div>
@@ -10918,22 +10989,22 @@ function renderSettings(){
         </select>
         <div style="font-size:11px;color:#98A2B3;">${getUrlBizGroup()?'🔒 이 주소는 '+(BIZ_LABELS[getBizType()]||'')+' 전용이라 업종이 고정됩니다.':'업종에 따라 화면 용어가 바뀝니다 (회원/출석/수강료 등)'}</div>
         <label class="form-label">상호 (기관명)</label>
-        <input class="form-input" id="org-name" value="${orgSettings.name}" placeholder="${orgNamePh(getBizType())}" style="margin-bottom:0;" oninput="syncDestName(this.value)"/>
+        <input class="form-input" id="org-name" value="${escapeMasterHtml(orgSettings.name)}" placeholder="${orgNamePh(getBizType())}" style="margin-bottom:0;" oninput="syncDestName(this.value)"/>
         <div style="display:flex;gap:8px;width:100%;">
           <div style="flex:1;"><label class="form-label">대표자</label>
-          <input class="form-input" id="org-ceo" value="${orgSettings.ceo||''}" placeholder="예) 홍길동" style="margin-bottom:0;"/></div>
+          <input class="form-input" id="org-ceo" value="${escapeMasterHtml(orgSettings.ceo)}" placeholder="예) 홍길동" style="margin-bottom:0;"/></div>
           <div style="flex:1;"><label class="form-label">사업자등록번호</label>
           <input class="form-input" id="org-bizno" inputmode="numeric" value="${escapeMasterHtml(fmtBizNoView(orgSettings.bizNo||''))}" placeholder="000-00-00000" style="margin-bottom:0;"/></div>
         </div>
         <div style="display:flex;gap:8px;width:100%;">
           <div style="flex:1;"><label class="form-label">업태</label>
-          <input class="form-input" id="org-bizcat" value="${orgSettings.bizCat||''}" placeholder="예) 서비스업" style="margin-bottom:0;"/></div>
+          <input class="form-input" id="org-bizcat" value="${escapeMasterHtml(orgSettings.bizCat)}" placeholder="예) 서비스업" style="margin-bottom:0;"/></div>
           <div style="flex:1;"><label class="form-label">종목</label>
-          <input class="form-input" id="org-bizitem" value="${orgSettings.bizItem||''}" placeholder="예) 교육" style="margin-bottom:0;"/></div>
+          <input class="form-input" id="org-bizitem" value="${escapeMasterHtml(orgSettings.bizItem)}" placeholder="예) 교육" style="margin-bottom:0;"/></div>
         </div>
         <label class="form-label">사업장 주소 (거래명세서 공급자란에 인쇄됩니다)</label>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <input class="form-input" id="org-addr" value="${orgSettings.address||''}" data-sido="${orgSettings.addrSido||''}" data-sigungu="${orgSettings.addrSigungu||''}" oninput="orgAddrTouched()" placeholder="예) 서울시 강남구 테헤란로 123" style="margin-bottom:0;flex:1;"/>
+          <input class="form-input" id="org-addr" value="${escapeMasterHtml(orgSettings.address)}" data-sido="${escapeMasterHtml(orgSettings.addrSido)}" data-sigungu="${escapeMasterHtml(orgSettings.addrSigungu)}" oninput="orgAddrTouched()" placeholder="예) 서울시 강남구 테헤란로 123" style="margin-bottom:0;flex:1;"/>
           <button onclick="searchOrgAddr()" style="padding:8px 12px;background:#1A6BFF;color:white;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📍 검색</button>
         </div>
         <div id="org-addr-result" style="margin-bottom:6px;"></div>
@@ -10942,24 +11013,24 @@ function renderSettings(){
         <label class="form-label">전화번호</label>
         <input class="form-input" id="org-tel" value="${escapeMasterHtml(fmtPhone(orgSettings.tel||''))}" placeholder="02-000-0000" style="margin-bottom:0;"/>
         <label class="form-label">입금 계좌 (거래명세서 인쇄용)</label>
-        <input class="form-input" id="org-bank" value="${orgSettings.bankAccount||''}" placeholder="예) 농협 301-0000-0000-00 예금주: 주식회사 프리존" style="margin-bottom:0;"/>
+        <input class="form-input" id="org-bank" value="${escapeMasterHtml(orgSettings.bankAccount)}" placeholder="예) 농협 301-0000-0000-00 예금주: 주식회사 프리존" style="margin-bottom:0;"/>
         <label class="form-label">도장 이미지 (거래명세서 인쇄용)</label>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
           <label style="flex:1;padding:9px;background:#F3EEFF;color:#7C3AED;border:1px solid #DDD6FE;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;text-align:center;">🖼 도장 업로드<input type="file" accept="image/*" onchange="uploadStamp(event)" style="display:none;"/></label>
           ${orgSettings.stamp?'<img src="'+escapeMasterHtml(orgSettings.stamp)+'" style="width:44px;height:44px;object-fit:contain;border:1px solid #EAECF0;border-radius:8px;"/><button onclick="removeStamp()" style="padding:8px 10px;background:#FEF3F2;color:#F04438;border:1px solid #FECDCA;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">삭제</button>':'<span style="font-size:11px;color:#98A2B3;">미등록</span>'}
         </div>${(getBizType()==='academy'||getBizType()==='public') ? ('<label class=\"form-label\">'+T('하원')+' 알림 보내기</label>'+'<label style=\"display:flex;align-items:center;gap:8px;padding:9px;background:#F9FAFB;border:1px solid #EAECF0;border-radius:8px;font-size:13px;font-weight:700;color:#344054;cursor:pointer;margin-bottom:4px;\">'+'<input type=\"checkbox\" id=\"org-leavenotify\" '+(orgSettings.leaveNotify===true?'checked':'')+' style=\"width:18px;height:18px;\"/>'+'<span>두 번째 PIN(하원)에 보호자에게 <b>귀가 문자</b>를 보냄</span></label>'+'<div style=\"font-size:11px;color:#98A2B3;margin-bottom:10px;line-height:1.5;\">켜면 같은 날 <b>두 번째</b> PIN 을 누를 때(출석 뒤 '+fmtNum(LEAVE_GAP_MIN)+'분 지나야 해요) 보호자에게 귀가 문자가 나가요 — <b>건당 문자 요금</b>이 들어요. 기사가 「하차 완료」를 먼저 눌렀으면 <b>한 번만</b> 나가요.</div>') : ''}
         <label class="form-label">아이콘 (이모지)</label>
-        <input class="form-input" id="org-icon-input" value="${orgSettings.icon}" placeholder="예) 🥋 🏫 🏥" style="margin-bottom:0;"/>
+        <input class="form-input" id="org-icon-input" value="${escapeMasterHtml(orgIconOf())}" placeholder="예) 🥋 🏫 🏥" style="margin-bottom:0;"/>
         <label class="form-label">도착지 이름</label>
-        <input class="form-input" id="dest-name" value="${orgSettings.destName}" placeholder="예) ${getBizType()==='logistics'?'○○유통 창고':getBizType()==='delivery'?'○○택배 터미널':getBizType()==='public'?'○○복지관':'태권도장'}" style="margin-bottom:0;" oninput="this.dataset.touched='1'"/>
+        <input class="form-input" id="dest-name" value="${escapeMasterHtml(orgSettings.destName)}" placeholder="예) ${getBizType()==='logistics'?'○○유통 창고':getBizType()==='delivery'?'○○택배 터미널':getBizType()==='public'?'○○복지관':'태권도장'}" style="margin-bottom:0;" oninput="this.dataset.touched='1'"/>
         <label class="form-label">도착지 주소</label>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <input class="form-input" id="dest-addr" value="${orgSettings.destAddr||''}" placeholder="예) 인천시 남동구 ..." style="margin-bottom:0;flex:1;"/>
+          <input class="form-input" id="dest-addr" value="${escapeMasterHtml(orgSettings.destAddr)}" placeholder="예) 인천시 남동구 ..." style="margin-bottom:0;flex:1;"/>
           <button onclick="searchDestAddr()" style="padding:8px 12px;background:#1A6BFF;color:white;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📍 검색</button>
         </div>
-        <div id="dest-addr-result" style="font-size:11px;color:#12B76A;margin-bottom:6px;display:${orgSettings.destLat?'block':'none'};">✅ 위도: ${orgSettings.destLat} / 경도: ${orgSettings.destLon}</div>
-        <input type="hidden" id="dest-lat" value="${orgSettings.destLat}"/>
-        <input type="hidden" id="dest-lon" value="${orgSettings.destLon}"/>
+        <div id="dest-addr-result" style="font-size:11px;color:#12B76A;margin-bottom:6px;display:${orgSettings.destLat?'block':'none'};">✅ 위도: ${escapeMasterHtml(orgSettings.destLat)} / 경도: ${escapeMasterHtml(orgSettings.destLon)}</div>
+        <input type="hidden" id="dest-lat" value="${escapeMasterHtml(orgSettings.destLat)}"/>
+        <input type="hidden" id="dest-lon" value="${escapeMasterHtml(orgSettings.destLon)}"/>
         <button class="setting-save-btn" style="width:100%;padding:11px;" onclick="saveOrgInfo()">사용자 정보 저장</button>
       </div>
     </div>
@@ -11077,10 +11148,11 @@ function saveOrgInfo(){
   var _leaveOn = _leaveEl ? (_leaveEl.checked === true)
                           : ((orgSettings && orgSettings.leaveNotify) === true);
   orgSettings={name:document.getElementById('org-name').value.trim(),icon:document.getElementById('org-icon-input').value.trim(),bizType:bizTypeVal,destName:document.getElementById('dest-name').value.trim(),destAddr:document.getElementById('dest-addr').value.trim(),destLat:parseFloat(document.getElementById('dest-lat').value),destLon:parseFloat(document.getElementById('dest-lon').value),bizNo:gv('org-bizno'),ceo:gv('org-ceo'),bizCat:gv('org-bizcat'),bizItem:gv('org-bizitem'),address:gv('org-addr'),addrSido:ga('org-addr','data-sido'),addrSigungu:ga('org-addr','data-sigungu'),tel:gv('org-tel'),bankAccount:gv('org-bank'),stamp:_prevStamp,insRates:_prevIns,supportAlert:_prevSup,leaveNotify:_leaveOn};
+  cleanRecStr(orgSettings);   /* ★ 81-A: "undefined"·"null" 글자는 빈 값으로 */
   saveOrgSettings(orgSettings);
   document.getElementById('org-name-display').textContent=orgSettings.name;
   applyOrgNameFit();
-  document.getElementById('org-icon').textContent=orgSettings.icon;document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgSettings.icon);
+  document.getElementById('org-icon').textContent=orgIconOf();document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgIconOf());   /* ★ 81-A */
   showToast('✅ 사용자 정보 저장됐어요! (업종: '+(BIZ_LABELS[orgSettings.bizType]||'학원')+')');
   if(typeof renderAdminNav==='function') renderAdminNav();
 }
@@ -11665,7 +11737,7 @@ function renderMembers(){
       </div>
       <div class="days-row">${DAYS.map(d=>`<div class="day-dot ${m.days.includes(d)?'on':''}">${d}</div>`).join('')}</div>
       <span class="car-badge">🚐 ${car?.name||'미배정'}</span>
-      ${m.note?`<div class="member-note">※ ${m.note}</div>`:''}
+      ${vs(m.note)?`<div class="member-note">※ ${escapeMasterHtml(m.note)}</div>`:''}
     </div>`;
   }).join('');
 }
@@ -11870,9 +11942,9 @@ function fillDriverInfoFromCar(){
   var car=cars.find(function(c){ return c.id===sel.value; });
   if(car){
     var parts=[];
-    if(car.driver) parts.push(car.driver);
-    if(car.phone) parts.push(car.phone);
-    if(car.plate) parts.push(car.plate);
+    if(vs(car.driver)) parts.push(car.driver);
+    if(vs(car.phone)) parts.push(car.phone);
+    if(vs(car.plate)) parts.push(car.plate);
     info.value=parts.join(' · ');
   } else { info.value=''; }
 }
@@ -11909,15 +11981,15 @@ function openEditModal(id){
   populateSelects(m.courseId);
   document.getElementById('modal-title').textContent=T('회원')+' 정보 수정';
   document.getElementById('edit-id').value=id;
-  document.getElementById('m-name').value=m.name;
+  document.getElementById('m-name').value=vs(m.name);
   /* ★ v306(65): 없는 코스를 그대로 넣으면 선택 칸이 `selectedIndex=-1`(빈칸)이 된다 →
      「코스 없음」(빈 값) 칸을 고르게 한다. 저장하면 빈 값이 그대로 남는다(자동 이동 없음). */
   document.getElementById('m-class').value=courseExists(m.courseId)?m.courseId:'';
-  document.getElementById('m-car').value=m.carId;
+  document.getElementById('m-car').value=vs(m.carId);
   var _dc=document.getElementById('m-dropcar'); if(_dc) _dc.value=String(m.carIdDrop||'');   /* v273 */
   document.getElementById('m-phone').value=fmtPhone(m.phone);
   document.getElementById('m-phone2').value=fmtPhone(m.phone2||'');
-  document.getElementById('m-location').value=m.location;
+  document.getElementById('m-location').value=vs(m.location);
   document.getElementById('m-location').setAttribute('data-lat', m.lat||'');
   document.getElementById('m-location').setAttribute('data-lon', m.lon||'');
   var _ar=document.getElementById('member-addr-result'); if(_ar){ _ar.style.display='none'; _ar.innerHTML=''; }
@@ -11930,7 +12002,7 @@ function openEditModal(id){
     _de.setAttribute('data-lon', m.dropLon||'');
     var _dr=document.getElementById('member-drop-result'); if(_dr){ _dr.style.display='none'; _dr.innerHTML=''; }
   }
-  document.getElementById('m-note').value=m.note;
+  document.getElementById('m-note').value=vs(m.note);   /* ★ 81-A: 메모 없는 «회원» 이 「undefined」로 열려 그대로 저장되던 자리 */
   /* ★ v325(79-B): 요일별 설정·「혼자 하차」를 되돌려 넣는다(접힘은 닫힌 채로 시작) */
   var _ad=document.getElementById('m-alonedrop'); if(_ad) _ad.checked=(m.aloneDrop===true);
   bydaySeed(m);
@@ -12071,6 +12143,7 @@ async function saveMember(){
     bydayFields = { byDay:_bd, aloneDrop: !!(_adEl && _adEl.checked) };
   }
   const obj=Object.assign({name,courseId:courseIdVal,carId:document.getElementById('m-car').value,phone:document.getElementById('m-phone').value.trim(),phone2:document.getElementById('m-phone2').value.trim(),location,addrDetail:(document.getElementById('m-addrdetail')?document.getElementById('m-addrdetail').value.trim():''),days,note:document.getElementById('m-note').value.trim(),regfee:regfee,monthly:monthly,driverPhone:driverPhoneRec,lat:locLat,lon:locLon,dropLocation:dropLocation,dropLat:dropLat,dropLon:dropLon}, deliveryFields, bizInfoFields, dropCarFields, bydayFields);
+  cleanRecStr(obj);   /* ★ 81-A: 칸에 남은 "undefined"·"null" 글자는 빈 값으로 저장 */
   /* ★★ v296(60-B4a): PIN 은 **앱 자료에 넣지 않는다** — 서버 해시(`memberPins`)에만 둔다.
      · 새 번호를 적었으면 서버에 맡기고(`setMemberPin`) 앱에는 `hasPin` 한 칸만 남긴다.
      · **비워 두고 저장하면 그대로 둔다**(원문을 되돌려 보여 주지 않으므로 「빈 칸 = 지우기」가 아니다).
@@ -12362,7 +12435,7 @@ function renderAttendance(){
       h+='<button onclick="setAttendance('+m.id+',\'present\')" style="padding:7px 12px;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;background:'+(st==='present'?'#12B76A':'#F2F4F7')+';color:'+(st==='present'?'white':'#475467')+';">✅ '+T('출석')+'</button>';
       h+='<button onclick="setAttendance('+m.id+',\'absent\')" style="padding:7px 12px;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;background:'+(st==='absent'?'#F04438':'#F2F4F7')+';color:'+(st==='absent'?'white':'#475467')+';">❌ '+T('결석')+'</button>';
       h+='</div></div>';
-      if(m.note)h+='<div style="font-size:11px;color:#F79009;margin-top:6px;padding-left:52px;">※ '+escapeMasterHtml(m.note)+'</div>';
+      if(vs(m.note))h+='<div style="font-size:11px;color:#F79009;margin-top:6px;padding-left:52px;">※ '+escapeMasterHtml(m.note)+'</div>';
       h+='</div>';
     }
     h+='</div>';
@@ -15007,7 +15080,7 @@ function filterDriverMembers(q){
       +'</div>'
       +'<div class="days-row">'+dayDots+'</div>'
       +'<span class="car-badge">🚐 '+(car?escapeMasterHtml(car.name):'미배정')+'</span>'
-      +(m.note?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
+      +(vs(m.note)?'<div class="member-note">※ '+escapeMasterHtml(m.note)+'</div>':'')
       +'</div>';
   });
   if(filtered.length===0) html='<div class="empty-state">검색 결과가 없습니다.</div>';
@@ -18095,7 +18168,7 @@ function saveCertificates(arr){
   saveListKey('certificates');     /* v318: 바뀐 이력만(id = 발급번호) */
 }
 
-function _certEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function _certEsc(s){ return vs(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function _certComma(n){ return fmtNum(Number(n)||0); }   /* v301: 셈은 fmtNum 한 벌 */
 
 function _certField(label, id, val, ph){
@@ -20219,6 +20292,7 @@ function saveCarsAndMembers(){
      기사끼리 겹치는지는 서버가 본다(api setDriverPin → 409),
      회원·직원과 겹치는지는 PIN 을 정할 때(setDriverPinAsk) 본다. */
   flushDriverPay();          /* 시급·식대·공제·출퇴근거리를 driverPay 로 올린다 */
+  cars.forEach(cleanRecStr);   /* ★ 81-A: 사람이 「저장」할 때만 — "undefined"·"null" 글자 칸은 빈 값으로 */
   saveCars(cars); saveMembers();
   /* v267 보정1 — 여기에 손으로 베낀 쪽지가 있었다(bottom:80px). showToast 와 모양이 같은데
      따로 적혀 있어, showToast 를 고쳐도 **이 쪽지만 옛 모양으로 남았다**(v267 줄바꿈이 안 들어왔다).
@@ -21240,7 +21314,7 @@ function downloadMembersExcel(){
   if(biz==='logistics'){
     rows=[['거래처명','배정차량','거래처주소','거래처전화','배송요일','사업자등록번호','대표자','업태','종목','계산서이메일','특이사항']];
     members.forEach(function(m){
-      rows.push([m.name,carName(m),fullLoc(m),m.phone||'',(m.days||[]).join(','),fmtBizNoView(m.bizNo||''),m.ceo||'',m.bizCat||'',m.bizItem||'',m.bizEmail||'',m.note||'']);
+      rows.push([m.name,carName(m),fullLoc(m),m.phone||'',(m.days||[]).join(','),fmtBizNoView(m.bizNo||''),m.ceo||'',m.bizCat||'',m.bizItem||'',m.bizEmail||'',vs(m.note)]);
     });
     cols=[{wch:16},{wch:8},{wch:24},{wch:14},{wch:12},{wch:16},{wch:10},{wch:10},{wch:10},{wch:20},{wch:20}];
     sheetName='거래처명단'; fileWord='거래처명단';
@@ -21249,7 +21323,7 @@ function downloadMembersExcel(){
     var courierNames={'04':'CJ대한통운','05':'한진택배','08':'롯데택배','01':'우체국택배','06':'로젠택배'};
     rows=[['배정차량','주문번호','받는분','받는분연락처','배송지주소','배송요일','택배사','송장번호','보내는사람','보내는전화','배송메세지']];
     members.forEach(function(m){
-      rows.push([carName(m),m.ordNo||'',m.name,m.phone||'',fullLoc(m),(m.days||[]).join(','),courierNames[m.courier]||'',m.invoice||'',m.sender||'',m.senderPhone||'',m.note||'']);
+      rows.push([carName(m),m.ordNo||'',m.name,m.phone||'',fullLoc(m),(m.days||[]).join(','),courierNames[m.courier]||'',m.invoice||'',m.sender||'',m.senderPhone||'',vs(m.note)]);
     });
     cols=[{wch:8},{wch:12},{wch:12},{wch:16},{wch:24},{wch:12},{wch:12},{wch:14},{wch:12},{wch:14},{wch:20}];
     sheetName='배송지명단'; fileWord='배송지명단';
@@ -21263,7 +21337,7 @@ function downloadMembersExcel(){
       /* 하차장소는 **기본과 다를 때만** 적는다(가져오기가 「비우면 픽업과 같음」으로 읽는다) */
       var _dl=String(m.dropLocation||'');
       if(_dl===String(m.location||'')) _dl='';
-      rows.push([m.name,course?course.name:'',carName(m),dropCarName(m),fullLoc(m),m.phone||'',m.phone2||'',(m.days||[]).join(','),m.regfee||0,m.monthly||0,m.pin||'',m.note||'',_dl,byDayToText(m)]);
+      rows.push([m.name,course?course.name:'',carName(m),dropCarName(m),fullLoc(m),m.phone||'',m.phone2||'',(m.days||[]).join(','),m.regfee||0,m.monthly||0,m.pin||'',vs(m.note),_dl,byDayToText(m)]);   /* ★ 81-A: 옛 "undefined" 메모는 빈 칸 */
     });
     cols=[{wch:12},{wch:12},{wch:8},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:10},{wch:10},{wch:8},{wch:20},{wch:20},{wch:44}];
     sheetName=T('회원')+'명단'; fileWord=T('회원')+'명단';
@@ -21319,7 +21393,7 @@ function showDashDetail(type){
     /* v326(79-C): **그날 차량** 기준(위 차량 카드의 수와 같아야 한다) */
     var carOn=todayAll.filter(function(m){return dayCarOf(m,currentDay,'pick')===type&&dashOnOf(m);}); var carOff=todayAll.filter(function(m){return dayCarOf(m,currentDay,'pick')===type&&!dashOnOf(m);});
     h+='<div style="font-size:12px;font-weight:700;color:#344054;margin-bottom:10px;">🚐 '+escapeMasterHtml(car.name)+' 오늘 '+_ddOnWord+' 현황</div>';
-    if(car.driver) h+='<div style="font-size:11px;color:#475467;margin-bottom:8px;">기사: '+escapeMasterHtml(car.driver)+(car.phone?' · '+escapeMasterHtml(fmtPhone(car.phone)):'')+'</div>';
+    if(vs(car.driver)) h+='<div style="font-size:11px;color:#475467;margin-bottom:8px;">기사: '+escapeMasterHtml(car.driver)+(vs(car.phone)?' · '+escapeMasterHtml(fmtPhone(car.phone)):'')+'</div>';
     h+='<div style="font-size:11px;font-weight:700;color:#12B76A;margin-bottom:6px;">✅ '+_ddOnWord+' ('+carOn.length+TUnit()+')</div>';
     carOn.forEach(function(m){
       h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:#ECFDF3;border-radius:8px;margin-bottom:4px;"><span style="font-size:13px;font-weight:700;flex:1;">'+escapeMasterHtml(m.name)+'</span><span style="font-size:10px;color:#027A48;">'+fullLoc(m)+'</span></div>';
@@ -23298,7 +23372,7 @@ function searchAddrInto(inputId, resultId, emptyMsg, addrOnly){
   }
 }
 /* 표시용 전체 주소: 기본 주소 + 상세 주소. 좌표·검색에는 쓰지 않는다 */
-function fullLoc(m){ return (m.location||'') + (m.addrDetail ? ' ' + m.addrDetail : ''); }
+function fullLoc(m){ return vs(m.location) + (vs(m.addrDetail) ? ' ' + m.addrDetail : ''); }   /* ★ 81-A: 옛 "undefined" 글자는 빈 값 */
 
 function searchMemberAddr(){ searchAddrInto('m-location','member-addr-result','⚠ 픽업 장소를 입력해주세요'); }
 /* 사업자 주소 — 거래명세서·세금계산서 인쇄용이라 상호가 아니라 '도로명 주소'가 들어가야 합니다 */
