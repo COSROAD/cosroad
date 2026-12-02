@@ -285,7 +285,17 @@ function makeHandler(src, S) {
   if (SG_IMP.test(src)) nsPre += nsOf('lib/send-guard.js', 'SG');
   if (AT_IMP.test(src)) nsPre += nsOf('lib/alimtalk-core.js', 'AT');
   if (SMS_IMP.test(src)) nsPre += nsOf('lib/sms-core.js', 'SMS');
+  /* ★★ 77-D: 하원 PIN 귀가 알림이 위치 토큰을 붙이려고 `lib/live-core.js` 를 `import * as LV` 로 쓴다.
+     같은 이름공간 방법으로 붙이되 ① `nsOf` 가 crypto import 를 지우므로 그 파일이 쓰는 `randomBytes` 를
+     바깥에 하나 받아 둔다(본문 driver-auth 는 그 이름을 안 받는다) ② `S.liveOn` 이면 깃발을 켠 판으로. */
+  const LV_IMP = /^import \* as LV from '\.\.\/lib\/live-core\.js';$/m;
+  if (LV_IMP.test(src)) {
+    let lvNs = nsOf('lib/live-core.js', 'LV');
+    if (S.liveOn) lvNs = lvNs.replace('const LIVE_ON = false;', 'const LIVE_ON = true;');
+    nsPre += "const randomBytes = require('crypto').randomBytes;" + String.fromCharCode(10) + lvNs;
+  }
   const code = perPre + prcPre + nsPre + src
+    .replace(LV_IMP, '/* lib/live-core.js 는 위에 붙였다 */')
     .replace(SG_IMP, '/* lib/send-guard.js 는 위에 붙였다 */')
     .replace(AT_IMP, '/* lib/alimtalk-core.js 는 위에 붙였다 */')
     .replace(SMS_IMP, '/* lib/sms-core.js 는 위에 붙였다 */')

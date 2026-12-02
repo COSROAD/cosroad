@@ -372,7 +372,11 @@ console.log('\n⑬ 글로 확인');
   ck('상한 숫자가 한 곳에 있다', /ORG_PER_DAY\s*=\s*3000/.test(g) && /ORG_PER_MIN\s*=\s*300/.test(g), true);
   ck('  429 문구에 숫자를 박지 않았다', /'오늘 보낼 수 있는 문자 수\(500|1분에 60명/.test(g), false);
   ck('한 요청 50명', /REQ_MAX_RCV\s*=\s*50/.test(g), true);
-  ck('알림톡 템플릿 6개', (g.match(/U[IJ]_\d{4}/g) || []).length, 6);
+  /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
+  const _T = require('./thisref.js');
+  const g266 = _T.srcAt(_T.thisRef(266), 'lib/send-guard.js') || g;
+  ck('알림톡 템플릿 6개 — v266 커밋 글', (g266.match(/U[IJ]_\d{4}/g) || []).length, 6);
+  ck('  (지금은 학원 출석·하차 새 코드 둘을 더해 8 — 77-D)', ((/TPL_ALLOWED = \[[^\]]*\]/.exec(g) || [''])[0].match(/U[IJO]_\d{4}/g) || []).length, 8);
   const sms = fs.readFileSync('' + COS_ROOT + '/api/send-sms.js', 'utf8');
   const alim = fs.readFileSync('' + COS_ROOT + '/api/send-alimtalk.js', 'utf8');
   ck('send-sms 가 화면이 보낸 키를 안 쓴다', /b\.apikey|b\.userid|b\.sender/.test(sms), false);

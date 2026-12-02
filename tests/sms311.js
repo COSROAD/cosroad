@@ -305,14 +305,16 @@ const smsBodyOf = (p) => {
   console.log('\n⑤ 소스 전수 — 알림톡·카톡 글은 그대로 · 규칙 0줄');
   {
     const keep = (src, f) => fnBlock(src, f).join('\n');
+    /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
+    const NEW311 = String(srcAt(thisRef(311), 'index.html') || F('index.html')).split(String.fromCharCode(13)).join('');
     ck('★ 알림톡 승인 글(`buildDropoffMessage`)은 **한 줄도** 안 바뀜',
-      keep(NEW_SRC, 'buildDropoffMessage') === keep(OLD_SRC, 'buildDropoffMessage'), true);
+      keep(NEW311, 'buildDropoffMessage') === keep(OLD_SRC, 'buildDropoffMessage'), true);
     ck('  그 글에 그림 글자가 **그대로 있다**(알림톡은 나온다)',
-      [...new Set(badChars(keep(NEW_SRC, 'buildDropoffMessage')))].join(''), '👤⏰✅');
+      [...new Set(badChars(keep(NEW311, 'buildDropoffMessage')))].join(''), '👤⏰✅');
     ck('★ 카톡 붙여넣기 글(`showSharePanel`)도 그대로',
       /const shareText=`\[\$\{orgSettings\.name\}\] 🚐 /.test(NEW_SRC), true);
     ck('  알림톡 템플릿 코드 목록 그대로',
-      (NEW_SRC.match(/BIZ_(DROPOFF_)?TEMPLATE_CODES\s*=\s*\{[^}]*\}/g) || []).join('')
+      (NEW311.match(/BIZ_(DROPOFF_)?TEMPLATE_CODES\s*=\s*\{[^}]*\}/g) || []).join('')
         === (OLD_SRC.match(/BIZ_(DROPOFF_)?TEMPLATE_CODES\s*=\s*\{[^}]*\}/g) || []).join(''), true);
     ck('★ `api/`·`lib/`·규칙·`storage.rules` 0줄',
       '[' + cp.execSync('git -C ' + COS_ROOT + ' diff --name-only ' + OLD_REF

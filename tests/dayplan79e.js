@@ -396,8 +396,9 @@ console.log(NL + '════ ⑥ 보완 C — 「이 기사 차량 «회원» 
   /* ★ **부르는 곳만** 센다 — 선언 줄(`export async function orgPhones(A, org, carId)`)이
      같은 글자라 함께 잡힌다(처음에 5로 나왔다 · 「0건」은 대조 뒤에만 쓴다는 그 태도).
      그래서 `await` 가 붙은 것만 센다(네 곳 모두 `await` 로 부른다). */
-  ck('  부르는 곳은 **넷**(sms·alimtalk·하원·출석기기)',
-    (all.match(/await (?:SG\.)?orgPhones\(A, org,/g) || []).length, 4);
+  /* ★ 77-D: 출발 알림 일괄 발송(`send-alimtalk departBulk`)이 하나 더 부른다 → 다섯 */
+  ck('  부르는 곳은 **다섯**(sms·alimtalk·일괄 발송·하원·출석기기)',
+    (all.match(/await (?:SG\.)?orgPhones\(A, org,/g) || []).length, 5);
   ck('  (대조) 선언은 한 줄', (all.match(/export async function orgPhones\(/g) || []).length, 1);
   ck('  그 가운데 **기사 범위**를 주는 곳은 둘(sms·alimtalk)',
     (all.match(/orgPhones\(A, org, scope\.carId\)/g) || []).length, 2);

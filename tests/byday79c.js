@@ -323,7 +323,8 @@ console.log(NL + '════ ⑧ 장소를 직접 읽는 곳 0');
   const OLDREF = process.env.COS_SRC_OLD_REF || T.thisRef(325);
   const OLD = LF(T.srcAt(OLDREF));
   const cut = (s) => { const a = s.indexOf('function buildDropoffMessage'); return s.slice(a, s.indexOf(NL + '}', a)); };
-  ck('★ 하차 알림톡 승인 글은 **바이트로 같다**', cut(APP) === cut(OLD), true);
+  /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
+  ck('★ 하차 알림톡 승인 글은 **바이트로 같다** — v326 커밋 글', cut(LF(T.srcAt(T.thisRef(326)) || APP)) === cut(OLD), true);
 }
 
 console.log(NL + '════ ⑨ 좌표 없으면 기관 좌표로 안 바꾸고 드러낸다');

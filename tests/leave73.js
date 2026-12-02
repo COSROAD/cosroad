@@ -284,8 +284,11 @@ console.log('\n════ ④ 하원이 **먼저**면 기사 하차 알림톡�
   const r5 = await SE.call(SE.SRC.alim, S5, body({ memberId: '1', tpl_code: 'UI_7310' }), 'drvTok');
   ck('㉤ 하차 템플릿이 아니면 그대로 나간다', r5.code + '/' + (S5.aligo || []).length, '200/1');
 
-  ck('★ 하차 템플릿은 **둘**(학원 UJ_4933 · 공공 UJ_4932)',
-    /DROPOFF_TPLS = \['UJ_4933', 'UJ_4932'\]/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
+  /* ★ 77-D: 「둘」은 **v319 회차의 약속**이다 — 그 커밋의 글로 잰다(77-D 가 학원 하차 새 코드 UO_4686 을 더했다) */
+  const _T73 = require('./thisref.js');
+  ck('★ 하차 템플릿은 **둘**(학원 UJ_4933 · 공공 UJ_4932) — v319 커밋 글',
+    /DROPOFF_TPLS = \['UJ_4933', 'UJ_4932'\]/.test(LF(_T73.srcAt(_T73.thisRef(319), 'api/send-alimtalk.js') || '')), true);
+  ck('  (지금은 UO_4686 도 같은 판정 — 77-D)', /DROPOFF_TPLS = \['UJ_4933', 'UJ_4932', 'UO_4686'\]/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
 }
 
 console.log('\n════ ⑤ 물류·택배는 **영향 0** · 기간 끝난 업체는 403');

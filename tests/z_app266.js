@@ -55,8 +55,10 @@ console.log('\n① 부르는 길 — 전부 한 곳으로');
   ck('sendMsgApi 가 있다', /async function sendMsgApi\(path, body\)/.test(SRC_NEW), true);
   ck('sendInquirySms 가 있다', /async function sendInquirySms\(body\)/.test(SRC_NEW), true);
   ck('  (대조) 옛 판에는 둘 다 없다', /sendMsgApi|sendInquirySms/.test(OLDC), false);
-  ck('알림장·하차·출석 세 곳이 sendMsgApi 를 쓴다',
-     (NEWC.match(/sendMsgApi\('send-(sms|alimtalk)'/g) || []).length, 3);
+  /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
+  ck('알림장·하차·출석 세 곳이 sendMsgApi 를 쓴다 — v266 커밋 글',
+     (codeOnly(require('./thisref.js').srcAt(require('./thisref.js').thisRef(266), 'index.html') || SRC_NEW).match(/sendMsgApi\('send-(sms|alimtalk)'/g) || []).length, 3);
+  ck('  (지금은 출발 알림 일괄 발송이 하나 더 — 77-D)', (NEWC.match(/sendMsgApi\('send-(sms|alimtalk)'/g) || []).length, 4);
   ck('home.html 도 번호를 안 보낸다', /receiver:'010-3660-3911'/.test(HOME), false);
   ck('  (대조) 옛 판은 번호를 보냈다', /receiver:'010-3660-3911'/.test(HOME_OLD), true);
   ck('home.html 이 mode:\'inquiry\' 로 부른다', /mode:'inquiry'/.test(HOME), true);

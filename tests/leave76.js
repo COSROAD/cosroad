@@ -145,8 +145,10 @@ console.log('════ ⓞ 대조 시험 — **고치기 전**(v320) 글을 �
   /* ★ 옛 판 + **이번 판 lib**(코드가 들어온 상태)으로 돌리면 단추가 붙는다 — 그게 거절 원인이다 */
   const S = st({ attTime: { [KDATE]: { 1: '08:10' } } });
   const r = await call(oldDrv, S, { action: 'kioskCheckin', pin: '1111' }, 'kioskTok', '1.2.3.4');
-  ck('★ 옛 판은 하원 알림톡에 **단추를 붙였다**(거절 원인)',
-    (atBox(S)[0] || {}).hasBtn, true);
+  /* ★ 77-D: lib 가 **템플릿 코드로** 단추를 뺀다(`NO_BUTTON_TPLS` — UN_7423·UN_7424) → 옛 판 + 지금 lib 로는
+     단추가 안 붙는다(그 결함은 v321 커밋 글로 아래에서 본다). */
+  ck('★ (77-D) 옛 판 + 지금 lib — 귀가 코드는 lib 가 단추를 뺀다',
+    (atBox(S)[0] || {}).hasBtn, false);
   ck('  (그때도 하원은 찍혔다)', r.body.leg, 'out');
 
   /* ★ 옛 판은 알리고가 거절해도 **문자로 떨어지지 않았다** */
@@ -159,7 +161,8 @@ console.log('════ ⓞ 대조 시험 — **고치기 전**(v320) 글을 �
 
 console.log(NL + '════ ① 승인 코드 둘');
 {
-  const flat = AT.replace(/\s+/g, ' ');
+  /* ★ 77-D: 「출석 넷 그대로」는 **v321 회차의 약속** — 그 커밋 글로 잰다(77-D 가 학원 출석을 UO_4685 로 바꿨다) */
+  const flat = LF(srcAt(thisRef(321), 'lib/alimtalk-core.js') || AT).replace(/\s+/g, ' ');
   ck('★ academy = `UN_7423`', /TPL_LEAVE_BY_BIZ = \{ academy: 'UN_7423'/.test(flat), true);
   ck('★ public  = `UN_7424`', /public: *'UN_7424' \}/.test(flat), true);
   const tplLeave = fnOf(AT, 'tplLeaveCodeFor');
@@ -194,7 +197,8 @@ console.log(NL + '════ ② 하원 길 단추 **0** (귀가 템플릿은 
   ck('  소스: `noButton: true` 를 주는 자리 **하나**(나머지는 쪽지다)',
     (DRV.match(/noButton: true/g) || []).length, 1);
   ck('  소스: `alimtalkForm` 이 `noButton` 을 본다',
-    /opts\.noButton \? null : buttonFor\(/.test(AT), true);
+    /opts\.noButton \? null : buttonFor\(/.test(LF(srcAt(thisRef(321), 'lib/alimtalk-core.js') || '')), true);
+  ck('  (77-D) 지금은 단추 없는 템플릿 목록도 본다', /NO_BUTTON_TPLS\.indexOf\(/.test(AT), true);
 }
 
 console.log(NL + '════ ③ 출석 길 단추는 **그대로** (출석 템플릿은 단추가 승인돼 있다)');
@@ -203,8 +207,9 @@ console.log(NL + '════ ③ 출석 길 단추는 **그대로** (출석 �
   const r = await kAtt(S);
   ck('★ 등원이다', r.body.leg + '/' + r.body.first, 'in/true');
   ck('★ 출석 알림톡 1건', atBox(S).length, 1);
-  ck('★ 그 몸통에는 `button_1` **있다**(학원 패밀리 링크)', atBox(S)[0].hasBtn, true);
-  ck('  템플릿 코드가 출석 코드다', atBox(S)[0].tpl, 'UI_7310');
+  /* ★ 77-D: 학원 출석은 **UO_4685(패밀리 링크 단추를 뺀 재신청)** — 몸통에 단추가 **없어야** 한다 */
+  ck('★ (77-D) 그 몸통에는 `button_1` **없다**(UO_4685 · 단추 없음 승인)', atBox(S)[0].hasBtn, false);
+  ck('  템플릿 코드가 새 출석 코드다', atBox(S)[0].tpl, 'UO_4685');
   ck('  하원 문자는 0(등원이라 하원 길로 안 간다)', smsBox(S).length, 0);
 
   /* 택배는 단추가 둘(배송조회 + 웹링크) — 그 길도 그대로다 */
@@ -315,8 +320,9 @@ console.log(NL + '════ ⑦ 두 판정 규칙이 **다르다** (섞이지
     && !/function smsOk/.test(AT), true);
   /* 서버가 그 둘을 쓴다 — 응답을 안 보는 자리 **0** */
   /* ★ 쪽지에도 그 이름이 나오므로 **정말 부르는 꼴**로 센다(글자만 세면 주석까지 잡힌다) */
-  ck('★ 서버가 정말 부르는 `AT.atOk(await AT.postAlimtalk` 자리 둘',
-    (DRV.match(/AT\.atOk\(await AT\.postAlimtalk/g) || []).length, 2);
+  /* ★ 77-D: 하원 위치 판(UO_4332·UO_4333) 길이 하나 더 — 셋 모두 응답을 본다 */
+  ck('★ 서버가 정말 부르는 `AT.atOk(await AT.postAlimtalk` 자리 셋(77-D 위치 판 더함)',
+    (DRV.match(/AT\.atOk\(await AT\.postAlimtalk/g) || []).length, 3);
   ck('★ 서버가 정말 부르는 `okSent = SMS.smsOk(r);` 하나',
     (DRV.match(/okSent = SMS\.smsOk\(r\);/g) || []).length, 1);
   ck('★★ 응답을 안 보고 성공으로 치는 자리 **0**',

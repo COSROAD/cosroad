@@ -169,7 +169,8 @@ console.log(NL + '════ ④ 「📍 공유」 고침');
   ck('★ 「문자 보내기」(sendSMS) 0회(코드)', (CODE.match(/\bsendSMS\b/g) || []).length, 0);
   ck('★ 옛 GPS 문구 0회', (APP.match(/실시간 GPS 위치 공유는 GitHub Pages/g) || []).length, 0);
   ck('제목이 「출발 알림 보내기」', /🚐 출발 알림 보내기/.test(body), true);
-  ck('꺼진 단추 — `TPL` 이 비면 꺼진다', /var BIZ_DEPART_TEMPLATE_CODES = \{ academy:'', public:'' \}/.test(CODE), true);
+  /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
+  ck('꺼진 단추 — `TPL` 이 비면 꺼진다 — v325 커밋 글', /var BIZ_DEPART_TEMPLATE_CODES = \{ academy:'', public:'' \}/.test(String(T.srcAt(T.thisRef(325), 'index.html') || '')), true);
   ck('  `departTplCode()` 로 켜고 끈다', /_on=!!departTplCode\(\)/.test(body), true);
   ck('  꺼졌을 때 까닭을 적는다', /승인 뒤에 켜집니다/.test(body), true);
   ck('  「○명」을 천단위로', /fmtNum\(_n\)/.test(body), true);

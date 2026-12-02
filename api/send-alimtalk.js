@@ -13,7 +13,7 @@
 
 import {
   admin, openGate, fail, whoIsCalling, canSendFor, callerCarScope, orgPhones, rateHit,
-  orgLimits, phoneDigits, sha256, TPL_ALLOWED, leaveSentToday
+  orgLimits, phoneDigits, sha256, TPL_ALLOWED, leaveSentToday, markLeaveSent
 } from '../lib/send-guard.js';
 /* ★ v328(79-E): 요일별 설정 한 벌 — **앱 79-B 한 벌과 같은 이름·같은 뜻**.
    여기서 쓰는 것은 `dropNeedsNotify`(혼자 하차 또는 그날 다른 곳 하차)와 `todayDay` 둘이다. */
@@ -22,7 +22,11 @@ import * as DP from '../lib/day-plan.js';
    출석 전용 기기(서버가 보낸다)와 **같은 글·같은 코드**를 쓰기 위한 것이다.
    ★ 앱이 보낸 `message` 가 있으면 **그것을 그대로** 쓴다(글자는 같다 · 배포 직후 옛 앱 호환) —
      없을 때만 여기서 만든다. */
-import { buildAlimtalkMessage, alimtalkForm, postAlimtalk } from '../lib/alimtalk-core.js';
+import { buildAlimtalkMessage, alimtalkForm, postAlimtalk, atOk, tplLiveFor, liveButton, buildLiveMessage,
+         buildDepartSmsText, buildLeaveMessage, buildLeaveSmsText, tplLeaveCodeFor } from '../lib/alimtalk-core.js';
+/* ★★ 77-D: 출발 알림 일괄 발송(`mode:'depart'`) — 위치 토큰 발급·하루 한 번 표시는 `lib/live-core.js` 한 벌 */
+import * as LV from '../lib/live-core.js';
+import { postSms, smsOk } from '../lib/sms-core.js';
 
 /* ★★ v319(73-B): **하차 알림톡은 그날 하원 알림이 이미 갔으면 보내지 않는다.**
    왜 — 패드·출석 기기에서 **두 번째 PIN**(하원)을 누르면 서버가 귀가 알림을 보낸다(73-B).
@@ -35,7 +39,7 @@ import { buildAlimtalkMessage, alimtalkForm, postAlimtalk } from '../lib/alimtal
      **「그날 귀가 알림이 실제로 나갔나」**(`leaveSentToday`) + **「그래도 또 보내야 하나」**
      (`DP.dropNeedsNotify`)다. 까닭은 아래 판정 자리의 쪽지에 적었다.
      그래서 v327 까지 쓰던 `kstDateStr2`·`leftAlready` 는 **없앴다**(부르는 곳 0). */
-const DROPOFF_TPLS = ['UJ_4933', 'UJ_4932'];
+const DROPOFF_TPLS = ['UJ_4933', 'UJ_4932', 'UO_4686'];   /* ★ 77-D: 학원 하차 새 코드 UO_4686 도 같은 판정 */
 /* 그 `memberId` 가 **지금 보내는 그 번호의 주인**인가 — 남의 «회원» id 를 적어 보내
    남의 기록을 들여다보지 못하게 한다(앱은 늘 같은 사람의 id·번호를 함께 보낸다).
    ★ 위 `callerCarScope`·`orgPhones` 가 **번호**를 그 차량 «회원» 로 이미 좁혔으므로,
@@ -55,6 +59,95 @@ async function memberOwnsRcv(A, org, memberId, rcv) {
   } catch (e) { return null; }
 }
 
+/* ══ ★★ 77-D: 출발 알림 일괄 발송 (`mode:'depart'`) ═════════════════════════════════════════════
+   설계: 결과_77B0 E-3 · 지시문 77-D A. 앱이 보내는 것은 **{ org, leg, carId(관리자만), ids:[«회원»id…] }** 뿐 —
+   번호·본문·템플릿은 **서버가 정한다**(번호를 모아 보내지 않는다).
+   한 사람마다 차례로:
+     ① 그 «회원» 이 **오늘(서버 KST) 그 차량** 인가(`dayCarOf` = 부르는 쪽 차량 · 관리자는 고른 차량) — 아니면 건너뜀
+     ② **하루 한 번** — 하원(drop)은 `leaveSentToday`(하원 PIN 귀가와 **같은 표시**) · 그 밖은 `departSentToday`
+     ③ 번호 = 그 «회원» 의 phone·phone2 가운데 **명부 범위**(`orgPhones` 그 차량) 안의 것
+     ④ 상한 `rateHit` · ⑤ 위치 토큰(`issueView`) → 위치 판 알림톡(단추 「실시간 위치 보기」)
+     ⑥ 못 붙이면(`LIVE_ON=false` · 동의 없음 …) **위치 없는 판** — 하원 = `UN_7423`·`UN_7424`(→ 실패면 문자) ·
+        픽업·출발 = **문자**(위치 없는 알림톡 판이 없다 · 사장님 11-30 ④) · 그 까닭을 `why` 로 돌려준다
+     ⑦ **정말 나갔을 때만** 하루 한 번 표시를 찍는다(v275 보정1)
+   응답: { ok, sent, already, nophone, failed, skipped, live:(위치 판으로 나간 수), why } — 번호·이름 0. */
+async function departBulk(A, req, res, b) {
+  const caller = await whoIsCalling(A, req);
+  if (!caller) return fail(res, 401, '로그인이 필요해요. 다시 로그인한 뒤 보내 주세요.');
+  const can = await canSendFor(A, caller, String(b.org || ''));
+  if (!can.ok) return fail(res, can.code, can.message);
+  const org = can.org;
+  const scope = await callerCarScope(A, caller);
+  if (!scope.ok) return fail(res, scope.code, scope.message);
+  const now = Date.now();
+  const info = await LV.orgInfo(A, org, now);
+  const biz = info.biz;
+  const leg = String(b.leg || '');
+  if (!LV.legOk(biz, leg)) return fail(res, 400, '운행 단계가 올바르지 않아요.');
+  let carId = scope.carId;
+  if (!carId) {                                                 /* 관리자 — 그 업체 차량인지 확인 */
+    carId = String(b.carId || '');
+    if (!carId || !(await LV.carName(A, org, carId))) return fail(res, 400, '차량을 찾지 못했어요.');
+  }
+  const ids = Array.isArray(b.ids) ? b.ids.map((x) => String(x)).filter((x) => /^[A-Za-z0-9_.:-]{1,40}$/.test(x)) : [];
+  if (!ids.length) return fail(res, 400, '보낼 사람이 없어요.');
+  if (ids.length > 50) return fail(res, 400, '한 번에 50명까지 보낼 수 있어요.');
+  let list = [];
+  try {
+    const snap = await A.db.collection('orgs').doc(org).collection('data').doc('members').get();
+    list = JSON.parse(String(((snap.exists && snap.data()) || {}).value || '[]'));
+    if (!Array.isArray(list)) list = [];
+  } catch (e) { return fail(res, 500, '회원 명부를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+  const allow = await orgPhones(A, org, carId);
+  if (allow === null) return fail(res, 500, '회원 명부를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  const day = DP.todayDay(now);
+  const dpLeg = (leg === 'drop') ? 'drop' : 'pick';
+  const kst = new Date(now + 9 * 3600 * 1000);
+  const timeStr = String(kst.getUTCHours()).padStart(2, '0') + ':' + String(kst.getUTCMinutes()).padStart(2, '0');
+  const out = { ok: true, sent: 0, already: 0, nophone: 0, failed: 0, skipped: 0, live: 0, why: '' };
+  for (const id of ids) {
+    const m = list.find((x) => x && String(x.id) === id);
+    if (!m || DP.dayCarOf(m, day, dpLeg, biz) !== carId) { out.skipped++; continue; }
+    const already = (leg === 'drop') ? await leaveSentToday(A, org, id) : await LV.departSentToday(A, org, id, now);
+    if (already) { out.already++; continue; }
+    const phones = [m.phone, m.phone2].map(phoneDigits).filter((p, i, a) => /^0\d{8,10}$/.test(p) && allow.has(p) && a.indexOf(p) === i);
+    if (!phones.length) { out.nophone++; continue; }
+    const over = await rateHit(A, 'org.' + sha256(org), orgLimits(), phones.length);
+    if (over) return res.status(200).json(Object.assign(out, { ok: false, message: over }));
+    const iv = await LV.issueView(A, org, m, leg, { now: now, info: info });
+    if (!iv.ok && !out.why) out.why = iv.why || 'error';
+    const place = (leg === 'pick') ? String((DP.dayPlaceOf(m, day, 'pick', biz) || {}).loc || '') : '';
+    let sentAny = false, liveAny = false;
+    for (const rcv of phones) {
+      let ok = false;
+      if (iv.ok) {                                              /* 위치 판 */
+        const form = alimtalkForm({ tplCode: tplLiveFor(biz, leg), receiver: rcv, name: m.name,
+          message: buildLiveMessage(biz, leg, info.orgName, m.name, timeStr, place, m.invoice, m.courier),
+          biz: biz, button: liveButton(iv.token) });
+        try { ok = !!form && atOk(await postAlimtalk(form)); } catch (e) { ok = false; }
+        if (ok) liveAny = true;
+      }
+      if (!ok && leg === 'drop' && tplLeaveCodeFor(biz)) {      /* 위치 없는 귀가 알림톡 */
+        const form = alimtalkForm({ tplCode: tplLeaveCodeFor(biz), receiver: rcv, name: m.name,
+          message: buildLeaveMessage(biz, info.orgName, m.name, timeStr), biz: biz, noButton: true });
+        try { ok = !!form && atOk(await postAlimtalk(form)); } catch (e) { ok = false; }
+      }
+      if (!ok) {                                                /* 문자 */
+        const txt = (leg === 'drop') ? buildLeaveSmsText(biz, info.orgName, m.name, timeStr)
+          : buildDepartSmsText(biz, leg, info.orgName, m.name, timeStr, place, m.invoice, m.courier);
+        try { ok = smsOk(await postSms({ receiver: rcv, msg: txt, title: (leg === 'drop' ? '귀가 알림' : '출발 알림'), msgType: 'LMS' })); }
+        catch (e) { ok = false; }
+      }
+      if (ok) sentAny = true;
+    }
+    if (sentAny) {
+      out.sent++; if (liveAny) out.live++;
+      try { if (leg === 'drop') await markLeaveSent(A, org, id); else await LV.markDepartSent(A, org, id, now); } catch (e) {}
+    } else { out.failed++; console.log('[depart] 출발 알림 실패 (알림톡·문자 둘 다)'); }
+  }
+  return res.status(200).json(out);
+}
+
 export default async function handler(req, res) {
   if (openGate(req, res)) return;
 
@@ -69,6 +162,8 @@ export default async function handler(req, res) {
 
   try {
     const b = req.body || {};
+    /* ★★ 77-D: 「🚐 출발 알림 보내기」 일괄 발송 — 앱은 **«회원» id 목록만** 보낸다(번호·본문·템플릿 0) */
+    if (String(b.mode || '') === 'depart') return await departBulk(A, req, res, b);
     const { tpl_code, name, message, biz, courier, invoice } = b;
 
     const caller = await whoIsCalling(A, req);

@@ -246,8 +246,9 @@ const seed = `(function(){
     say(!r.copy && !r.sms, '★ 「복사」·「문자 보내기」 단추가 없다', r.btnTexts.join(' / '));
     say(!r.gps, '★ 옛 GPS 문구가 없다');
     say(/출발 알림 보내기/.test(r.title), '제목이 「🚐 출발 알림 보내기」', r.title);
-    say(r.disabled.some((x) => /출발 알림 보내기/.test(x)), '★ 보내기 단추가 **꺼져 있다**', r.disabled.join(','));
-    say(r.note, '  꺼진 까닭을 적어 준다');
+    /* ★ 77-D: 승인 코드를 채워 **켜졌다** — 「꺼져 있다」는 v325 의 상태였다(이제 켜진 모양을 본다) */
+    say(!r.disabled.some((x) => /출발 알림 보내기/.test(x)), '★ (77-D) 보내기 단추가 **켜져 있다**', r.disabled.join(',') || '꺼진 것 0');
+    say(!r.note, '  (77-D) 「승인 뒤에 켜집니다」 글 없음');
     say(r.btnTexts.length === 3, '단추는 셋뿐(꺼진 보내기 + 지도 둘)', r.btnTexts.length + '개');
     /* 코드를 채우면 켜지는지 — 그 한 줄만으로 켜져야 한다 */
     const r2 = await p.evaluate(async () => {

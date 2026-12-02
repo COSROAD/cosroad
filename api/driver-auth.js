@@ -28,6 +28,8 @@ import { isAliveUser } from '../lib/period.js';
    문지기 셈(`orgPhones`·`rateHit`·`orgLimits`)은 `lib/send-guard.js` 를 **그대로** 쓰고,
    본문·템플릿·알리고 호출은 `lib/alimtalk-core.js` **한 벌**을 쓴다(두 벌로 적지 않는다). */
 import * as SG from '../lib/send-guard.js';
+/* ★★ 77-D: 하원 PIN 귀가 알림에 **위치 단추**를 붙일 때 토큰을 발급한다(`issueView` 한 벌 · 꺼져 있으면 `off`) */
+import * as LV from '../lib/live-core.js';
 import * as AT from '../lib/alimtalk-core.js';
 /* ★★ v319(73-B): **하원 알림은 서버가 문자로 보낸다** — 출석 전용 기기는 번호를 모르고,
    관리자 판도 **같은 글**이어야 한다. 그림 글자 거르기·알리고 호출은 `lib/sms-core.js` **한 벌**이고
@@ -713,6 +715,10 @@ export default async function handler(req, res) {
       }
     } catch (e) { return 0; }
     if (!on) return 0;                                 /* 꺼져 있으면 **기록만** 하고 끝 */
+    /* ★★ 77-D(두 번 구멍): 그날 귀가 알림이 **이미 나간 아이**면 보내지 않는다 — 하원 일괄 발송(출발 알림
+       보내기 · 하원 단계)이 먼저 가고 아이가 **나중에** 하원 PIN 을 누르면 두 번 갔다(77-B0 E-3).
+       같은 표시(`leaveSent/{org}`)를 일괄 발송도 찍고 여기서도 본다 — **한 벌**. */
+    if (await SG.leaveSentToday(A, org, mr._id)) return 0;
     if (await dropDoneToday(org, mr._dropCar, mr._id)) return 0;   /* 기사 하차가 먼저 갔다 */
     let allow = null;
     try { allow = await SG.orgPhones(A, org, ''); } catch (e) { allow = null; }
@@ -720,6 +726,12 @@ export default async function handler(req, res) {
     const tpl = AT.tplLeaveCodeFor(biz);               /* 승인 전에는 빈 값 → 문자로 간다 */
     const atMsg = AT.buildLeaveMessage(biz, orgName, mr.name, mr.outTime);
     const smsMsg = AT.buildLeaveSmsText(biz, orgName, mr.name, mr.outTime);
+    /* ★★ 77-D: 위치 판(UO_4332·UO_4333 · 단추 「실시간 위치 보기」)을 **먼저** — 토큰을 못 붙이면
+       (`LIVE_ON=false` · 동의 없음 · 그날 차량 없음 …) 종전 귀가(UN_7423·UN_7424 · 단추 없음) → 문자. */
+    let iv = { ok: false };
+    try { iv = await LV.issueView(A, org, mr._m || { id: mr._id, name: mr.name }, 'drop'); } catch (e) { iv = { ok: false }; }
+    const liveTpl = iv.ok ? AT.tplLiveFor(biz, 'drop') : '';
+    const liveMsg = iv.ok ? AT.buildLiveMessage(biz, 'drop', orgName, mr.name, mr.outTime) : '';
     let sent = 0;
     for (const raw of phones) {
       const rcv = SG.phoneDigits(raw);
@@ -728,7 +740,14 @@ export default async function handler(req, res) {
       const over = await SG.rateHit(A, 'org.' + SG.sha256(org), SG.orgLimits(), 1);
       if (over) break;                                 /* 상한에 걸리면 멈춘다(앱과 같다) */
       let okSent = false;
-      if (tpl) {                                       /* 승인 코드가 들어온 뒤 — 알림톡 먼저 */
+      if (liveTpl) {                                   /* ★ 77-D: 위치 판 먼저 */
+        try {
+          const lf = AT.alimtalkForm({ tplCode: liveTpl, receiver: rcv, name: mr.name, message: liveMsg,
+                                       biz: biz, button: AT.liveButton(iv.token) });
+          if (lf) okSent = AT.atOk(await AT.postAlimtalk(lf));
+        } catch (e) { okSent = false; }
+      }
+      if (!okSent && tpl) {                            /* 승인 코드가 들어온 뒤 — 알림톡 먼저 */
         try {
           /* ★★ v321(76): **`noButton:true`** — 귀가 템플릿은 **단추 없음**으로 승인됐다.
              없으면 `buttonFor('academy')` 가 「패밀리 링크 열기」를 붙여 **거절**된다. */
@@ -810,7 +829,8 @@ export default async function handler(req, res) {
          ★★ v321(76): **알리고 응답까지 본다**(하원 길과 **같은 꼴** · `AT.atOk()` 한 벌).
            v320 까지는 던지지만 않으면 `sent++` 라 **거절(`code !== 0`)도 「보냈다」로 셌다** —
            응답의 `notified` 수가 거짓이 되고 기록에도 아무 표시가 없었다.
-         ★ 출석 템플릿(`UI_7310`…)은 **단추가 승인돼 있다** → `noButton` 을 주지 않는다. */
+         ★ 77-D: 학원 출석은 **UO_4685(단추 없음)** — `alimtalkForm` 이 템플릿 코드로 단추를 빼므로
+           여기서 `noButton` 을 따로 주지 않는다(공공·물류·택배 출석 템플릿은 종전 그대로). */
       try {
         if (AT.atOk(await AT.postAlimtalk(form))) sent++;
         else console.log('[kiosk] 출석 알림톡 거절 (알리고 code != 0)');

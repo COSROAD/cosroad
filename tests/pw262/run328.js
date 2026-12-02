@@ -109,7 +109,8 @@ const seed = `(function(){
     say(post.api === 'send-alimtalk', '하차 알림을 서버 창구로 보낸다', String(post.api));
     say(String((post.body || {}).memberId) === '1',
       '★★ `memberId` 를 함께 보낸다(서버 판정의 전제)', String((post.body || {}).memberId));
-    say(/하차 알림|UJ_49/.test(String((post.body || {}).tpl_code || '')) || /UJ_49/.test(String((post.body || {}).tpl_code)),
+    /* ★ 77-D: 학원 하차는 새 코드 UO_4686(단추 없음) */
+    say(/UJ_49|UO_4686/.test(String((post.body || {}).tpl_code || '')),
       '  하차 템플릿 코드로 보낸다', String((post.body || {}).tpl_code));
     say(r.toasts.some((t) => /오늘 이미 .*알림이 갔어요/.test(t)),
       '★★ `skipped:left` → 「**오늘** 이미 하원 알림이 갔어요」', (r.toasts.find((t) => /갔어요/.test(t)) || '').slice(0, 44));

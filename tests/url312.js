@@ -154,8 +154,10 @@ const checkinBody = (p) => {
     };
     ck('★ 알림톡 네 업종 글에 주소 0개', (al(NEW_SRC).match(/https?:\/\//g) || []).length, 0);
     ck('★ 알림톡 글은 **한 줄도** 안 바뀜', al(NEW_SRC) === al(OLD_SRC), true);
-    ck('  하차 알림(승인 글)도 그대로',
-      (NEW_SRC.match(/function buildDropoffMessage\([\s\S]*?\n\}/) || [''])[0]
+    /* ★ 77-D: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(77-D 가 템플릿 코드·하차 글·발송 자리를 바꿨다) */
+    const _N312 = String(require('./thisref.js').srcAt(thisRef(312), 'index.html') || NEW_SRC).replace(/\r\n/g, '\n');
+    ck('  하차 알림(승인 글)도 그대로 — v312 커밋 글',
+      (_N312.match(/function buildDropoffMessage\([\s\S]*?\n\}/) || [''])[0]
         === (OLD_SRC.match(/function buildDropoffMessage\([\s\S]*?\n\}/) || [''])[0], true);
     /* 공유 주소는 토큰만 — 이름이 안 들어간다 */
     /* ★★ v320(코스로드75): 주소 만들기가 **종류를 받는다**(입구가 넷) — 글자는 바뀌었지만

@@ -129,5 +129,6 @@ run dayplan79e.js  node dayplan79e.js
 run imp79g.js      node imp79g.js
 run live77b.mjs    node live77b.mjs
 run live77c.mjs    node live77c.mjs
+run alim77d.js     node alim77d.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 113 · 113 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 114 · 114 · 0)"

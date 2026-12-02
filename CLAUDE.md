@@ -212,6 +212,19 @@
         못 띄우면 글로만 · B-2 에 **`biz`** 한 칸(expired 에는 없음) → 학원 픽업/귀가 · 공공 픽업/귀가 · 물류 납품 · 택배 배송(학원 하원 「귀가」 = 위치 판 템플릿 UO_4332 · 사장님 12-02 01:26).
     · 앱 `LIVE_APP_ON` 한 칸 = 서버 `LIVE_ON`(묶음이 맞댄다) · `liveStart`/`stopLive` 한 벌 · 끝 여섯이 `stopLive`(퇴근·모든 지점 완료
       ·단계 바꿈·`csQueueReset`(로그아웃·도우미 차량 바뀜)·2시간 타이머) · 관리자 운행은 안 올림(권고).
+  - **77-D(v339) 알림톡** — 승인 8종(12-01 · 검수 중 수정 없음 · 글자 기준 = 드라이브 부록 원문 → 저장소 사본 `tests/fixtures/tpl77d.md`,
+    `tests/alim77d.js` 가 **바이트로** 맞댄다):
+    · 학원 출석 **UO_4685** · 학원 하차 **UO_4686**(둘 다 단추 없음 · 옛 UI_7310·UJ_4933 은 `TPL_ALLOWED` 에만 남김 · 앱 쓰는 곳 0) —
+      UO_4686 본문 꼴은 **사장님 확인 대기**라 앱 `UO_4686_FORM`('place' 하차 장소 줄 있음 / 'plain' 없음) 한 칸으로 고른다.
+    · 위치 판 `TPL_LIVE_BY`(픽업 UO_4687·UO_4688 · 귀가 UO_4332·UO_4333 · 출발 UO_4334·UO_4335) — **서버만** 보낸다(앱 목록·허용 목록에 0) ·
+      단추 `liveButton(token)` = 「실시간 위치 보기」 track 주소 · 단추 없음 승인은 `NO_BUTTON_TPLS` 로 **템플릿 코드가** 정한다.
+    · 「🚐 출발 알림 보내기」 = `send-alimtalk mode:'depart'`(`departBulk`) — 앱은 **id 목록만**(50명씩) · 서버가 오늘 그 차·하루 한 번
+      (하원은 `leaveSent` · 그 밖은 `departSent`)·명부 번호·상한·토큰 · 위치가 꺼져 있으면 **위치 없는 판**(귀가 UN_7423·UN_7424 / 픽업·출발 문자).
+    · ★ 두 번 구멍: `leaveNotify` 맨 앞에 `leaveSentToday` — 하원 일괄 뒤 하원 PIN 이 또 보내던 것(626e413 재현).
+    · 완료 시각: carState 에 `delivAt`·`dropAt`(HH:MM · 날짜 칸 옆) → `view doneAt`.
+    · 기사 카드 📞·📞²·💬·곧도착은 `LIVE_APP_ON` 이 켜질 때만 숨긴다(꺼진 동안 그대로).
+    · ★ 묶음 헬퍼 둘(`sendenv`·`drvenv`)이 `lib/live-core.js` 를 **괄호 안에 가둬** 붙인다(이름 겹침) · `sendenv` 에 `where`·`limit`·`delete`
+      ·창구별 답(`atReply`·`smsReply`)을 더했다 · `S.liveOn` 이면 깃발 켠 판.
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
     바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
     Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
@@ -1001,7 +1014,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **113** · 에뮬레이터 **30** · 크롬 **66**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **114** · 에뮬레이터 **30** · 크롬 **67**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

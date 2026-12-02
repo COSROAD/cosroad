@@ -70,11 +70,27 @@ function makeHandler(src, S) {
         docs[path] = (opt && opt.merge) ? Object.assign({}, docs[path] || {}, d) : d;
         bump(path);
       },
-      collection: (sub) => colOf(path + '/' + sub)
+      collection: (sub) => colOf(path + '/' + sub),
+      /* ★ 77-D: `lib/live-core.js`(청소·토큰)가 지운다 */
+      delete: async () => { await tick(); delete docs[path]; bump(path); }
+    };
+  }
+  /* ★ 77-D: `lib/live-core.js` 가 `where('org','==',…)`·`limit()` 로 훑는다 — 그 컬렉션 바로 아래 문서만 */
+  function listOf(prefix, pred) {
+    return {
+      get: async () => {
+        await tick();
+        const rows = Object.keys(docs).filter((p) => p.indexOf(prefix + '/') === 0
+          && p.slice(prefix.length + 1).indexOf('/') < 0 && pred(docs[p]));
+        return { size: rows.length, empty: !rows.length,
+                 forEach: (f) => rows.forEach((p) => f(Object.assign(snapOf(p, p.slice(p.lastIndexOf('/') + 1)), { ref: refOf(p) }))) };
+      }
     };
   }
   function colOf(prefix) {
-    return { doc: (id) => refOf(prefix + '/' + id) };
+    return { doc: (id) => refOf(prefix + '/' + id),
+             where: (f, op, v) => listOf(prefix, (d) => !!d && d[f] === v),
+             limit: () => listOf(prefix, () => true) };
   }
 
   const db = {
@@ -120,6 +136,10 @@ function makeHandler(src, S) {
   const fakeFetch = async (url, opt) => {
     S.aligo.push({ url, form: new URLSearchParams(String((opt && opt.body) || '')) });
     if (S.aligoThrows) throw new Error('network');
+    /* ★ 77-D: 창구마다 **실제 꼴**로 답할 수 있게(drvenv 의 `atReply`·`smsReply` 와 같은 칸) — 주지 않으면 종전 한 값 */
+    const isAt = /alimtalk/.test(String(url));
+    if (isAt && S.atReply) return { json: async () => S.atReply };
+    if (!isAt && S.smsReply) return { json: async () => S.smsReply };
     return { json: async () => S.aligoReply };
   };
 
@@ -190,7 +210,27 @@ function makeHandler(src, S) {
     pre += read('lib/sms-core.js').replace(ALI_IMP, '/* 위에 붙였다 */')
              .replace(/^export /mg, '') + String.fromCharCode(10);
   }
+  /* ★★ 77-D: `api/send-alimtalk.js` 가 실시간 위치 한 벌(`lib/live-core.js`)을 `import * as LV` 로 쓴다
+     (출발 알림 일괄 발송 — 토큰 발급·하루 한 번 표시). **괄호 안에 가둬** 붙인다 — 그 파일에도 `sha256`·`kstDateStr`
+     같은 이름이 있어 send-guard 와 **같은 자리에 풀면 두 번 선언**이 된다(DP 를 가둔 것과 같은 까닭).
+     `isAliveUser`(period)·`DP`(day-plan)는 위에서 이미 붙였다 · `S.liveOn` 이면 깃발을 켠 판으로 돈다. */
+  const LV_IMP = /^import \* as LV from '\.\.\/lib\/live-core\.js';$/m;
+  if (LV_IMP.test(src)) {
+    let lvRaw = read('lib/live-core.js');
+    if (S.liveOn) lvRaw = lvRaw.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;');
+    const lvNames = [];
+    lvRaw.replace(/^export (?:async )?function ([A-Za-z0-9_]+)/mg, (m, n) => { lvNames.push(n); return m; });
+    lvRaw.replace(/^export const ([A-Za-z0-9_]+)/mg, (m, n) => { lvNames.push(n); return m; });
+    pre += 'const LV = (function(){' + String.fromCharCode(10)
+         + lvRaw.replace(/^import \{([^}]*)\} from 'crypto';$/m, "const {$1} = require('crypto');")
+                .replace(/^import \{[^}]*\} from '\.\/period\.js';$/m, '/* lib/period.js 는 위에 붙였다 */')
+                .replace(/^import \* as DP from '\.\/day-plan\.js';$/m, '/* lib/day-plan.js 는 위에 붙였다 */')
+                .replace(/^export /mg, '') + String.fromCharCode(10)
+         + 'return { ' + [...new Set(lvNames)].map((n) => n + ': ' + n).join(', ') + ' };'
+         + String.fromCharCode(10) + '})();' + String.fromCharCode(10);
+  }
   const code = pre + src
+    .replace(LV_IMP, '/* lib/live-core.js 는 위에 붙였다 */')
     .replace(AT_IMP, '/* lib/alimtalk-core.js 는 위에 붙였다 */')
     .replace(SMSC_IMP, '/* lib/sms-core.js 는 위에 붙였다 */')
     .replace(IMP, '/* lib/send-guard.js 는 위에 붙였다 */')
