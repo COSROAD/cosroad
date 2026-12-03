@@ -723,7 +723,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 342;
+const APP_VERSION = 343;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -9519,6 +9519,8 @@ function switchAdminTab(tab){
   currentAdminTab=tab;
   // 알림장 탭 진입 시 작성 임시 상태 초기화
   if(tab==='notice'){ noticeEditId=null; noticeImages=[]; }
+  // ★ 82-B: 거래명세서 탭을 다시 열면 저장 목록 거름(거래처·날짜)을 푼다 — 늘 「전체」에서 시작
+  if(tab==='invoice'){ clientRangeMemberId=''; invListSelDate=null; }
   // 아이콘 모드면 탭 선택 시 그리드를 접어 내용이 가려지지 않게
   if(getAdminNavMode()==='grid'){ setNavCollapsed(true); }
   renderAdminNav();
@@ -13908,7 +13910,7 @@ function renderLogiPayment(cont){
   }
   // 고른 날짜 내역 — 그날 '거래(명세서)' + 그날 '수금(결제)' 을 함께 보여준다.
   // 거래가 없는 날이라도 그날 받은 수금이 있으면 열린다(옛 거래를 뒤늦게 받은 경우).
-  var _selInvs = (logiPaySelDate && calByDate[logiPaySelDate]) || [];
+  var _selInvs = invNewestFirst((logiPaySelDate && calByDate[logiPaySelDate]) || []);   /* ★ 82-B: 같은 날은 만든 시각 최신순 */
   var _selPays = (logiPaySelDate && calPayByDate[logiPaySelDate]) || [];
   if(logiPaySelDate && (_selInvs.length || _selPays.length)){
     h += '<div style="margin-top:14px;">';
@@ -15674,7 +15676,8 @@ function renderInvoice(){
     h += '<button onclick="saveInvoice()" style="width:100%;padding:13px;background:#12B76A;color:white;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;margin-top:12px;">💾 거래명세서 저장</button>';
   }
 
-  var savedAll = loadInvoices();
+  /* ★ 82-B: 거래처 거름은 목록·달력이 **같이** 쓴다 · 차례는 `invNewestFirst` 한 벌 */
+  var savedAll = invClientFilter(loadInvoices());
   var invByDate = {};
   savedAll.forEach(function(iv){
     if(!iv.date) return;
@@ -15682,11 +15685,8 @@ function renderInvoice(){
     if(parseInt(p[0])!==invListYear || parseInt(p[1])!==invListMonth) return;
     (invByDate[iv.date]=invByDate[iv.date]||[]).push(iv);
   });
-  var saved = invListSelDate ? savedAll.filter(function(iv){ return iv.date===invListSelDate; }) : savedAll;
-  // 아래 「거래처별 기간 거래내역 PDF」에서 거래처를 고르면 저장된 명세서 목록도 그 거래처만 본다
-  if(clientRangeMemberId){
-    saved = saved.filter(function(iv){ return String(iv.memberId)===String(clientRangeMemberId); });
-  }
+  // 아래 「거래처별 기간 거래내역」에서 거래처를 고르면 저장된 명세서 목록(·달력)도 그 거래처만 본다 — 사람이 고를 때만(82-B)
+  var saved = invNewestFirst(invListSelDate ? savedAll.filter(function(iv){ return iv.date===invListSelDate; }) : savedAll);
   // 전체 총 미수 — 고른 거래처의 **전체** 명세를 상계(netUnpaid). 기간과 무관하다.
   var _rangeNb = null, _rangeName = '';
   if(clientRangeMemberId){
@@ -15697,7 +15697,7 @@ function renderInvoice(){
     }));
   }
   h += '<div style="margin-top:20px;">';
-  var _ilBar = invListSelDate ? (invListSelDate+' 선택됨') : '날짜로 보기';
+  var _ilBar = (invListSelDate ? (invListSelDate+' 선택됨') : '날짜로 보기') + (clientRangeMemberId ? ' · '+escapeMasterHtml(_rangeName)+' 것만' : ' · 전체 거래처');
   h += '<div onclick="invListToggleCal()" style="display:flex;justify-content:space-between;align-items:center;background:white;border:1px solid #EAECF0;border-radius:10px;padding:11px 14px;cursor:pointer;margin-bottom:10px;">';
   h += '<span style="font-size:13px;font-weight:700;color:#344054;">📅 '+_ilBar+'</span>';
   h += '<span style="font-size:12px;color:#98A2B3;">'+(invListCalOpen?'▲ 닫기':'▼ 달력 열기')+'</span>';
@@ -15710,7 +15710,8 @@ function renderInvoice(){
   }
   // ── 기간별 거래내역 PDF 출력 박스 ──
   var _curYm = invListYear + '-' + String(invListMonth).padStart(2,'0');
-  if(!clientRangeMemberId && invoiceSelMember) clientRangeMemberId = String(invoiceSelMember);
+  /* ★ 82-B: 위 작성 칸의 거래처를 아래 거름으로 **저절로 옮기던 줄을 없앴다** — 한 번 고르면 목록이 몰래 한 거래처로
+     걸려 저장·새로 쓰기 뒤에도 안 풀렸다. 거름은 사람이 아래 「거래처」를 고를 때만 걸린다. */
   if(!clientRangeStart) clientRangeStart = _curYm;
   if(!clientRangeEnd) clientRangeEnd = _curYm;
   h += '<div style="background:#F9F5FF;border:1px solid #E9D7FE;border-radius:12px;padding:14px;margin-bottom:14px;">';
@@ -15760,8 +15761,15 @@ function renderInvoice(){
     h += '<span style="font-size:11px;font-weight:700;color:'+(_rangeNb.net<0?'#1849A9':'#B42318')+';background:'+(_rangeNb.net<0?'#EFF8FF':'#FEF3F2')+';border-radius:7px;padding:4px 8px;">전체 총 미수 '+_rangeNb.net.toLocaleString()+'원</span>';
   }
   h += '</div>';
-  if(clientRangeMemberId){
-    h += '<div style="text-align:center;margin-bottom:8px;"><span onclick="setClientRangeMember(\'\')" style="font-size:11px;color:#7C3AED;cursor:pointer;font-weight:700;">전체 거래처 보기 ↺</span></div>';
+  /* ★ 82-B: 거름이 걸려 있으면 목록 머리에 **크게 한 줄** — 「12월 3일 · (주) 트라고 · 3건 · 전체 보기 ↺」 */
+  if(clientRangeMemberId || invListSelDate){
+    var _fp = [];
+    if(invListSelDate){ var _dp = invListSelDate.split('-'); _fp.push(parseInt(_dp[1],10)+'월 '+parseInt(_dp[2],10)+'일'); }
+    if(clientRangeMemberId) _fp.push(escapeMasterHtml(_rangeName || '고른 거래처'));
+    _fp.push(fmtNum(saved.length)+'건');
+    h += '<div id="inv-filter-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#F4EBFF;border:1.5px solid #D9C7FB;border-radius:10px;padding:10px 12px;margin-bottom:10px;">'
+      + '<span style="font-size:13px;font-weight:800;color:#6941C6;min-width:0;">🔎 '+_fp.join(' · ')+' 만 보는 중</span>'
+      + '<button type="button" onclick="invFilterReset()" style="flex-shrink:0;padding:6px 10px;background:white;color:#6941C6;border:1px solid #D9C7FB;border-radius:7px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">전체 보기 ↺</button></div>';
   }
   if(saved.length===0){
   } else {
@@ -16195,6 +16203,25 @@ function uploadProductExcel(ev){
 function loadInvoices(){
   try{ return JSON.parse(localStorage.getItem('tkd_invoices')||'[]'); }catch(e){ return []; }
 }
+/* ══ ★★ 82-B: 보여 주는 차례는 「날짜 최신순 · 같은 날은 만든 시각 최신순」 한 벌 (사장님 12-03 10:16) ══
+   왜 — 저장 배열 차례를 그대로 그렸다. 화면 저장은 `unshift`(맨 앞)이지만 v318(72-D) 뒤 서버 얹기 `idApply` 는
+   「내가 새로 만든 것」을 **맨 뒤에** 붙이고, 메아리·동기화가 그 서버 차례를 폰에 다시 쓴다 →
+   11-14 뒤에 만든 명세서가 54건 목록의 **맨 아래**로 내려가 「11-07 뒤로 안 보였다」(달력은 날짜로 묶어 보여서 멀쩡).
+   ★ 저장 차례(`idApply`)는 **안 바꾼다** — 모든 목록 키·서버 자료가 같이 쓰는 셈이라, 고치는 자리는 **보여 주는 쪽**이다.
+   ★ 배열을 고치지 않고 **사본**을 정렬한다(저장 함수에 넘기는 배열은 그대로). */
+function invNewestFirst(list){
+  return (Array.isArray(list) ? list : []).slice().sort(function(a, b){
+    var da = String((a && a.date) || ''), db = String((b && b.date) || '');
+    if(da !== db) return da < db ? 1 : -1;
+    return (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0);
+  });
+}
+/* 거래처 거름 한 벌 — 목록·달력이 **같은 거름**을 쓴다(전에는 목록만 걸러 달력과 어긋났다) */
+function invClientFilter(list){
+  if(!clientRangeMemberId) return list;
+  return list.filter(function(iv){ return String(iv.memberId) === String(clientRangeMemberId); });
+}
+function invFilterReset(){ clientRangeMemberId = ''; invListSelDate = null; renderInvoice(); }
 function saveInvoicesList(list){
   localStorage.setItem('tkd_invoices', JSON.stringify(list));
   saveListKey('invoices');         /* v318: 바뀐 명세서만(id = 'inv_…') */
@@ -18436,6 +18463,13 @@ function renderCertHistory(){
   var certs = loadCertificates();
   if(!certs.length){ box.innerHTML = '<div style="font-size:12px;color:#98A2B3;text-align:center;padding:8px;">발급 이력이 없어요.</div>'; return; }
   var h = '<div style="font-size:12px;font-weight:700;color:#475467;margin-bottom:6px;">발급 이력 ('+certs.length+')</div>';
+  /* ★ 82-B: 발급일 최신순 — 화면 저장은 `unshift`(맨 앞)인데 서버 얹기(`idApply`)는 새 것을 맨 뒤에 붙여
+     메아리 뒤 새 이력이 아래로 내려갔다(거래명세서와 같은 꼴). 같은 날은 배열 뒤쪽(서버 차례상 나중)이 위. */
+  certs = certs.map(function(c, i){ return { c:c, i:i }; }).sort(function(a, b){
+    var da = String(a.c.issuedAt||''), db = String(b.c.issuedAt||'');
+    if(da !== db) return da < db ? 1 : -1;
+    return b.i - a.i;
+  }).map(function(x){ return x.c; });
   certs.forEach(function(c){
     h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px;border:1px solid #EAECF0;border-radius:8px;margin-bottom:6px;">';
     h += '<div style="min-width:0;"><div style="font-size:13px;font-weight:700;color:#1D2939;">'+_certEsc(c.memberName)+' · '+c.year+'년</div>'
