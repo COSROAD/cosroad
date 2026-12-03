@@ -78,6 +78,7 @@ console.log('════ ① 「돈」 판정 단위');
   ck('살림 — 교육생 모집 + 수당', M('직업훈련 교육생 모집(훈련수당 지급)'), true);
   ck('살림 — 채용 + 인건비', M('청년 채용 인건비 지원사업'), true);
   ck('살림 — 행사 + 보조금', M('지역축제 행사 보조금 공모'), true);
+  ck('살림 — 박람회 + 참가경비 지원(실제 공고 꼴)', M('2026년 2차 중소기업 박람회 참가경비 지원사업 공고'), true);
   ck('★ 빼기 말 + 돈 말이 개요에만 → 뺀다', M('2026 지원사업 설명회 개최', { desc: '보조금 사업 안내' }), false);
   /* 꼬리표 */
   const K = (t, d) => NEW.moneyInfo({ title: t, field: '', desc: d || '', tags: '' });
@@ -141,11 +142,15 @@ BIZ.forEach((b) => {
 const EXW = ['설명회', '박람회', '교육생', '공모전', '채용', '세미나', '포럼'];
 const leak = Object.keys(allKept).filter((t) => EXW.some((w) => t.indexOf(w) >= 0) && !NEW.moneyInfo({ title: t }).money);
 ck('★ 설명회·박람회·교육생·공모전·채용 등(제목에 돈 말 없음) 남은 것 0', leak.length, 0);
-/* 대조 — 고치기 전에는 그런 공고가 남았다 */
+/* 대조 — 고치기 전에는 「돈 판정을 못 넘는」 공고가 업종 목록에 남아 있었다(설명회·모집·인증·직불제 등)
+   ★ 처음에는 「빼기 말 + 제목에 돈 말 없음」만 셌는데, 그런 공고가 실제 120건에 1건(광양 「박람회 참가경비 지원」)뿐이었고
+     그것은 사실 **돈 공고**라 「경비 지원」을 돈 말에 더했다 → 그 셈이 0이 되어 대조가 사라졌다. 그래서 더 넓은 꼴로 센다. */
 const leakOld = [];
 BIZ.forEach((b) => OLD.finalize(ITEMS.map((x) => Object.assign({}, x)), b, '', null).forEach((x) => {
-  if (EXW.some((w) => x.title.indexOf(w) >= 0) && !NEW.moneyInfo({ title: x.title }).money && leakOld.indexOf(x.title) < 0) leakOld.push(x.title); }));
-ck('(대조) 고치기 전에는 그런 공고가 남아 있었다(1건 이상)', leakOld.length > 0, true);
+  const full = ITEMS.find((i) => i.id === x.id);
+  if (!NEW.isMoneySupport(full) && leakOld.indexOf(x.title) < 0) leakOld.push(x.title); }));
+ck('(대조) 고치기 전에는 돈 판정을 못 넘는 공고가 남아 있었다(20건 이상)', leakOld.length >= 20, true);
+ck('  그 공고들은 고친 뒤 어느 업종에도 없다', leakOld.every((t) => !allKept[t]), true);
 RES.leakOld = leakOld.slice(0, 30);
 
 console.log('\n════ ④ 보조금24 흉내 — 지원대상');
