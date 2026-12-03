@@ -138,6 +138,12 @@ BIZ.forEach((b) => {
   ck(NAME[b] + ' — 빌리는 돈(🏦)은 모두 뒤쪽', (() => { const i = after.findIndex((x) => x.money === 'loan'); return i < 0 || after.slice(i).every((x) => x.money === 'loan'); })(), true);
   ck(NAME[b] + ' — 줄었다(넓은 말 통과분이 빠짐)', at.length < bt.length, true);
 });
+/* ★ 83-A 보정(사장님 12-03 14:10): 착한가격업소 지정 공고는 개요에 「감면」이 없어도 늘 남는다(🧾) */
+['academy', 'logistics', 'delivery'].forEach((b) => {
+  const kept = RES.biz[b].kept.join('\n');
+  ck(NAME[b] + ' — 착한가격업소 김제·남원도 남음(🧾 relief)', /relief(\([^)]*\))? \| \[전북\] 김제시 2026년 착한가격업소/.test(kept) && /relief(\([^)]*\))? \| \[전북\] 남원시 2026년 하반기 착한가격업소/.test(kept), true);
+});
+ck('  착한가격업소 — 단위(개요에 감면 말 없음)', NEW.moneyInfo({ title: '[전북] 남원시 착한가격업소 지정 모집 공고', desc: '관내 업소 모집' }).money, 'relief');
 /* 빼기 말이 제목에 있고 돈 말이 제목에 없는 공고는 어느 업종에도 안 남는다 */
 const EXW = ['설명회', '박람회', '교육생', '공모전', '채용', '세미나', '포럼'];
 const leak = Object.keys(allKept).filter((t) => EXW.some((w) => t.indexOf(w) >= 0) && !NEW.moneyInfo({ title: t }).money);

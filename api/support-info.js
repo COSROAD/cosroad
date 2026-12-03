@@ -111,10 +111,10 @@ const BIZ_ORG_KEYS = {
 };
 /* 업종 낱말 — 지자체가 낸 공고(기관 표에 지자체는 없다)를 잡는 자리. 넓은 말(교육·복지 단독·유통·경영 등)은 넣지 않는다. */
 const BIZ_WORDS = {
-  academy:   ['학원', '교습', '교육서비스', '방과후', '돌봄', '아동', '청소년', '통학', '소상공인', '자영업'],
+  academy:   ['학원', '교습', '교육서비스', '방과후', '돌봄', '아동', '청소년', '통학', '소상공인', '자영업', '착한가격업소'],
   public:    ['요양', '노인', '장애', '어르신', '사회서비스', '사회복지시설', '복지시설', '돌봄', '장기요양'],
-  logistics: ['물류', '운송', '화물', '소상공인', '자영업', '중소기업'],             /* 「유통업」은 뺐다 — 「수산업 유통업」(청년어촌) 같은 다른 업종에 걸렸다(83-A 실측) */
-  delivery:  ['택배', '배송', '물류', '운송', '화물', '소상공인', '자영업', '중소기업']
+  logistics: ['물류', '운송', '화물', '소상공인', '자영업', '중소기업', '착한가격업소'],           /* 「유통업」은 뺐다 — 「수산업 유통업」(청년어촌) 같은 다른 업종에 걸렸다(83-A 실측) */
+  delivery:  ['택배', '배송', '물류', '운송', '화물', '소상공인', '자영업', '중소기업', '착한가격업소']
 };
 /* 검색어 없이 업종을 줄 때 옛 화면이 쓰던 업종 이름 확인용(400 거절) — 키 넷 그대로 */
 const BIZ_KEYWORDS = BIZ_WORDS;
@@ -390,8 +390,12 @@ function orgHit(orgs, biz) {
 function moneyHay(it) {
   return [it.title, it.field, it.desc, it.tags].map(function (x) { return String(x || ''); }).join(' ');
 }
+/* ★ 83-A 보정(사장님 12-03 14:10): 「착한가격업소」 지정 공고는 혜택(공공요금 감면 등)이 **공고문에만** 적혀
+   사업개요에 「감면」 말이 있는 곳만 남고 없는 곳은 빠졌다(임실 남음 · 김제·남원 빠짐) → 늘 돈 공고(🧾)로 본다. */
+const ALWAYS_RELIEF = ['착한가격업소'];
 function moneyKindOf(text) {
   const t = String(text || '');
+  if (hasAny(t, ALWAYS_RELIEF)) return 'relief';
   for (let i = 0; i < MONEY_KINDS.length; i++) { if (hasAny(t, MONEY_KINDS[i].words)) return MONEY_KINDS[i].tag; }
   return AMOUNT_RE.test(t) ? 'cash' : '';
 }
