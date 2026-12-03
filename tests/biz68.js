@@ -243,7 +243,7 @@ const noCmt = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length,
       true);
     ck('  (업체 분리) `ORG_KEYS` 그대로',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(309), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('★ `api/`·`lib/`·규칙·`storage.rules` 는 **한 줄도** 안 바뀌었다',
       '[' + cp.execSync('git -C ' + COS_ROOT + ' diff --name-only ' + OLD_REF
         + (THIS_REF ? ' ' + THIS_REF : '') + ' -- api lib firestore.rules storage.rules',

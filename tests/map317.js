@@ -233,7 +233,7 @@ const loc = (R, k) => { try { return JSON.parse(R.ev('localStorage.getItem(' + J
       'false/' + JSON.stringify({ '1_2026_11': { amount: 1 } }));
     /* 복원·전체 삭제 — 일부러 통째 + 기준본 맞춤(소스로) */
     ck('  소스 — 복원이 다섯 키 기준본을 맞춘다',
-      (NEW_SRC.match(/_mpSetBase\('\w+', JSON\.parse\(/g) || []).length, 5);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(317), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/_mpSetBase\('\w+', JSON\.parse\(/g) || []).length, 5);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
   }
 
   console.log('\n⑤ ★ `saveToFirebase` 가 참·거짓을 돌려준다 (실패를 「완료」로 보지 않는다)');
@@ -333,7 +333,7 @@ const loc = (R, k) => { try { return JSON.parse(R.ev('localStorage.getItem(' + J
     const panels = (s) => (s.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
     ck('  새 창(덮개) 0', panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
     ck('  `ORG_KEYS` 그대로',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(317), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('  로그아웃 짝 — `csQueueReset` 이 map 꼴도 비운다',
       /MAP_KEYS\.forEach\(function\(k\)\{ _mpBase\[k\] = null/.test(NEW_SRC), true);
     const appV = Number((NEW_SRC.match(/const APP_VERSION = (\d+);/) || [])[1] || 0);

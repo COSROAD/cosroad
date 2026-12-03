@@ -332,7 +332,7 @@ const idsOf = (json) => { try { return JSON.parse(json).map((x) => String(x.id))
     const panels = (s) => (s.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
     ck('  새 창(덮개) 0', panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
     ck('  (업체 분리) `ORG_KEYS` 그대로',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(315), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('  (업체 분리) 문서 자리는 `getFbOrgId()`',
       /writeListPatch\(getFbOrgId\(\), key, patch\)/.test(NEW_SRC), true);
     ck('  새 `setInterval`·리스너 0',

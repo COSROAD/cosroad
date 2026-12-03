@@ -524,7 +524,7 @@ const DUMP = (over) => {
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length,
       true);
     ck('  (로그아웃 짝) `ORG_KEYS` 그대로(새 기기 저장 칸 0)',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(304), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     console.log('      (소스가 ' + added + '글자 늘었다)');
     /* 서버·규칙은 안 바뀌었다 — **두 커밋 사이**(커밋 전에는 작업트리) */
     ck('★ `api/`·`lib/`·규칙은 **한 줄도** 안 바뀌었다',

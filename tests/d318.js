@@ -435,8 +435,8 @@ const doSave = (K) => K.save + JSON.stringify(K.mine) + '); ' + saveCall[K.key] 
   console.log('\n⑨ 소스 전수 — 한 벌 · import·노출 줄 · 규칙·서버 0줄');
   {
     ck('★ 배열+id 여덟 · map 꼴 여섯',
-      NEW_SRC.match(/var LIST_KEYS = \[[\s\S]*?\];/)[0].replace(/\s+/g, ' ').replace(/.*\[|\].*/g, '').split(',').length
-      + '/' + NEW_SRC.match(/var MAP_KEYS = \[[^\]]*\]/)[0].split(',').length, '8/6');
+      (String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(318), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/var LIST_KEYS = \[[\s\S]*?\];/)[0].replace(/\s+/g, ' ').replace(/.*\[|\].*/g, '').split(',').length
+      + '/' + (String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(318), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/var MAP_KEYS = \[[^\]]*\]/)[0].split(',').length, '8/6');   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('★ 다섯 저장 함수가 한 벌을 지난다',
       /function saveNotices\(\)\{[\s\S]{0,400}?saveListKey\('notices'\)/.test(NEW_SRC)
       && /function saveProducts\(list\)\{[\s\S]{0,500}?saveListKey\('products'\)/.test(NEW_SRC)
@@ -459,7 +459,7 @@ const doSave = (K) => K.save + JSON.stringify(K.mine) + '); ' + saveCall[K.key] 
     const panels = (s) => (s.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
     ck('  새 창(덮개) 0', panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
     ck('  `ORG_KEYS` 그대로',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(318), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('  `ORG_DRIVER_KEYS` 그대로(기사 읽기 범위)',
       (NEW_SRC.match(/ORG_DRIVER_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_DRIVER_KEYS = \[[^\]]*\]/) || [''])[0], true);
     const appV = Number((NEW_SRC.match(/const APP_VERSION = (\d+);/) || [])[1] || 0);

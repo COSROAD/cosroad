@@ -116,7 +116,7 @@ const DUMP = (drop) => {
   /* ★ 업체 칸 **20개를 다 들고 온** 백업 — 그래야 둘을 빼면 안내가 「2가지」가 된다 */
   ['tkd_tax', 'tkd_attendance', 'tkd_attendance_time', 'tkd_notices', 'tkd_carlog',
     'tkd_drivelog_manual', 'tkd_payroll_manual', 'tkd_driver_att', 'tkd_products',
-    'tkd_ridestate', 'tkd_driver_pay', 'tkd_support_seen', 'tkd_certificates']
+    'tkd_ridestate', 'tkd_driver_pay', 'tkd_support_seen', 'tkd_certificates', 'tkd_tax_sched']   /* 84-A: 「다 들고 온」 백업에 새 칸 */
     .forEach((k) => {
       const v = (k === 'tkd_carlog') ? { records: [], plans: {} }
         : (/notices|products|certificates|support/.test(k) ? [] : {});

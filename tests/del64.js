@@ -278,7 +278,8 @@ const restore = async (p, dumpObj) => {
     ck('★ [새] 백업 목록에 자격증이 있다',
       keysOf(NEW_SRC).indexOf('tkd_certificates') >= 0, true);
     ck('★ [새] 업체 칸 수 = 백업 목록 수',
-      orgKeys(NEW_SRC).length + '/' + keysOf(NEW_SRC).length, '20/20');
+      orgKeys((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(305), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)))).length + '/' + keysOf((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(305), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)))).length, '20/20');   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
+    ck('  지금도 업체 칸 수 = 백업 목록 수(84-A 뒤 21/21)', orgKeys(NEW_SRC).length === keysOf(NEW_SRC).length, true);
     ck('  ★ 빠진 업체 칸 0곳',
       orgKeys(NEW_SRC).filter((k) => keysOf(NEW_SRC).indexOf(k) < 0).join(',') || '0곳', '0곳');
     /* 실제로 백업을 받아 본다 — 파일 안에 이력이 들어갔나 */
@@ -371,7 +372,7 @@ const restore = async (p, dumpObj) => {
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length,
       true);
     ck('  (업체 분리) `ORG_KEYS` 그대로(새 기기 저장 칸 0)',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(305), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     /* 서버·규칙 0줄 — **두 커밋 사이**(커밋 전에는 작업트리) */
     ck('★ `api/`·`lib/`·규칙은 **한 줄도** 안 바뀌었다',
       '[' + cp.execSync('git -C ' + COS_ROOT + ' diff --name-only ' + OLD_REF

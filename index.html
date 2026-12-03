@@ -627,7 +627,7 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
   // 업종별로 분리할 키들 (기기 공통 설정인 tkd_nav_* 등은 제외)
   // (tkd_adminpw 는 v249 에서 없앴다 — 기기 비밀번호 진입 폐지)
   // tkd_aligo는 전역 공통(프리존 알리고 계정 1개로 전 계정 발송)이라 분리 목록에서 제외
-  var ORG_KEYS = ['tkd_members','tkd_cars','tkd_courses','tkd_org','tkd_payments','tkd_tax','tkd_attendance','tkd_notices','tkd_driver_att','tkd_invoices','tkd_products','tkd_carlog','tkd_drivelog_manual','tkd_support_seen','tkd_payroll_manual','tkd_staff','tkd_attendance_time','tkd_ridestate','tkd_driver_pay','tkd_certificates'];
+  var ORG_KEYS = ['tkd_members','tkd_cars','tkd_courses','tkd_org','tkd_payments','tkd_tax','tkd_attendance','tkd_notices','tkd_driver_att','tkd_invoices','tkd_products','tkd_carlog','tkd_drivelog_manual','tkd_support_seen','tkd_payroll_manual','tkd_staff','tkd_attendance_time','tkd_ridestate','tkd_driver_pay','tkd_certificates','tkd_tax_sched'];
   /* 주소(`?org=`)만 보고 정하는 **되돌림용** 값 — 앱 코드가 아직 안 떴을 때 쓴다.
      v291 까지는 이것이 꼬리의 **전부**였다(아래 v292 쪽지). */
   function urlOrgId(){
@@ -723,7 +723,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 344;
+const APP_VERSION = 345;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -1683,10 +1683,11 @@ async function saveListKey(key, opt){
 /* ★ v318(72-D): **`org`(업체 설정)** 을 더했다 — 깊이 1 이라 **칸 하나가 레코드**다.
    ★ 그리고 **`tax` 는 줄 단위**가 되었다(아래 `taxFlat` 쪽지) — 깊이 표에서는 1 로 남겨 두고
      줄 쪼개기를 `MAP_ROWS` 가 따로 적는다(그 달 안의 `income`·`expense` 배열). */
-var MAP_KEYS = ['payments', 'tax', 'driverPay', 'drivelogManual', 'payrollManual', 'org'];
+var MAP_KEYS = ['payments', 'tax', 'driverPay', 'drivelogManual', 'payrollManual', 'org', 'taxSched'];   /* ★ 84-A: taxSched(세무 일정 끝냄·직접 넣은 일정) */
 var MAP_SEP = '\u0001';
 var MAP_DEPTH = { payments: 1, tax: 1, driverPay: 1, drivelogManual: 2,
-                  payrollManual: { holidays: 2, cars: 3 }, org: 1 };
+                  payrollManual: { holidays: 2, cars: 3 }, org: 1,
+                  taxSched: { done: 2, custom: 2 } };   /* 끝냄 한 칸 · 직접 넣은 일정 하나가 한 레코드 */
 /* 「그 달 안에서 **줄마다** 쪼갤 칸」 — `tax` 하나다(v318) */
 var MAP_ROWS = { tax: ['income', 'expense'] };
 var _mpBase = {}, _mpFlight = {}, _mpSaving = {}, _mpAgain = {};
@@ -1714,6 +1715,7 @@ function _mpLocal(key){
   if(key === 'tax')            return loadTaxData();
   if(key === 'driverPay')      return loadDriverPay();
   if(key === 'drivelogManual') return loadDriveLogManual();
+  if(key === 'taxSched')       return loadTaxSched();          /* 84-A */
   return loadPayrollManual();
 }
 /* 받은 값을 폰에 넣는다 — 동기화·리스너가 이 한 곳으로 쓴다(키 이름을 가지마다 적지 않게) */
@@ -1728,6 +1730,7 @@ function _mpSaveLocal(key, obj){
         : (key === 'tax') ? 'tkd_tax'
         : (key === 'driverPay') ? 'tkd_driver_pay'
         : (key === 'drivelogManual') ? 'tkd_drivelog_manual'
+        : (key === 'taxSched') ? 'tkd_tax_sched'
         : 'tkd_payroll_manual';
   try{ localStorage.setItem(k, JSON.stringify(obj || {})); }catch(e){}
 }
@@ -2592,6 +2595,16 @@ function saveStaff(s){ localStorage.setItem('tkd_staff', JSON.stringify(s)); sav
    이제 별도 키로 두고 기사 읽기에서 막는다(규칙 driverReadableKey 에 없다).
    모양: { carId: { hourlyWage, mealAllow, taxMode, commuteKm } }
    — 직원(staff[])이 같은 네 값을 들고 있는 것과 구조가 같아졌다. */
+/* ★ 84-A: 세무 일정 — { done:{ 일정id: 끝낸 날 }, custom:{ id:{id,date,title} } } · 업체 자료(ORG_KEYS 꼬리) */
+function loadTaxSched(){
+  try{
+    var raw = localStorage.getItem('tkd_tax_sched');
+    /* 둘러보기 — 저장한 것이 없으면 샘플 한 건(3일 뒤 · 업종 넷 공통 · 저장 0) */
+    if(!raw && isDemoMode()){ var d3 = new Date(); d3.setDate(d3.getDate()+3); return { done:{}, custom:{ demo1:{ id:'demo1', date: localDateStr(d3), title:'세무사에게 자료 보내기(샘플)' } } }; }
+    var o = JSON.parse(raw||'{}'); return (o && typeof o==='object' && !Array.isArray(o)) ? o : {};
+  }catch(e){ return {}; }
+}
+function saveTaxSched(d){ localStorage.setItem('tkd_tax_sched', JSON.stringify(d||{})); return saveMapKey('taxSched'); }
 function loadDriverPay(){
   try{ var o=JSON.parse(localStorage.getItem('tkd_driver_pay')||'{}');
        return (o && typeof o==='object' && !Array.isArray(o)) ? o : {}; }
@@ -7257,6 +7270,8 @@ var HELP_QA=[
    a:'관리자: 차량 관리 → 「📒 차계부」 — 주유·정비·기타·계기판 기록, 연비 자동\n기사: 운행 화면 → 「⛽ 차계부」 — 배정 차량에 바로 기록\n📏 계기판은 「🌅 출근 시(주행 전) / 🌆 퇴근 시(주행 후)」를 골라 넣어요 (기본은 퇴근 시) — 같은 날 둘 다 넣으면 한 줄에 나란히 보여요\n같은 기록을 관리자·기사가 함께 봐요'},
   {role:'all', keys:['교체','소모품','엔진오일','타이어'], t:'소모품 교체주기',
    a:'1. 차계부 하단 「🔩 소모품 교체 주기」에서 항목·다음 교체 km 등록\n2. 계기판 기록이 다가가면 🔔 임박 / 넘으면 ⚠ 필요 배지가 차량·버튼에 표시돼요'},
+  {role:'admin', keys:['세무일정','세무 일정','신고기한','납부기한','원천세','종합소득세','사업장현황신고','법인세','간이지급명세서'], t:'세무 일정 · 신고·납부 기한 알림',
+   a:'1. 관리자 → 「📊 세무관리」 → 넷째 탭 <b>「📆 세무일정」</b> — 우리 업체가 챙길 신고·납부 기한을 날짜순으로 보여 줘요\n2. 맨 위 「🏢 어떤 사업자인가요」에서 <b>개인 일반과세 · 개인 간이과세 · 면세 개인(학원 등 — 부가세 대신 사업장현황신고) · 법인</b> 가운데 고르고, 직원·기사에게 급여를 주는지 · 원천세 <b>반기납부</b> 승인을 받았는지 표시한 뒤 「저장」을 눌러요 — 처음에는 업종으로 짐작해 두었어요(학원 = 면세 개인 · 그 밖 = 개인 일반)\n3. 일정: 원천세(매월 10일 · 반기납부 1월·7월) · 4대보험료(매월 10일 — 고지서 확인) · 일용근로 지급명세서(다음 달 말일) · 간이지급명세서 근로소득(2026년 지급분까지 7월·1월 말 · <b>2027년 1월 지급분부터 매월</b>) · 근로소득 지급명세서(3/10) · 부가세(개인 일반 1/25·7/25 + 예정고지 4/25·10/25 / 법인 1·4·7·10월 25일 / 간이 1/25 + 예정부과 7/25) · 사업장현황신고(2/10) · 종합소득세(5/31 · 중간예납 11/30) · 법인세(3/31 · 중간예납 8/31)\n4. 기한이 <b>토·일·공휴일·근로자의 날</b>이면 다음 영업일로 미뤄 보여 줘요(국세기본법 · 대체공휴일 포함)\n5. 기한 7일 안이면 세무관리 맨 위 띠와 <b>대시보드 「🧾 세무 할 일」</b>에 「D-3」처럼 뜨고, 관리자 화면을 열 때 <b>하루 한 번</b> 알림이 떠요 · 기한이 지났는데 「끝냄」을 안 누르면 <b>「⚠ 지남」 붉게</b> 남아요 — 카톡·문자는 보내지 않아요\n6. 마친 일정은 「끝냄」을 누르면 알림에서 빠져요(그 회차만) · 「📌 내 일정 넣기」로 세무사 미팅·자료 보내기 같은 일정도 넣을 수 있어요\n7. <b>세무사와 다를 수 있어요</b> — 정확한 기한은 홈택스·세무사에게 꼭 확인하세요'},
   {role:'admin', keys:['지원사업','지원금','보조금','정부지원','바우처','정책자금','돈나오는'], t:'정부 지원사업 알림',
    a:'1. 관리자 → 대시보드 → 「💰 정부 지원사업」 카드 → 기업마당·보조금24 공고 가운데 <b>지원금·보조금 같은 돈 나오는 공고만</b> 골라 보여 줘요 — 업종을 <b>지원해 주는 기관</b>(학원 = 교육부·교육청·중소벤처기업부·소상공인시장진흥공단 / 공공 = 보건복지부·행정안전부 / 물류·택배 = 중소벤처기업부·소상공인시장진흥공단·중소벤처기업진흥공단·신용보증·기술보증·국토교통부)이나 업종 낱말(학원·요양·화물·소상공인 등)이 맞고, 지원금·보조금·바우처·장려금·인건비·정책자금 같은 <b>돈 말</b>이 있는 공고예요. 설명회·박람회·교육생 모집·공모전·채용 같은 공고는 빠져요(제목에 돈 말이 같이 있으면 남아요)\n1-1. 보조금24 는 <b>사업자·소상공인·기관·시설 대상</b>만 보여요 — 개인·가구 대상 혜택(출산·양육 등)은 빠져요\n1-2. 카드마다 무슨 돈인지 꼬리표가 붙어요 — 💵 지원금·보조금 · 🎫 바우처 · 👷 인건비·고용 · 🧾 감면·환급 · 🏦 융자·보증(<b>빌리는 돈</b> — 목록 맨 뒤) · 공고에 금액이 있으면 「최대 ○○만원」\n1-3. 위 검색 칸에 낱말을 넣어 찾으면 돈 공고만이 아니라 그 낱말이 든 공고를 다 보여 줘요(사람이 찾는 거라 거르지 않아요)\n2. 처음 보는 공고엔 「NEW」, 3일 안에 올라온 공고엔 「새」, 마감이 7일 안이면 붉은 「D-○」 배지가 붙어요\n3. 새 공고가 있으면 관리자 화면에 들어올 때 팝업으로 알려줘요 — 「📋 목록 보기」를 누르면 전체 목록이 열리고, 「닫기」를 누르면 다음 주기까지 다시 안 떠요\n3-1. 팝업 아래 「7일 동안 알림 팝업 보지 않기」에 체크하고 닫으면 일주일 동안 팝업이 쉬어요 (그 사이에도 대시보드 「💰 정부 지원사업」 카드로 들어가면 목록은 볼 수 있어요)\n4. 알림 설정은 목록 화면 위쪽 「⚙ 알림·지역 설정」을 눌러 펼쳐요 (설정 탭이 아니라 여기예요) — 확인 주기(매일/3일마다/매주/2주마다/끄기)와 마감 임박 기준(D-3/7/14)을 바꿔요. 팝업이 부담스러우면 「끄기」로 두세요\n5. 목록은 우리 지역 공고만 보여줘요 — 지역은 사업장 주소에서 찾고, 같은 ⚙ 안의 「우리 지역만 보기」에서 시도·시군구를 직접 바꾸거나 「끔」으로 전 지역을 볼 수 있어요. 바꾸면 목록이 바로 다시 불러와져요\n5-1. <b>지역을 정확히 잡는 가장 쉬운 길</b> (v299) — 설정 탭 「사업장 주소」 칸의 <b>「📍 검색」</b>으로 주소를 찾아 목록에서 고르세요. 그러면 표준 주소 검색이 알려 준 <b>시도·시군구가 그대로</b> 저장돼서 짐작하지 않아요 (설정 화면에 「지금: 인천광역시 미추홀구」처럼 보여요)\n5-2. 주소를 <b>손으로 고치면</b> 그 값이 비워져요 — 글자와 지역이 어긋나지 않게 하려는 거예요. 다시 「📍 검색」으로 고르면 채워져요\n5-3. 주소에 시도(인천광역시·경기도 …)가 없고 검색으로 고르지도 않았으면 못 찾아요 — 목록 위 「📍」 줄에 <b>「지역을 못 찾았어요 — ⚙ 에서 골라 주세요」</b>가 뜨고, 그동안은 전 지역이 보여요. ⚙ 에서 시도를 고르거나 설정 탭에서 「📍 검색」을 한 번 해 주세요\n6. 지역 표기가 없는 전국·정부 공고(교육부·중소벤처기업부 등)는 지역 설정과 상관없이 항상 보여요. 지금 적용된 지역은 목록 위 「📍」 줄에서 확인하세요\n7. 자격·신청 방법은 앱이 판단하지 않아요 — 반드시 「원문 보기」로 공고를 확인하세요'},
   {role:'admin', keys:['운행기록부','세무','증빙','방문지','계기판사진'], t:'운행기록부 내보내기',
@@ -10269,6 +10284,7 @@ function deleteNotice(id){
    「납품완료」 자리에 **아직 안 간 곳** 수가 나왔다) · 학원·공공은 종전대로 탑승 토글(오늘 탈 «회원»). */
 function dashOnOf(m){ return isLogiBiz() ? isDeliveryDoneToday(m.id) : !!m.on; }
 function renderDashboard(){
+  try{ setTimeout(taxDailyToast, 600); }catch(e){}   /* ★ 84-A: 관리자 화면을 열 때 하루 한 번 */
   const total=members.length;
   const todayAll=members.filter(m=>m.days.includes(currentDay));
   const todayOn=todayAll.filter(m=>dashOnOf(m));
@@ -10333,6 +10349,7 @@ function renderDashboard(){
         return`<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--gray-600);margin-bottom:3px;"><span>${escapeMasterHtml(car.name)}${car.driver?' ('+escapeMasterHtml(car.driver)+')':''}</span><span>${on}/${total2}${_unit}</span></div><div class="progress-bar"><div class="progress-fill" style="width:${p}%"></div></div></div>`;
       }).join('')}
     </div>
+    ${taxDashCardHtml()}
     <div class="status-card" onclick="openSupportList()" style="cursor:pointer;">
       <div class="status-card-title">💰 정부 지원사업 ${supportBadgeHtml()}</div>
       <div style="font-size:12px;color:#667085;">기업마당·보조금24 공고를 업종에 맞게 모아서 보여줘요. <span style="color:var(--admin);font-weight:700;">▶ 보기</span></div>
@@ -11473,7 +11490,7 @@ function backupData(){
        백업에서 빠져 있었다(v290 보고 · 사장님 판단 대기였다). 교육비 납입증명서 **발급 이력**이라
        백업을 받아 두고 복원해도 **이력이 사라졌다**(실측).
        ★ 이제 `ORG_KEYS`(20) 와 이 목록(20)이 **같다** — 묶음이 그 수를 전수로 지킨다. */
-    var keys = ['tkd_members','tkd_cars','tkd_courses','tkd_org','tkd_payments','tkd_tax','tkd_attendance','tkd_notices','tkd_carlog','tkd_drivelog_manual','tkd_support_seen','tkd_payroll_manual','tkd_staff','tkd_driver_att','tkd_invoices','tkd_products','tkd_attendance_time','tkd_ridestate','tkd_driver_pay','tkd_certificates'];
+    var keys = ['tkd_members','tkd_cars','tkd_courses','tkd_org','tkd_payments','tkd_tax','tkd_attendance','tkd_notices','tkd_carlog','tkd_drivelog_manual','tkd_support_seen','tkd_payroll_manual','tkd_staff','tkd_driver_att','tkd_invoices','tkd_products','tkd_attendance_time','tkd_ridestate','tkd_driver_pay','tkd_certificates','tkd_tax_sched'];
     /* ★★ v308(코스로드67-B): 백업 파일에 **어느 업체 것인지**를 적는다.
        v307 까지는 `_app`·`_version`·`_date` 뿐이어서 **다른 업체 백업을 복원해도 막지 못했다**
        (67-A 전수 조사에서 찾은 새 결함 · 위험 「중」). 복원 쪽이 이 두 칸을 본다.
@@ -11535,7 +11552,8 @@ function restoreKeyNames(){
     'tkd_staff': '직원', 'tkd_driver_att': '기사·직원 출퇴근',
     'tkd_invoices': '거래명세서', 'tkd_products': '품목',
     'tkd_ridestate': '탑승 기록', 'tkd_driver_pay': '기사 급여 설정',
-    'tkd_support_seen': '본 공고 표시', 'tkd_certificates': '증명서 발급 이력'
+    'tkd_support_seen': '본 공고 표시', 'tkd_certificates': '증명서 발급 이력',
+    'tkd_tax_sched': '세무 일정(끝냄·직접 넣은 일정)'
   };
 }
 /* 이 백업에 **없던** 칸들 — 폰·서버 모두 손대지 않은 것들이다 */
@@ -11759,6 +11777,10 @@ function restoreData(ev){
          그 칸을 **안 건드리므로**, 여기서 지금 폰 값을 올리면 「복원했는데 옛 이력이 서버로
          다시 올라가는」 꼴이 된다 → **아예 손대지 않는다**(v304 「칸이 없으면 안 본다」와 같은 원칙).
          ★ 다른 키들은 폰 값을 그대로 올리는 종전 길이다(이 회차에서 바꾸지 않았다 — 보고문 참고). */
+      if(H('tkd_tax_sched')){                    /* ★ 84-A: 세무 일정 — 들고 온 백업일 때만 */
+        var tsc = localStorage.getItem('tkd_tax_sched');
+        if(tsc){ try{ saveToFirebase('taxSched', JSON.parse(tsc)); _mpSetBase('taxSched', JSON.parse(tsc)); }catch(e18){} }
+      }
       if(H('tkd_certificates')){                 /* v306: 판정을 `_dumpHas` 한 벌로 모았다 */
         var crt = localStorage.getItem('tkd_certificates');
         if(crt){ try{ saveToFirebase('certificates', JSON.parse(crt)); _lsSetBase('certificates', JSON.parse(crt)); }catch(e17){} }
@@ -14539,6 +14561,256 @@ function renderTaxCalendar(y, mo, md){
   return c;
 }
 
+/* ══ ★★ 84-A: 세무 일정(신고·납부 기한) + 다가오면 알림 (사장님 12-03 13:21) ════════════════════════
+   「세무관리에 세무 일정을 넣고, 날짜가 임박하면 알림을 띄우자.」
+   · 업체마다 「어떤 사업자인지」 세 칸 — 업체 설정(`org`) 칸 `taxBizKind`·`taxPayroll`·`taxHalfYear` (+ 확인 표시 `taxKindOk`)
+   · 일정 = 아래 `TAX_RULES` 한 벌(근거 주소는 결과_84A 보고문) · 기한이 토·일·공휴일이면 **다음 영업일**(국세기본법 제5조)
+   · 공휴일 표 `TAX_HOLIDAYS` 한 곳 — **해마다 고칠 자리**(표에 없는 해는 토·일만 미루고 화면에 「공휴일 표 없음」)
+   · 「✓ 끝냄」·직접 넣은 일정 = 새 키 `taxSched`(map 꼴 얹기 · v317 틀) — 규칙 0줄(업체 소유자는 data/* 아무 키나 쓴다)
+   · 알림은 **앱 안에서만**(세무 탭 띠 · 대시보드 할 일 · 하루 한 번 토스트) — 카톡·문자·알림톡 0(사장님 원칙)
+   ★ 로그아웃 짝: 기기 칸 `tkd_taxtoast__<업체>`(하루 한 번 토스트 표시 · 서버에 안 올린다) · 나머지는 업체 자료(ORG_KEYS 꼬리)라 새로 받기가 비운다. */
+var TAX_HOLIDAYS = {
+  /* ★ 해마다 고칠 자리(한 곳) — 세금 기한을 미루는 날(국세기본법 제5조: 공휴일·토요일·근로자의 날 · 일요일 포함).
+     근거: 한국천문연구원 「달력자료」 국경일과 공휴일 표(astro.kasi.re.kr/kor/life/post/calendarData?search_year=YYYY) ·
+     2026 은 국세청 2026 세무일정의 실제 기한(2/28→3/3 · 5/31→6/1 · 10/25→10/26 등)과 맞대어 확인했다.
+     ★ 05-01 = 근로자의 날(노동절) — 국세청 세무일정 각주 「공휴일·토요일 또는 근로자의 날에 해당하는 때에는 다음날」.
+     ★ 2027 은 천문연 「공식 발표 전 자료」(2026-06-30 생성) — 관보 2027 월력요항이 나오면 맞대어 고친다. */
+  '2026': ['01-01','02-16','02-17','02-18','03-01','03-02','05-01','05-05','05-24','05-25','06-03','06-06',
+           '08-15','08-17','09-24','09-25','09-26','10-03','10-05','10-09','12-25'],
+  '2027': ['01-01','02-06','02-07','02-08','02-09','03-01','05-01','05-03','05-05','05-13','06-06','07-17','07-19',
+           '08-15','08-16','09-14','09-15','09-16','10-03','10-04','10-09','10-11','12-25','12-27']
+};
+var TAX_KINDS = [
+  ['general', '개인 일반과세자'],
+  ['simple',  '개인 간이과세자'],
+  ['exempt',  '면세 개인사업자 (학원 등 — 부가세 대신 사업장현황신고)'],
+  ['corp',    '법인사업자']
+];
+/* 일정 표 — m: 달(0 = 매월) · d: 날(31 = 그 달 말일) · who: 누구 몫인지 · tip: 한 줄 설명 */
+var TAX_RULES = [
+  /* 근거 = 국세청 세무일정(nts.go.kr/nts/ad/taxSchdul/selectList.do?taxYear=2026&taxMonth=MM&mi=135747) · 결과_84A 표 */
+  { code:'wht',   title:'원천세 신고·납부',            m:0,  d:10, who:'payroll', notHalf:true, tip:'지난달 준 급여분 · 지방소득세(특별징수)는 위택스 확인' },
+  { code:'whtH1', title:'원천세 신고·납부 (반기납부)', m:1,  d:10, who:'payroll', onlyHalf:true, tip:'지난해 7~12월분' },
+  { code:'whtH7', title:'원천세 신고·납부 (반기납부)', m:7,  d:10, who:'payroll', onlyHalf:true, tip:'1~6월분' },
+  { code:'ins',   title:'4대보험료 납부',              m:0,  d:10, who:'payroll', tip:'기한은 공단 고지서로 확인' },
+  { code:'pay',   title:'근로소득 지급명세서 제출',    m:3,  d:10, who:'payroll', tip:'지난해분(연말정산)' },
+  { code:'dayw',  title:'일용근로소득 지급명세서 제출', m:0, d:31, who:'payroll', tip:'일용직에게 지급한 달의 다음 달 말일' },
+  /* 근로소득 간이지급명세서 — 2026 지급분까지 반기(7/31·1/31) · 2027년 1월 지급분부터 매월(다음 달 말일 · 첫 기한 2027-03-02) */
+  { code:'simH7', title:'간이지급명세서(근로소득) 제출', m:7, d:31, who:'payroll', to:'2027-01-31', tip:'1~6월 지급분' },
+  { code:'simH1', title:'간이지급명세서(근로소득) 제출', m:1, d:31, who:'payroll', to:'2027-01-31', tip:'지난해 7~12월 지급분' },
+  { code:'simM',  title:'간이지급명세서(근로소득) 제출', m:0, d:31, who:'payroll', from:'2027-02-28', tip:'지난달 지급분 (2027년부터 매월)' },
+  { code:'vatG1', title:'부가세 확정신고·납부 (2기)',   m:1,  d:25, who:['general'], tip:'지난해 7~12월분' },
+  { code:'vatG4', title:'부가세 예정고지 납부',         m:4,  d:25, who:['general'], tip:'고지된 세액 납부(1~3월분)' },
+  { code:'vatG7', title:'부가세 확정신고·납부 (1기)',   m:7,  d:25, who:['general'], tip:'1~6월분' },
+  { code:'vatGa', title:'부가세 예정고지 납부',         m:10, d:25, who:['general'], tip:'고지된 세액 납부(7~9월분)' },
+  { code:'vatC1', title:'부가세 확정신고·납부 (2기)',   m:1,  d:25, who:['corp'], tip:'지난해 10~12월분' },
+  { code:'vatC4', title:'부가세 예정신고·납부 (1기)',   m:4,  d:25, who:['corp'], tip:'1~3월분' },
+  { code:'vatC7', title:'부가세 확정신고·납부 (1기)',   m:7,  d:25, who:['corp'], tip:'4~6월분' },
+  { code:'vatCa', title:'부가세 예정신고·납부 (2기)',   m:10, d:25, who:['corp'], tip:'7~9월분' },
+  { code:'vatS1', title:'부가세 신고·납부 (간이과세)',  m:1,  d:25, who:['simple'], tip:'지난해 1~12월분' },
+  { code:'vatS7', title:'부가세 예정부과 납부 (간이과세)', m:7, d:25, who:['simple'], tip:'고지서가 온 경우만' },
+  { code:'biz',   title:'사업장현황신고 (면세사업자)',  m:2,  d:10, who:['exempt'], tip:'지난해 수입금액 신고 — 부가세 대신' },
+  { code:'inc',   title:'종합소득세 신고·납부',          m:5,  d:31, who:['general','simple','exempt'], tip:'지방소득세도 함께 · 성실신고확인대상은 6/30' },
+  { code:'incM',  title:'종합소득세 중간예납 납부',      m:11, d:30, who:['general','simple','exempt'], tip:'고지된 세액(1~6월분)' },
+  { code:'cit',   title:'법인세 신고·납부 (12월 결산)', m:3,  d:31, who:['corp'], tip:'성실신고확인 법인은 4/30' },
+  { code:'citM',  title:'법인세 중간예납 (12월 결산)',  m:8,  d:31, who:['corp'], tip:'1~6월분' }
+];
+function _taxYmd(y, m, d){ return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+function _taxLastDay(y, m){ return new Date(y, m, 0).getDate(); }
+function taxHolidayKnown(y){ return Object.prototype.hasOwnProperty.call(TAX_HOLIDAYS, String(y)); }
+function taxIsOff(ymd){
+  var p = ymd.split('-'), dt = new Date(+p[0], +p[1]-1, +p[2]);
+  var w = dt.getDay();
+  if(w === 0 || w === 6) return true;
+  var hl = TAX_HOLIDAYS[String(+p[0])] || [];
+  return hl.indexOf(ymd.slice(5)) >= 0;
+}
+/* 기한이 쉬는 날이면 다음 영업일 — 국세기본법 제5조(기한의 특례) */
+function taxNextBizDay(ymd){
+  var p = ymd.split('-'), dt = new Date(+p[0], +p[1]-1, +p[2]);
+  for(var i = 0; i < 15 && taxIsOff(localDateStr(dt)); i++) dt.setDate(dt.getDate()+1);
+  return localDateStr(dt);
+}
+/* 업체 설정 세 칸 — 없으면 업종으로 짐작(학원 = 면세 개인 · 그 밖 = 개인 일반 · 급여 줌) */
+function taxProfile(){
+  var o = orgSettings || {};
+  var guess = (getBizType() === 'academy') ? 'exempt' : 'general';
+  var kind = (TAX_KINDS.some(function(k){ return k[0] === o.taxBizKind; })) ? o.taxBizKind : guess;
+  return { kind: kind, payroll: (o.taxPayroll === undefined) ? true : !!o.taxPayroll,
+           half: !!o.taxHalfYear, ok: !!o.taxKindOk };
+}
+function taxRuleApplies(r, P){
+  if(r.who === 'payroll') return P.payroll && !(r.notHalf && P.half) && !(r.onlyHalf && !P.half);
+  if(Array.isArray(r.who)) return r.who.indexOf(P.kind) >= 0;
+  return false;
+}
+/* from~to(YYYY-MM-DD) 사이에 기한이 드는 일정 — 기본 일정 + 직접 넣은 일정 */
+function taxSchedItems(fromYmd, toYmd){
+  var P = taxProfile(), out = [];
+  var y0 = +fromYmd.slice(0,4) - 1, y1 = +toYmd.slice(0,4) + 1;
+  TAX_RULES.forEach(function(r){
+    if(!taxRuleApplies(r, P)) return;
+    for(var y = y0; y <= y1; y++){
+      var months = r.m ? [r.m] : [1,2,3,4,5,6,7,8,9,10,11,12];
+      months.forEach(function(m){
+        var base = _taxYmd(y, m, r.d === 31 ? _taxLastDay(y, m) : r.d);
+        if(r.from && base < r.from) return;          /* 그 기준일부터 생긴 일정 */
+        if(r.to && base > r.to) return;              /* 그 기준일까지만 있던 일정 */
+        var due = taxNextBizDay(base);
+        if(due < fromYmd || due > toYmd) return;
+        out.push({ id: r.code+'_'+base, code: r.code, title: r.title, tip: r.tip || '', base: base, due: due,
+                   moved: due !== base, holKnown: taxHolidayKnown(+base.slice(0,4)), custom: false });
+      });
+    }
+  });
+  var cu = (loadTaxSched().custom) || {};
+  Object.keys(cu).forEach(function(k){
+    var c = cu[k]; if(!c || !c.date) return;
+    if(c.date < fromYmd || c.date > toYmd) return;
+    out.push({ id: 'u_'+k, code: 'custom', cid: k, title: vs(c.title) || '내 일정', tip: '', base: c.date, due: c.date, moved: false, holKnown: true, custom: true });
+  });
+  out.sort(function(a, b){ return a.due < b.due ? -1 : a.due > b.due ? 1 : (a.title < b.title ? -1 : 1); });
+  return out;
+}
+function taxDaysLeft(due){
+  var a = new Date(todayStr()+'T00:00:00'), b = new Date(due+'T00:00:00');
+  return Math.round((b - a) / 86400000);
+}
+function taxIsDone(id){ var d = (loadTaxSched().done) || {}; return !!d[id]; }
+/* 띠·할 일·토스트에 올릴 것 — 끝내지 않은 것 중 D-7 이내(당일 포함) + 지난 것(TAX_PAST_DAYS 안) */
+var TAX_PAST_DAYS = 14;   /* 「⚠ 지남」 알림은 2주까지 — 처음 쓰는 업체에 지난 두 달 일정이 붉게 쏟아지지 않게(목록 탭에는 60일 그대로) */
+function taxDueSoon(){
+  var t = todayStr();
+  var from = localDateStr(new Date(new Date(t+'T00:00:00').getTime() - TAX_PAST_DAYS*86400000));
+  var to = localDateStr(new Date(new Date(t+'T00:00:00').getTime() + 7*86400000));
+  return taxSchedItems(from, to).filter(function(it){ return !taxIsDone(it.id); })
+    .map(function(it){ it.left = taxDaysLeft(it.due); return it; });
+}
+var _TAX_DOW = ['일','월','화','수','목','금','토'];
+function taxDueLabel(it){
+  var p = it.due.split('-'), dt = new Date(+p[0], +p[1]-1, +p[2]);
+  return (+p[1])+'/'+(+p[2])+' '+_TAX_DOW[dt.getDay()];
+}
+function taxLeftWord(left){ return left < 0 ? '⚠ 지남' : (left === 0 ? '오늘' : 'D-'+left); }
+function taxPillHtml(it){
+  var red = it.left <= 1, past = it.left < 0;
+  return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid '+(past?'#FECDCA':'#FEDF89')+';">'
+    + '<span style="flex-shrink:0;font-size:11px;font-weight:800;padding:2px 7px;border-radius:7px;background:'+(past?'#F04438':(red?'#FEE4E2':'#FFFAEB'))+';color:'+(past?'white':(red?'#B42318':'#B54708'))+';">'+taxLeftWord(it.left)+'</span>'
+    + '<span style="flex:1;min-width:0;font-size:12px;font-weight:700;color:#344054;">🧾 '+escapeMasterHtml(it.title)+' <span style="font-weight:500;color:#667085;">('+taxDueLabel(it)+')</span></span>'
+    + '<button type="button" onclick="event.stopPropagation();taxToggleDone(\''+it.id+'\')" style="flex-shrink:0;padding:4px 9px;background:white;border:1px solid #D0D5DD;border-radius:7px;font-size:11px;font-weight:700;color:#344054;cursor:pointer;white-space:nowrap;">✓ 끝냄</button></div>';
+}
+/* 세무 탭 맨 위 띠 — 네 세부 탭 모두 */
+function taxSchedBandHtml(){
+  var due = taxDueSoon(); if(!due.length) return '';
+  var past = due.some(function(x){ return x.left < 0; });
+  var h = '<div id="tax-due-band" style="margin:10px 16px 0;background:'+(past?'#FEF3F2':'#FFFAEB')+';border:1.5px solid '+(past?'#FDA29B':'#FEC84B')+';border-radius:12px;padding:10px 12px 4px;">';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span style="font-size:13px;font-weight:800;color:'+(past?'#B42318':'#B54708')+';">🧾 다가오는 세무 일정 '+fmtNum(due.length)+'건</span>'
+    + '<button type="button" onclick="taxTab=\'sched\';renderTax();" style="padding:4px 9px;background:white;border:1px solid #D0D5DD;border-radius:7px;font-size:11px;font-weight:700;color:#344054;cursor:pointer;white-space:nowrap;">전체 일정 ›</button></div>';
+  due.forEach(function(it){ h += taxPillHtml(it); });
+  return h + '</div>';
+}
+/* 대시보드 「할 일」 카드 */
+function taxDashCardHtml(){
+  var due = taxDueSoon(); if(!due.length) return '';
+  var h = '<div class="status-card" id="tax-dash-card" onclick="switchAdminTab(\'tax\');taxTab=\'sched\';renderTax();" style="cursor:pointer;">'
+    + '<div class="status-card-title">🧾 세무 할 일 <span style="font-size:10px;background:'+(due.some(function(x){return x.left<0;})?'#F04438':'#F79009')+';color:white;padding:2px 7px;border-radius:10px;font-weight:800;margin-left:4px;">'+fmtNum(due.length)+'건</span></div>';
+  due.slice(0, 4).forEach(function(it){ h += taxPillHtml(it); });
+  if(due.length > 4) h += '<div style="font-size:11px;color:#667085;padding:6px 0 2px;">… '+fmtNum(due.length-4)+'건 더 — 눌러서 보기</div>';
+  return h + '</div>';
+}
+/* 관리자 화면을 열 때 **하루 한 번** 토스트 — 기기 칸(업체 꼬리 · 서버에 안 올림) */
+function taxDailyToast(){
+  try{
+    if(currentMode !== 'admin' || isDemoMode()) return;
+    var due = taxDueSoon(); if(!due.length) return;
+    var key = 'tkd_taxtoast__' + getFbOrgId();
+    if(localStorage.getItem(key) === todayStr()) return;
+    localStorage.setItem(key, todayStr());
+    var f = due[0];
+    showToast('🧾 세무 일정 — '+f.title+' '+taxLeftWord(f.left)+' ('+taxDueLabel(f)+')'+(due.length>1?' 외 '+fmtNum(due.length-1)+'건':''));
+  }catch(e){}
+}
+function taxToggleDone(id){
+  var d = loadTaxSched(); d.done = d.done || {};
+  if(d.done[id]) delete d.done[id]; else d.done[id] = todayStr();
+  saveTaxSched(d);
+  if(currentAdminTab === 'tax') renderTax(); else renderAdminTab(currentAdminTab);
+}
+function taxProfileSave(){
+  var o = Object.assign({}, orgSettings || {});
+  var k = (document.getElementById('tax-kind') || {}).value;
+  if(k) o.taxBizKind = k;
+  o.taxPayroll = !!(document.getElementById('tax-payroll') || {}).checked;
+  o.taxHalfYear = !!(document.getElementById('tax-half') || {}).checked;
+  o.taxKindOk = true;
+  orgSettings = o; saveOrgSettings(o);
+  showToast('✅ 사업자 정보를 저장했어요 — 일정이 다시 계산돼요');
+  renderTax();
+}
+function taxCustomAdd(){
+  var dt = ((document.getElementById('tax-cu-date') || {}).value || '').trim();
+  var tt = ((document.getElementById('tax-cu-title') || {}).value || '').trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !tt){ alert('날짜와 내용을 넣어 주세요.'); return; }
+  var d = loadTaxSched(); d.custom = d.custom || {};
+  var id = 'c' + Date.now();
+  d.custom[id] = { id: id, date: dt, title: tt.slice(0, 60) };
+  saveTaxSched(d);
+  renderTax();
+}
+function taxCustomDel(cid){
+  showConfirmModal(function(){
+    var d = loadTaxSched();
+    if(d.custom) delete d.custom[cid];
+    if(d.done) delete d.done['u_' + cid];
+    saveTaxSched(d); renderTax();
+  }, '직접 넣은 이 일정을 지울까요?', '삭제');
+}
+/* 「📆 세무일정」 세부 탭 */
+function taxSchedTabHtml(){
+  var P = taxProfile(), h = '';
+  h += '<div style="font-size:11px;color:#B54708;background:#FFFAEB;border:1px solid #FEDF89;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;">⚠ 세무사와 다를 수 있어요 — 정확한 기한은 <b>홈택스·세무사</b>에서 확인해 주세요. 기한이 토·일·공휴일이면 다음 영업일로 미뤄 보여 줘요.</div>';
+  /* 사업자 세 칸 */
+  h += '<div style="background:white;border:1px solid '+(P.ok?'#EAECF0':'#FDB022')+';border-radius:12px;padding:12px;margin-bottom:10px;">';
+  h += '<div style="font-size:13px;font-weight:800;color:#1D2939;margin-bottom:6px;">🏢 어떤 사업자인가요'+(P.ok?'':' <span style="font-size:11px;color:#B54708;">· 확인해 주세요 (업종으로 짐작했어요)</span>')+'</div>';
+  h += '<select id="tax-kind" style="width:100%;padding:9px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;margin-bottom:8px;">';
+  TAX_KINDS.forEach(function(k){ h += '<option value="'+k[0]+'"'+(P.kind===k[0]?' selected':'')+'>'+k[1]+'</option>'; });
+  h += '</select>';
+  h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#344054;margin-bottom:6px;"><input type="checkbox" id="tax-payroll"'+(P.payroll?' checked':'')+' style="width:16px;height:16px;"/>직원·기사에게 급여를 줘요 (원천세·4대보험·지급명세서)</label>';
+  h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#344054;margin-bottom:8px;"><input type="checkbox" id="tax-half"'+(P.half?' checked':'')+' style="width:16px;height:16px;"/>원천세 <b>반기납부</b> 승인을 받았어요 (1월·7월에 몰아서 냄)</label>';
+  h += '<button type="button" onclick="taxProfileSave()" style="width:100%;padding:10px;background:var(--admin);color:white;border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">'+(P.ok?'💾 저장':'✅ 맞아요 — 저장')+'</button></div>';
+  /* 다가오는 13달 */
+  var t = todayStr();
+  var from = localDateStr(new Date(new Date(t+'T00:00:00').getTime() - 60*86400000));
+  var to = localDateStr(new Date(new Date(t+'T00:00:00').getTime() + 400*86400000));
+  var list = taxSchedItems(from, to).filter(function(it){ return it.due >= t || !taxIsDone(it.id); });
+  var curM = '';
+  list.forEach(function(it){
+    var left = taxDaysLeft(it.due), done = taxIsDone(it.id);
+    var mo = it.due.slice(0, 7);
+    if(mo !== curM){ curM = mo; h += '<div style="font-size:12px;font-weight:800;color:#475467;margin:12px 0 6px;">'+(+mo.slice(0,4))+'년 '+(+mo.slice(5,7))+'월</div>'; }
+    var past = left < 0 && !done;
+    h += '<div class="tax-sched-row" data-id="'+it.id+'" style="display:flex;align-items:center;gap:8px;background:white;border:1px solid '+(past?'#FDA29B':'#EAECF0')+';border-radius:10px;padding:9px 10px;margin-bottom:6px;'+(done?'opacity:.55;':'')+'">';
+    h += '<div style="flex-shrink:0;width:44px;text-align:center;"><div style="font-size:13px;font-weight:800;color:'+(past?'#D92D20':'#1D2939')+';">'+taxDueLabel(it).split(' ')[0]+'</div><div style="font-size:10px;color:#98A2B3;">'+taxDueLabel(it).split(' ')[1]+'</div></div>';
+    h += '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:#344054;'+(done?'text-decoration:line-through;':'')+'">'+(it.custom?'📌 ':'🧾 ')+escapeMasterHtml(it.title)+'</div>';
+    var sub = [];
+    if(!done) sub.push('<span style="font-weight:800;color:'+(past?'#D92D20':(left<=7?'#B54708':'#98A2B3'))+';">'+taxLeftWord(left)+'</span>');
+    if(it.moved) sub.push((+it.base.slice(5,7))+'/'+(+it.base.slice(8,10))+' 쉬는 날 → 다음 영업일');
+    if(!it.holKnown) sub.push('그해 공휴일 표 없음(토·일만 미룸)');
+    if(it.tip) sub.push(escapeMasterHtml(it.tip));
+    if(sub.length) h += '<div style="font-size:10px;color:#98A2B3;margin-top:2px;line-height:1.5;">'+sub.join(' · ')+'</div>';
+    h += '</div>';
+    h += '<button type="button" onclick="taxToggleDone(\''+it.id+'\')" style="flex-shrink:0;padding:5px 9px;background:'+(done?'#ECFDF3':'white')+';border:1px solid '+(done?'#A6F4C5':'#D0D5DD')+';border-radius:7px;font-size:11px;font-weight:700;color:'+(done?'#027A48':'#344054')+';cursor:pointer;white-space:nowrap;">'+(done?'✓ 끝냄':'끝냄')+'</button>';
+    if(it.custom) h += '<button type="button" onclick="taxCustomDel(\''+it.cid+'\')" title="지우기" style="flex-shrink:0;padding:5px 7px;background:white;border:1px solid #FECDCA;border-radius:7px;font-size:11px;color:#F04438;cursor:pointer;">🗑</button>';
+    h += '</div>';
+  });
+  /* 직접 넣기 */
+  h += '<div style="background:white;border:1px solid #EAECF0;border-radius:12px;padding:12px;margin:12px 0;">';
+  h += '<div style="font-size:12px;font-weight:800;color:#344054;margin-bottom:6px;">📌 내 일정 넣기 <span style="font-weight:500;color:#98A2B3;">(세무사 미팅·자료 보내기 등)</span></div>';
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;"><input type="date" id="tax-cu-date" style="flex:1 1 130px;padding:8px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;min-width:0;"/>'
+    + '<input type="text" id="tax-cu-title" maxlength="60" placeholder="예) 세무사에게 자료 보내기" style="flex:2 1 160px;padding:8px;border:1px solid #EAECF0;border-radius:8px;font-size:13px;min-width:0;"/>'
+    + '<button type="button" onclick="taxCustomAdd()" style="flex:0 0 auto;padding:8px 14px;background:#1D2939;color:white;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">더하기</button></div></div>';
+  return h;
+}
 function renderTax(){
   var cont = document.getElementById('admin-content');
   if(!cont) return;
@@ -14553,11 +14825,16 @@ function renderTax(){
   h += '<button onclick=\"taxTab=\'monthly\';renderTax();\" style="flex:1;padding:11px;font-size:12px;font-weight:'+(taxTab==='monthly'?'700':'500')+';border:none;background:none;cursor:pointer;color:'+(taxTab==='monthly'?'var(--admin)':'#475467')+';border-bottom:2px solid '+(taxTab==='monthly'?'var(--admin)':'transparent')+';">📅 월별현황</button>';
   h += '<button onclick=\"taxTab=\'records\';renderTax();\" style="flex:1;padding:11px;font-size:12px;font-weight:'+(taxTab==='records'?'700':'500')+';border:none;background:none;cursor:pointer;color:'+(taxTab==='records'?'var(--admin)':'#475467')+';border-bottom:2px solid '+(taxTab==='records'?'var(--admin)':'transparent')+';">📋 수입/지출</button>';
   h += '<button onclick=\"taxTab=\'tax\';renderTax();\" style="flex:1;padding:11px;font-size:12px;font-weight:'+(taxTab==='tax'?'700':'500')+';border:none;background:none;cursor:pointer;color:'+(taxTab==='tax'?'var(--admin)':'#475467')+';border-bottom:2px solid '+(taxTab==='tax'?'var(--admin)':'transparent')+';">🧾 세금계산</button>';
+  /* ★ 84-A: 넷째 세부 탭 — 세무 일정 */
+  h += '<button onclick=\"taxTab=\'sched\';renderTax();\" style="flex:1;padding:11px;font-size:12px;font-weight:'+(taxTab==='sched'?'700':'500')+';border:none;background:none;cursor:pointer;color:'+(taxTab==='sched'?'var(--admin)':'#475467')+';border-bottom:2px solid '+(taxTab==='sched'?'var(--admin)':'transparent')+';">📆 세무일정</button>';
   h += '</div>';
   h += '</div>';   // sticky 끝 — 여기부터는 일반 흐름
+  h += taxSchedBandHtml();   /* ★ 84-A: 다가오는 세무 일정 띠(D-7 이내·지남) — 네 세부 탭 모두 */
   h += '<div style="padding:12px 16px 0;">';
 
-  if(taxTab==='monthly'){
+  if(taxTab==='sched'){
+    h += taxSchedTabHtml();   /* ★ 84-A */
+  } else if(taxTab==='monthly'){
     // 연간 월별 현황
     h += '<div style="margin-bottom:12px;display:flex;gap:8px;">';
     h += '<select onchange="taxViewYear2=parseInt(this.value);renderTax();" style="flex:1;padding:9px 12px;border:1.5px solid #EAECF0;border-radius:8px;font-size:13px;outline:none;">';
@@ -22612,6 +22889,14 @@ async function _syncFromFirebaseOnce(){
   /* ★★ v317(72-C): `driverPay` 를 **내려받는다** — v255 부터 올리기만 했다(동기화에 읽는 줄이
      없고 리스너에도 가지가 없었다 · `certificates` 가 v290 에 그랬던 것과 **같은 꼴**).
      그래서 다른 기기·새 기기에서는 급여 4값(시급·식대·공제방식·출퇴근거리)이 **안 보였다**. */
+  /* ★ 84-A: 세무 일정(끝냄·직접 넣은 일정) — driverPay 와 같은 꼴(올리기만 하지 않게 처음부터 내려받는다) */
+  var fbTaxSched = await loadFromFirebase('taxSched');
+  if(fbTaxSched){
+    var _tsB = _mpBaseOf('taxSched');
+    var _tsU = mpRebase('taxSched', fbTaxSched, _mpLocal('taxSched'), _tsB);
+    _mpSetBase('taxSched', fbTaxSched);
+    _mpSaveLocal('taxSched', _tsU);
+  }
   var fbDriverPay = await loadFromFirebase('driverPay');
   if(fbDriverPay){
     var _dpB = _mpBaseOf('driverPay');
@@ -22936,7 +23221,7 @@ function startFirebaseListeners(){
      여기서 빼고, 관리자는 `staffAtt`(직원 근태)를 대신 듣는다.
      차량 기록은 관리자가 저장할 때 다시 쪼개므로 리스너로 받을 필요가 없다
      (받으면 관리자 화면의 합친 값과 서로 덮는다 — v272·v274 와 같은 함정). */
-  var keys = ['members','cars','courses','org','orgDriver','payments','tax','attendance','notices','staffAtt','products','invoices','drivelogManual','payrollManual','staff','attendanceTime','driverPay','certificates'];
+  var keys = ['members','cars','courses','org','orgDriver','payments','tax','attendance','notices','staffAtt','products','invoices','drivelogManual','payrollManual','staff','attendanceTime','driverPay','certificates','taxSched'];
   /* ★ v255: 기사는 **운행에 필요한 키만** 받는다.
      v254 까지는 기사 폰도 이 목록을 통째로 받아 수납·세무·급여·직원까지 내려받았다.
      규칙(firestore.rules driverReadableKey)이 막게 됐으니 앱도 같은 목록만 걸어 둔다 —
@@ -23128,6 +23413,11 @@ function startFirebaseListeners(){
       }
       /* ★ v317: `driverPay` 가지를 **새로 더했다** — 목록에는 있었는데 가지가 없어
          받아도 폰에 넣지 않았다(급여 4값이 다른 기기에 안 보였다). */
+      else if(key==='taxSched'){   /* ★ 84-A */
+        var _uts = mpRebase('taxSched', data, _mpLocal('taxSched'), _mpFlight['taxSched'] || undefined);
+        _mpSetBase('taxSched', data);
+        _mpSaveLocal('taxSched', _uts);
+      }
       else if(key==='driverPay'){
         var _u = mpRebase('driverPay', data, _mpLocal('driverPay'), _mpFlight['driverPay'] || undefined);
         _mpSetBase('driverPay', data);

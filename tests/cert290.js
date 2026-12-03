@@ -118,7 +118,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /* ★ 꼬리는 `?org=` 를 보므로 이 스텁에서는 `__cosroad_default` 하나다(B3 에서 고친다).
        여기서 볼 것은 **ORG_KEYS 에 들어갔나** — 들어갔으면 꼬리가 붙는다. */
     ck('★ ORG_KEYS 에 **들어갔다**(꼬리가 붙는다)',
-      /'tkd_attendance_time','tkd_ridestate','tkd_driver_pay','tkd_certificates'\]/.test(NEW_SRC), true);
+      /'tkd_attendance_time','tkd_ridestate','tkd_driver_pay','tkd_certificates'[,\]]/.test(NEW_SRC), true);   /* 84-A: 뒤에 'tkd_tax_sched' 가 붙었다 — 「들어 있나」만 본다 */
     ck('  (옛 판에는 없었다 — 대조)',
       /'tkd_driver_pay','tkd_certificates'\]/.test(OLD_SRC), false);
     /* ★ v292(59-B3) 부터 꼬리는 **「로그인한 업체」**(`getFbOrgId()`)다 —

@@ -187,6 +187,7 @@ const DUMP = (drop) => {
   d.data['tkd_ridestate'] = JSON.stringify({});
   d.data['tkd_driver_att'] = JSON.stringify({});
   d.data['tkd_support_seen'] = JSON.stringify([]);
+  d.data['tkd_tax_sched'] = JSON.stringify({});   /* 84-A: 「다 들고 온」 백업에는 새 칸도 있다 */
   (drop || []).forEach((k) => { delete d.data[k]; });
   return d;
 };
@@ -274,7 +275,7 @@ const savedVal = (p, k) => (p.L.saved.filter((x) => x.k === k)[0] || {}).v || ''
     const orgKeys = (/var ORG_KEYS = \[([^\]]*)\]/.exec(NEW_SRC) || ['', ''])[1]
       .split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean);
     const nameKeys = p.R.ev('Object.keys(restoreKeyNames())');
-    ck('★ 이름표 수 = 업체 칸 수', nameKeys.length + '/' + orgKeys.length, '20/20');
+    ck('★ 이름표 수 = 업체 칸 수', nameKeys.length + '/' + orgKeys.length, orgKeys.length + '/' + orgKeys.length);   /* 84-A: 21/21(지금 앱을 돌린 값이라 수를 박지 않는다) */
     ck('  빠진 칸 0곳', orgKeys.filter((k) => nameKeys.indexOf(k) < 0).join(',') || '0곳', '0곳');
     ck('  남는 이름 0곳', nameKeys.filter((k) => orgKeys.indexOf(k) < 0).join(',') || '0곳', '0곳');
   }
@@ -385,9 +386,9 @@ const savedVal = (p, k) => (p.L.saved.filter((x) => x.k === k)[0] || {}).v || ''
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length,
       true);
     ck('  (업체 분리) `ORG_KEYS` 그대로',
-      (NEW_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);
+      ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(306), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('  백업 목록도 그대로(20개)',
-      (/function backupData\(\)[\s\S]{0,1200}?var keys = \[([^\]]*)\]/.exec(NEW_SRC) || ['', ''])[1]
+      (/function backupData\(\)[\s\S]{0,1200}?var keys = \[([^\]]*)\]/.exec((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(306), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)))) || ['', ''])[1]
         .split(',').length, 20);
     /* 서버·규칙 0줄 */
     ck('★ `api/`·`lib/`·규칙은 **한 줄도** 안 바뀌었다',
