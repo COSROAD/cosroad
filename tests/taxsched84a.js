@@ -102,11 +102,15 @@ console.log('\n════ ③ 사업자 종류 × 급여 · 반기 · 간이�
   ck('개인 일반 · 급여 줌', codes('general', true, false), 'dayw,inc,incM,ins,pay,simH1,simH7,vatG1,vatG4,vatG7,vatGa,wht');
   ck('개인 간이 · 급여 줌', codes('simple', true, false), 'dayw,inc,incM,ins,pay,simH1,simH7,vatS1,vatS7,wht');
   ck('면세 개인 · 급여 줌', codes('exempt', true, false), 'biz,dayw,inc,incM,ins,pay,simH1,simH7,wht');
-  ck('법인 · 급여 줌', codes('corp', true, false), 'cit,citM,dayw,ins,pay,simH1,simH7,vatC1,vatC4,vatC7,vatCa,wht');
+  ck('법인 · 급여 줌', codes('corp', true, false), 'cit,citL,citM,dayw,ins,pay,simH1,simH7,vatC1,vatC4,vatC7,vatCa,wht');   /* 84-A 보정: 법인지방소득세 citL */
   ck('면세 개인 · 급여 안 줌 → 사업장현황·종소세만', codes('exempt', false, false), 'biz,inc,incM');
-  ck('반기납부 → 원천세는 1월·7월만(매월 원천세 없음)', codes('general', true, true).split(',').filter((c) => /^wht/.test(c)).join(','), 'whtH1,whtH7');
+  ck('반기납부 → 원천세는 1월·7월 + 3/10 연말정산분(매월 원천세 없음)', codes('general', true, true).split(',').filter((c) => /^wht/.test(c)).join(','), 'whtH1,whtH3,whtH7');
   const E = make({ today: '2026-01-01', org: { taxBizKind: 'general', taxPayroll: true, taxHalfYear: true } });
-  ck('  반기 원천세 2026 기한 = 01-12 · 07-10', E.taxSchedItems('2026-01-01', '2026-12-31').filter((x) => /^whtH/.test(x.code)).map((x) => x.due).join(' · '), '2026-01-12 · 2026-07-10');
+  ck('  반기 원천세 2026 기한 = 01-12 · 03-10 · 07-10', E.taxSchedItems('2026-01-01', '2026-12-31').filter((x) => /^whtH/.test(x.code)).map((x) => x.due).join(' · '), '2026-01-12 · 2026-03-10 · 2026-07-10');
+  ck('  국세청 3/10 「반기별 납부자 포함」 줄과 같은 날', NTS.some((r) => r.due === '2026-03-10' && /반기별 납부자 포함/.test(r.t)), true);
+  const EC = make({ today: '2026-01-01', org: { taxBizKind: 'corp', taxPayroll: false } });
+  ck('법인지방소득세 — 2026-04-30(목) · 2027-04-30(금)', EC.taxSchedItems('2026-01-01', '2027-12-31').filter((x) => x.code === 'citL').map((x) => x.due).join(' · '), '2026-04-30 · 2027-04-30');
+  ck('  쉬는 날 미룸 — 2028-04-30(일) → 05-01(월·근로자의 날은 2028 표 없음 → 토·일만)', EC.taxSchedItems('2028-04-01', '2028-05-31').filter((x) => x.code === 'citL').map((x) => x.due).join(''), '2028-05-01');
   const E2 = make({ today: '2026-01-01', org: { taxBizKind: 'general', taxPayroll: true } });
   const sim = E2.taxSchedItems('2026-01-01', '2027-06-30').filter((x) => /^sim/.test(x.code)).map((x) => x.due + ':' + x.code);
   ck('간이지급명세서(근로) — 2026 반기 · 2027.1월 지급분부터 매월', sim.slice(0, 6).join(' '), '2026-02-02:simH1 2026-07-31:simH7 2027-02-01:simH1 2027-03-02:simM 2027-03-31:simM 2027-04-30:simM');
