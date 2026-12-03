@@ -424,6 +424,58 @@ function isMoneySupport(it) {
 /* 보조금24 — 지원대상 글이 사업자·기관·시설 대상인가(개인·가구 대상은 아니다) */
 function entityTarget(trgt) { return hasAny(String(trgt || ''), ENTITY_TARGET); }
 
+/* ══ ★★ 83-B: 사업자 「업태·종목」에 맞는 공고를 맨 위로 (사장님 12-03 19:29 「종목이 우선순위로 보이게」) ══
+   앱이 업체 설정의 업태(`cat`)·종목(`item`)을 보낸다(사업자등록증에 적힌 공개 정보 · 비면 안 보낸다).
+   · 낱말로 쪼갠다 — 쉼표·「·」·「/」·띄어쓰기 · 「업」「서비스」「기타」「및」처럼 너무 넓은 말은 뺀다 · 두 글자 이상
+   · 가까운 말 표(`ITEM_SYN`) 한 벌로 넓힌다(입시학원 → 학원·교습 · 화물운송 → 화물·운송 …)
+   · 차례 = ① 종목 낱말이 제목·분야·개요·지원대상에 있는 공고 → ② 업종 낱말 공고 → ③ 그 밖 돈 공고(기관만 맞음) → ④ 🏦 융자·보증
+   · **거름은 더 좁히지 않는다** — 83-A 통과분 그대로이고, 업종 문턱에서 빠졌어도 **종목 낱말 + 돈 판정**이면 살린다(종목이 업종보다 정확하다)
+   · 검색어(q)도 거름은 종전 그대로 · **차례만** 종목 우선 */
+const ITEM_STOP = ['서비스', '기타', '및', '업종', '사업', '산업', '일반', '관련', '부대', '그외', '그밖'];
+const ITEM_SYN = [
+  { has: ['입시', '보습', '교습', '학원', '과외', '교습소', '학습'], add: ['학원', '교습'] },
+  { has: ['어린이집', '보육', '유치원'], add: ['보육', '어린이집'] },
+  { has: ['화물', '용달', '운송', '운수', '퀵'], add: ['화물', '운송'] },
+  { has: ['창고', '물류', '보관'], add: ['물류', '창고'] },
+  { has: ['택배', '소화물', '배송', '배달'], add: ['택배', '배송'] },
+  { has: ['요양', '주야간', '주간보호', '방문요양', '재가', '노인'], add: ['요양', '노인'] },
+  { has: ['장애'], add: ['장애'] },
+  { has: ['도소매', '도매', '소매'], add: ['도매', '소매'] },          /* 「유통」은 안 넣는다 — 「수산업 유통업」(청년어촌)에 걸렸다(83-A·83-B 실측) */
+  { has: ['음식', '외식', '식당', '요식'], add: ['음식점', '외식'] }
+];
+/* 업태·종목 글 → 낱말 목록(쪼개기 + 「업」 꼬리 떼기 + 가까운 말) */
+function itemWords(cat, item) {
+  const raw = (String(cat || '') + ' ' + String(item || '')).split(/[,·ㆍ\/()\[\]\s]+/);
+  const set = {};
+  raw.forEach(function (w) {
+    let x = String(w || '').trim();
+    if (x.length > 2 && /업$/.test(x)) x = x.slice(0, -1);          /* 도소매업 → 도소매 · 운수업 → 운수 */
+    if (x.length < 2 || ITEM_STOP.indexOf(x) >= 0) return;
+    set[x] = true;
+  });
+  Object.keys(set).forEach(function (w) {
+    ITEM_SYN.forEach(function (g) { if (hasAny(w, g.has)) g.add.forEach(function (a) { set[a] = true; }); });
+  });
+  return Object.keys(set);
+}
+/* 이 공고가 우리 종목 공고인가 — 제목·분야·개요·지원대상에서
+   ★ 뒤에 「료·비」가 붙은 것은 **비용 이름**이라 종목으로 안 센다 — 「운송료」(박람회 참가비 항목)·「배송비」·「학원비」
+     (83-B 실측: 광양시 박람회 참가경비 공고가 「운송료」 한 낱말로 🎯 가 되었다) */
+function itemHit(it, words) {
+  if (!words || !words.length) return false;
+  const hay = [it.title, it.field, it.desc, it.trgt].map(function (x) { return String(x || ''); }).join(' ');
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    let p = hay.indexOf(w);
+    while (p >= 0) {
+      const nx = hay.charAt(p + w.length);
+      if (nx !== '료' && nx !== '비') return true;
+      p = hay.indexOf(w, p + 1);
+    }
+  }
+  return false;
+}
+
 /* 업종·검색어 거름 (v245 → 83-A)
    반환: 0 = 제외 / 2 = 남김.
    ★ 검색어(q)가 있을 때 동작은 **종전 그대로** — 제목+분야에서 q 만 찾는다(기관·돈·대상은 안 본다). */
@@ -454,28 +506,39 @@ function moneyInfo(it) {
      채워 우리 지역 공고가 잘려나간다.
    ★ 83-A: 「공통만 매치」 칸이 없어졌다 — 대신 🏦 융자·보증(빌리는 돈)을 **맨 뒤**에 담는다
      (50칸이 넘치면 빌리는 돈부터 잘린다 · 빼지는 않는다 — 사장님이 빼라 하시면 한 줄). */
-function finalize(items, biz, q, region) {
+function finalize(items, biz, q, region, words) {
   const today = todayKST();
   const sidoEntry = region ? findSido(region.sido) : null;
   const sigungu = region ? String(region.sigungu || '').trim() : '';
-  const give = [];        /* 받는 돈 */
-  const loan = [];        /* 빌리는 돈 — 맨 뒤 */
+  const W = Array.isArray(words) ? words : [];
+  const out = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (!it || !it.title) continue;
-    const m = matchFilter(it, biz, q);
+    const mine = itemHit(it, W);
+    let m = matchFilter(it, biz, q);
+    /* ★ 83-B: 업종 문턱에서 빠졌어도 **종목 낱말 + 돈 판정**이면 살린다(검색어일 때는 종전 거름 그대로) */
+    let saved = false;
+    if (!m && !q && mine && BIZ_ORG_KEYS[biz]) {
+      const okMoney = (it.src === 'gov24') ? (!titleExcluded(it.title) && entityTarget(it.trgt)) : isMoneySupport(it);
+      if (okMoney) { m = 2; saved = true; }
+    }
     if (!m) continue;
     if (it.endDate && it.endDate < today) continue;   /* 종료일이 오늘 이전이면 제외 */
     /* v281-1: 지역 해시태그(`it.tags`)와 기관명(`it.org`)을 **따로** 넘긴다 —
        태그는 구조화된 지역 칸이고, 기관명은 붙어 쓰는 약칭을 보는 자리다. */
     if (!regionPass(regionHay(it), sidoEntry, sigungu, it.tags, it.org)) continue;
     const mi = moneyInfo(it);
-    const out = { id: it.id, title: it.title, org: it.org, period: it.period, endDate: it.endDate,
-      field: it.field, tags: it.tags, url: it.url, src: it.src, pub: it.pub || '', money: mi.money, max: mi.max };
-    (mi.money === 'loan' ? loan : give).push(out);
-    if (give.length >= MAX_ITEMS) break;              /* 받는 돈만으로 이미 50칸이면 더 볼 필요 없다 */
+    /* 차례: ① 우리 종목 ② 업종 낱말 ③ 그 밖(기관만 맞음·검색어) ④ 🏦 빌리는 돈(83-A 그대로 맨 뒤) */
+    const hayBiz = [it.title, it.field, it.desc, it.orgs || it.org].map(function (x) { return String(x || ''); }).join(' ');
+    const rank = (mi.money === 'loan') ? 4 : (mine ? 1 : ((!q && hasAny(hayBiz, BIZ_WORDS[biz] || [])) ? 2 : 3));
+    out.push({ id: it.id, title: it.title, org: it.org, period: it.period, endDate: it.endDate,
+      field: it.field, tags: it.tags, url: it.url, src: it.src, pub: it.pub || '', money: mi.money, max: mi.max,
+      rank: rank, mine: rank === 1, saved: saved, _i: i });   /* 🎯 꼬리표는 ① 차례에만 */
   }
-  return give.concat(loan).slice(0, MAX_ITEMS);
+  /* ★ 50칸 자르기 **전에** 정렬한다 — 종목 공고가 51번째에 있어도 남는다(83-A 의 「50칸이면 그만 보기」는 없앴다) */
+  out.sort(function (x, y) { return (x.rank - y.rank) || (x._i - y._i); });
+  return out.slice(0, MAX_ITEMS).map(function (x) { delete x._i; return x; });
 }
 
 /* 응답을 text로 받고 JSON.parse 실패 시 원문을 로그로 남긴다 (검증 3원칙 C) */
@@ -491,7 +554,7 @@ async function fetchJson(url, label, headers) {
 }
 
 /* ── 기업마당 ── */
-async function loadBizinfo(biz, q, region) {
+async function loadBizinfo(biz, q, region, words) {
   const KEY = (process.env.BIZINFO_KEY || '').trim();
   if (!KEY) {
     return { ok: false, message: '서버에 기업마당 키(BIZINFO_KEY)가 없습니다. 기업마당에서 API 사용신청 후 발급받아 넣어주세요.' };
@@ -535,7 +598,7 @@ async function loadBizinfo(biz, q, region) {
       src:     'bizinfo'
     };
   });
-  return { ok: true, items: finalize(items, biz, q, region) };
+  return { ok: true, items: finalize(items, biz, q, region, words) };
 }
 
 /* 문자열 → 짧은 결정적 해시 (djb2). 같은 문자열이면 언제나 같은 값이라
@@ -565,7 +628,7 @@ function gov24Id(r) {
 }
 
 /* ── 정부24 (보조금24) ── */
-async function loadGov24(biz, q, region) {
+async function loadGov24(biz, q, region, words) {
   const KEY = (process.env.DATA_GO_KR_KEY || '').trim();
   if (!KEY) {
     return { ok: false, message: '서버에 공공데이터포털 키(DATA_GO_KR_KEY)가 없습니다.' };
@@ -609,7 +672,7 @@ async function loadGov24(biz, q, region) {
         src:     'gov24'
       };
     });
-    return { ok: true, items: finalize(items, biz, q, region) };
+    return { ok: true, items: finalize(items, biz, q, region, words) };
   }
   return { ok: false, message: lastMsg || '정부24 조회 실패' };
 }
@@ -623,6 +686,8 @@ export default async function handler(req, res) {
   const src = String((req.query && req.query.src) || '').trim();
   const biz = String((req.query && req.query.biz) || '').trim();
   const q = String((req.query && req.query.q) || '').trim().slice(0, 40);
+  /* ★ 83-B: 업태·종목(비면 안 온다) — 낱말 목록으로만 쓴다 */
+  const words = itemWords(String((req.query && req.query.cat) || '').slice(0, 60), String((req.query && req.query.item) || '').slice(0, 60));
   /* 지역 필터 (선택) — 없으면 필터하지 않아 기존과 완전히 동일하게 동작한다 */
   const region = {
     sido:    String((req.query && req.query.sido) || '').trim().slice(0, 20),
@@ -643,7 +708,7 @@ export default async function handler(req, res) {
   if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });
 
   try {
-    const out = (src === 'bizinfo') ? await loadBizinfo(biz, q, region) : await loadGov24(biz, q, region);
+    const out = (src === 'bizinfo') ? await loadBizinfo(biz, q, region, words) : await loadGov24(biz, q, region, words);
     if (!out.ok) return res.status(200).json({ ok: false, message: out.message });
     return res.status(200).json({ ok: true, items: out.items });
   } catch (e) {
