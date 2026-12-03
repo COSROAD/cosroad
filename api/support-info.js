@@ -79,35 +79,63 @@
 /* ★ v325(78-E): 사용 횟수 제한 한 벌 (lib/rate-limit.js · 78-B 결함 6) */
 import { rlGuard } from '../lib/rate-limit.js';
 
-/* 업종별 키워드 — 제목 + 분야 + 기관 문자열을 대상으로 서버에서 필터 */
-const BIZ_KEYWORDS = {
-  academy:   ['교육', '학원', '교습', '돌봄', '아동', '청소년', '통학'],
-  public:    ['요양', '복지', '돌봄', '사회서비스', '노인', '장애'],
-  logistics: ['물류', '운송', '화물', '유통'],
-  delivery:  ['택배', '배송', '물류', '운송']
-};
+/* ══ ★★ 83-A: 「돈 나오는 공고」만 (사장님 12-03 12:34·12:43) ═══════════════════════════════
+   사장님: 「공고에 뜨는 건 **지원금·보조금 나올 때 놓치는 것**을 챙기려는 건데 다른 내용이 많이 올라온다」.
+   v245 「범위 넓히기」는 업종 키워드 ‖ 업종 기관 ‖ **공통 키워드** ‖ 공통 기관 중 하나만 맞으면 통과였다 —
+   공통 키워드의 「경영·디지털·스마트·인력·고용·금융」이 교육생 모집·설명회·박람회·공모전·채용까지 다 통과시켰다.
+   → 판정 = **(업종 지원 기관 ‖ 업종 낱말) && 돈 판정**(`isMoneySupport`) — 둘 다여야 남긴다.
+   ★ 넓은 말(경영·디지털·스마트·금융·인력·고용)은 업종 몫에서 **뺐다** — 돈 판정이 가른다.
+   ★ 검색어(q) 검색은 사람이 찾는 것이라 **종전 그대로**(제목+분야에서 q 만 · 돈·대상 판정 안 건다). */
 
-/* ── 범위 넓히기 (v245, 사장님 결정 2026-10-25) ───────────────────────────────
-   전에는 업종 키워드만 봐서 소상공인·경영지원·교육부 공고가 대부분 빠졌다.
-   이제 네 가지 중 하나만 맞아도 통과한다:
-     ① 업종 키워드  ② 업종 기관  ③ 공통 키워드  ④ 공통 기관
-   기업마당 분야 대분류(경영·금융·인력)도 공통 키워드로 잡힌다.
-   ★ 범위가 넓어진 만큼 50건 제한에서 업종 공고가 밀릴 수 있어,
-     finalize 가 '업종 매치'를 먼저 담고 '공통만 매치'를 뒤에 담는다. */
-const COMMON_KEYWORDS = [
-  '소상공인', '중소기업', '자영업', '경영', '운영자금', '정책자금',
-  '인건비', '고용', '디지털', '스마트', '금융', '인력'
+/* 기관 표 한 벌 — 약칭·정식·산하 꼴을 한 키로 맞춘다. 기관 글은 소관·수행·접수 **모두**(`it.orgs`)에서 본다.
+   ★ 「중소벤처기업」 앞붙이로 찾지 않는다 — 「중소벤처기업진흥공단」(중진공)까지 걸린다. 이름을 그대로 적는다. */
+const ORG_TABLE = {
+  '교육부':  ['교육부'],
+  '교육청':  ['교육청', '교육지원청'],
+  '중기부':  ['중소벤처기업부', '중기부', '중소벤처기업청'],            /* 지방중소벤처기업청 포함 */
+  '소진공':  ['소상공인시장진흥공단', '소진공'],
+  '중진공':  ['중소벤처기업진흥공단', '중진공'],
+  '신보':    ['신용보증기금', '신용보증재단'],                          /* 지역 신용보증재단 포함 */
+  '기보':    ['기술보증기금'],
+  '복지부':  ['보건복지부', '복지부', '사회보장정보원', '중앙사회서비스원', '사회서비스원',
+              '한국노인인력개발원', '한국보건복지인재원', '국민연금공단', '국민건강보험공단'],
+  '행안부':  ['행정안전부', '행안부'],
+  '국토부':  ['국토교통부', '국토부', '한국교통안전공단']                 /* 물류·택배 — 화물 유가보조금 등(표에 따로) */
+};
+/* 업종 → 지원 기관(사장님 기준 표 그대로) */
+const BIZ_ORG_KEYS = {
+  academy:   ['교육부', '교육청', '중기부', '소진공'],
+  public:    ['복지부', '행안부'],
+  logistics: ['중기부', '소진공', '중진공', '신보', '기보', '국토부'],
+  delivery:  ['중기부', '소진공', '중진공', '신보', '기보', '국토부']
+};
+/* 업종 낱말 — 지자체가 낸 공고(기관 표에 지자체는 없다)를 잡는 자리. 넓은 말(교육·복지 단독·유통·경영 등)은 넣지 않는다. */
+const BIZ_WORDS = {
+  academy:   ['학원', '교습', '교육서비스', '방과후', '돌봄', '아동', '청소년', '통학', '소상공인', '자영업'],
+  public:    ['요양', '노인', '장애', '어르신', '사회서비스', '사회복지시설', '복지시설', '돌봄', '장기요양'],
+  logistics: ['물류', '운송', '화물', '소상공인', '자영업', '중소기업'],             /* 「유통업」은 뺐다 — 「수산업 유통업」(청년어촌) 같은 다른 업종에 걸렸다(83-A 실측) */
+  delivery:  ['택배', '배송', '물류', '운송', '화물', '소상공인', '자영업', '중소기업']
+};
+/* 검색어 없이 업종을 줄 때 옛 화면이 쓰던 업종 이름 확인용(400 거절) — 키 넷 그대로 */
+const BIZ_KEYWORDS = BIZ_WORDS;
+
+/* 「무슨 돈」 낱말 — 차례가 곧 꼬리표 우선순위(앞에서 먼저 맞은 것) */
+const MONEY_KINDS = [
+  { tag: 'voucher', words: ['바우처'] },
+  { tag: 'labor',   words: ['인건비', '고용장려', '고용지원금', '채용장려', '장려금', '일자리안정', '일자리 안정'] },
+  { tag: 'cash',    words: ['지원금', '보조금', '지원금액', '사업비 지원', '사업비지원', '무상 지원', '무상지원', '수당', '지원비'] },
+  { tag: 'relief',  words: ['감면', '환급', '세액공제'] },
+  { tag: 'loan',    words: ['정책자금', '운영자금', '경영안정자금', '융자', '이차보전', '보증', '대출'] }
 ];
-/* 업종과 맞닿은 부처·청 — item.org(소관·수행·접수기관)에서 찾는다 */
-const BIZ_ORGS = {
-  academy:   ['교육부', '교육청'],
-  public:    ['보건복지부'],
-  logistics: ['국토교통부'],
-  delivery:  ['국토교통부']
-};
-const COMMON_ORGS = ['중소벤처기업부', '소상공인시장진흥공단'];
-
-const MAX_ITEMS = 50;
+/* 금액 꼴 — 「최대 3천만원」·「업체당 500만원」·「2억원」 */
+const AMOUNT_RE = /(최대|최고|기업당|업체당|개소당|1인당|인당|한도)?\s*([0-9][0-9,.]*)\s*(억|천만|백만|만)\s*원/;
+/* 제목에 있으면 뺀다 — 단 돈 말이 제목에 **같이** 있으면 살린다 */
+const EXCLUDE_TITLE = ['교육생', '수강생', '참가자', '참가기업', '참여기업 모집', '참여자 모집', '설명회', '박람회',
+  '전시회', '세미나', '포럼', '컨퍼런스', '행사', '공모전', '경진대회', '채용', '입주기업', '입주 기업', '멘토링',
+  '컨설팅', '시상', '투표', '교육과정', '아카데미', '캠프', '신입생', '석사과정', '학위과정', '입점자'];
+/* 보조금24 지원대상 — 사업자·기관·시설 대상만 남긴다(개인·가구 대상은 뺀다) */
+const ENTITY_TARGET = ['사업자', '소상공인', '자영업', '법인', '기업', '기관', '시설', '단체', '사업장', '학원',
+  '어린이집', '요양기관', '사업주', '고용주', '운영자', '협동조합'];const MAX_ITEMS = 50;
 
 /* ── 지역 필터 (v211) ──────────────────────────────────────────────────────
    17개 시도 표. official = 정식 명칭, alias = 짧은 별칭·옛 명칭.
@@ -339,41 +367,94 @@ function parseEndDate(text) {
   return found.length ? found[found.length - 1] : '';
 }
 
+/* 올라온 날 → YYYY-MM-DD (「2026-12-02 10:00」·「20261202」·「2026.12.02」 모두) · 모르면 '' */
+function dayOf(v) {
+  const m = /(\d{4})[.\-/]?\s?(\d{2})[.\-/]?\s?(\d{2})/.exec(String(v || ''));
+  return m ? (m[1] + '-' + m[2] + '-' + m[3]) : '';
+}
+
 function hasAny(hay, list) {
   for (let i = 0; i < list.length; i++) { if (hay.indexOf(list[i]) >= 0) return true; }
   return false;
 }
 
-/* 업종 키워드 / 검색어 필터 (v245)
-   검사 대상 = 제목 + 분야 + 기관(item.org).
-   반환: 0 = 제외 / 2 = 업종 매치(업종 키워드·업종 기관) / 1 = 공통만 매치.
-   ★ 검색어(q)가 있을 때 동작은 **종전 그대로** — 제목+분야에서 q 만 찾는다(기관은 안 본다). */
+/* 기관 표에서 이 업종 몫인가 — 기관 글(소관·수행·접수 모두)에서 */
+function orgHit(orgs, biz) {
+  const hay = String(orgs || '');
+  const keys = BIZ_ORG_KEYS[biz] || [];
+  for (let i = 0; i < keys.length; i++) { if (hasAny(hay, ORG_TABLE[keys[i]] || [])) return keys[i]; }
+  return '';
+}
+/* 「돈」 판정에 쓰는 글 — 제목 + 분야 + 사업개요 + 해시태그(+ 정부24 지원내용) */
+function moneyHay(it) {
+  return [it.title, it.field, it.desc, it.tags].map(function (x) { return String(x || ''); }).join(' ');
+}
+function moneyKindOf(text) {
+  const t = String(text || '');
+  for (let i = 0; i < MONEY_KINDS.length; i++) { if (hasAny(t, MONEY_KINDS[i].words)) return MONEY_KINDS[i].tag; }
+  return AMOUNT_RE.test(t) ? 'cash' : '';
+}
+/* 금액 꼴 → 「최대 3,000만원」 — 숫자는 천단위(61-1) */
+function moneyMax(text) {
+  const m = AMOUNT_RE.exec(String(text || ''));
+  if (!m) return '';
+  let n = Number(String(m[2]).replace(/,/g, ''));
+  if (!isFinite(n) || n <= 0) return '';
+  /* 단위는 「만원」·「억원」 둘로 맞춘다 — 「30백만원」·「3천만원」 → 「3,000만원」 */
+  let unit = m[3];
+  if (unit === '백만') { n = n * 100; unit = '만'; }
+  else if (unit === '천만') { n = n * 1000; unit = '만'; }
+  const num = (n % 1 === 0) ? n.toLocaleString('en-US') : String(n);
+  return (m[1] && m[1] !== '한도' ? m[1] : '최대') + ' ' + num + unit + '원';
+}
+function titleExcluded(title) { return hasAny(String(title || ''), EXCLUDE_TITLE); }
+/* ★ 83-A 한 벌 — 돈 나오는 공고인가.
+   ① 제목에 빼기 말(설명회·모집·채용…)이 있고 **제목에 돈 말이 없으면** 뺀다
+   ② 그다음 검사 글(제목·분야·개요·태그) 어디든 돈 말(또는 금액 꼴)이 있으면 남긴다 */
+function isMoneySupport(it) {
+  const title = String((it && it.title) || '');
+  if (titleExcluded(title) && !moneyKindOf(title)) return false;
+  return !!moneyKindOf(moneyHay(it));
+}
+/* 보조금24 — 지원대상 글이 사업자·기관·시설 대상인가(개인·가구 대상은 아니다) */
+function entityTarget(trgt) { return hasAny(String(trgt || ''), ENTITY_TARGET); }
+
+/* 업종·검색어 거름 (v245 → 83-A)
+   반환: 0 = 제외 / 2 = 남김.
+   ★ 검색어(q)가 있을 때 동작은 **종전 그대로** — 제목+분야에서 q 만 찾는다(기관·돈·대상은 안 본다). */
 function matchFilter(item, biz, q) {
   const titleField = (String(item.title || '') + ' ' + String(item.field || ''));
   if (q) return titleField.indexOf(q) >= 0 ? 2 : 0;
-  const hay = titleField + ' ' + String(item.org || '');
-  const keys = BIZ_KEYWORDS[biz];
-  if (!keys) return 2;                                   /* 업종 지정이 없으면 전부 통과(종전과 같음) */
-  if (hasAny(hay, keys)) return 2;                       /* ① 업종 키워드 */
-  const orgs = BIZ_ORGS[biz] || [];
-  if (hasAny(String(item.org || ''), orgs)) return 2;    /* ② 업종 기관 */
-  if (hasAny(hay, COMMON_KEYWORDS)) return 1;            /* ③ 공통 키워드 */
-  if (hasAny(String(item.org || ''), COMMON_ORGS)) return 1; /* ④ 공통 기관 */
-  return 0;
+  if (!BIZ_ORG_KEYS[biz]) return 2;                      /* 업종 지정이 없으면 전부 통과(종전과 같음) */
+  const hay = titleField + ' ' + String(item.desc || '') + ' ' + String(item.orgs || item.org || '');
+  const byOrg = !!orgHit(item.orgs || item.org, biz);
+  const byWord = hasAny(hay, BIZ_WORDS[biz] || []);
+  if (!byOrg && !byWord) return 0;                       /* 업종 몫이 아니다 */
+  if (item.src === 'gov24') {
+    /* 보조금24 는 원래 「지원 서비스」 — 빼기 표만 적용 + 사업자·기관·시설 대상만 */
+    if (titleExcluded(item.title)) return 0;
+    if (!entityTarget(item.trgt)) return 0;
+    return 2;
+  }
+  return isMoneySupport(item) ? 2 : 0;                   /* 돈 판정을 **반드시** 통과 */
+}
+/* 카드에 붙일 「무슨 돈」·금액 — 검색어 결과에도 붙인다(보여 주기만) */
+function moneyInfo(it) {
+  const hay = moneyHay(it);
+  return { money: moneyKindOf(String(it.title || '')) || moneyKindOf(hay), max: moneyMax(String(it.title || '') + ' ' + hay) };
 }
 
-/* 공통 마무리: 키워드 필터 → 마감 지난 공고 제외 → 지역 필터 → 50건 제한.
+/* 공통 마무리: 거름 → 마감 지난 공고 제외 → 지역 필터 → 50건 제한.
    ★ 50건 제한은 반드시 지역 필터 '뒤'에 온다 — 앞에 두면 타 지역 공고가 50칸을
      채워 우리 지역 공고가 잘려나간다.
-   ★ v245: 범위를 넓히면서 공통 공고가 50칸을 채워 업종 공고가 밀리는 일이 생긴다 →
-     업종 매치를 먼저 담고 공통만 매치를 뒤에 담은 뒤 50건으로 자른다.
-     (마감·지역 필터 위치는 그대로 — 50건 제한 앞이다) */
+   ★ 83-A: 「공통만 매치」 칸이 없어졌다 — 대신 🏦 융자·보증(빌리는 돈)을 **맨 뒤**에 담는다
+     (50칸이 넘치면 빌리는 돈부터 잘린다 · 빼지는 않는다 — 사장님이 빼라 하시면 한 줄). */
 function finalize(items, biz, q, region) {
   const today = todayKST();
   const sidoEntry = region ? findSido(region.sido) : null;
   const sigungu = region ? String(region.sigungu || '').trim() : '';
-  const bizHit = [];      /* 업종 키워드·업종 기관 */
-  const commonHit = [];   /* 공통만 */
+  const give = [];        /* 받는 돈 */
+  const loan = [];        /* 빌리는 돈 — 맨 뒤 */
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (!it || !it.title) continue;
@@ -383,10 +464,13 @@ function finalize(items, biz, q, region) {
     /* v281-1: 지역 해시태그(`it.tags`)와 기관명(`it.org`)을 **따로** 넘긴다 —
        태그는 구조화된 지역 칸이고, 기관명은 붙어 쓰는 약칭을 보는 자리다. */
     if (!regionPass(regionHay(it), sidoEntry, sigungu, it.tags, it.org)) continue;
-    (m === 2 ? bizHit : commonHit).push(it);
-    if (bizHit.length >= MAX_ITEMS) break;            /* 업종만으로 이미 50칸이면 더 볼 필요 없다 */
+    const mi = moneyInfo(it);
+    const out = { id: it.id, title: it.title, org: it.org, period: it.period, endDate: it.endDate,
+      field: it.field, tags: it.tags, url: it.url, src: it.src, pub: it.pub || '', money: mi.money, max: mi.max };
+    (mi.money === 'loan' ? loan : give).push(out);
+    if (give.length >= MAX_ITEMS) break;              /* 받는 돈만으로 이미 50칸이면 더 볼 필요 없다 */
   }
-  return bizHit.concat(commonHit).slice(0, MAX_ITEMS);
+  return give.concat(loan).slice(0, MAX_ITEMS);
 }
 
 /* 응답을 text로 받고 JSON.parse 실패 시 원문을 로그로 남긴다 (검증 3원칙 C) */
@@ -429,6 +513,11 @@ async function loadBizinfo(biz, q, region) {
       id:      'bz_' + String(r.seq || r.pblancId || r.link || r.pblancUrl || '').trim(),
       title:   String(r.title || r.pblancNm || '').trim(),
       org:     String(r.author || r.jrsdInsttNm || r.excInsttNm || '').trim(),
+      /* ★ 83-A: 기관 표는 소관·수행 **둘 다** 본다(`org` 는 화면·지역 판정용으로 그대로 둔다) */
+      orgs:    [r.author, r.jrsdInsttNm, r.excInsttNm].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' · '),
+      desc:    String(r.description || r.bsnsSumryCn || '').replace(/<[^>]*>/g, ' ').slice(0, 2000),
+      trgt:    String(r.trgetNm || '').trim(),
+      pub:     dayOf(r.pubDate || r.creatPnttm),
       period:  period,
       endDate: parseEndDate(period),
       field:   String(r.lcategory || r.pldirSportRealmLclasCodeNm || r.hashTags || '').trim(),
@@ -500,6 +589,11 @@ async function loadGov24(biz, q, region) {
         id:      'g24_' + gov24Id(r),
         title:   String(r['서비스명'] || '').trim(),
         org:     String(r['소관기관명'] || r['접수기관명'] || '').trim(),
+        /* ★ 83-A: 소관·접수 둘 다 · 지원대상(사업자·기관·시설만 남긴다) · 지원내용(돈 꼬리표용) */
+        orgs:    [r['소관기관명'], r['접수기관명']].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' · '),
+        desc:    (String(r['지원내용'] || '') + ' ' + String(r['서비스목적'] || '')).slice(0, 2000),
+        trgt:    String(r['지원대상'] || '').trim(),
+        pub:     dayOf(r['수정일시']),
         period:  period,
         endDate: parseEndDate(period),
         field:   String(r['지원유형'] || r['지원대상'] || '').trim(),
