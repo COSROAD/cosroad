@@ -255,8 +255,9 @@ console.log(NL + '════ ⑤ 보완 D — 오늘 아닌 요일이면 보�
     (CODE.match(/if\(notTodayBlocked\(\)\) return;/g) || []).length, gates.length);
   ck('운행 화면에 **꺼짐 안내 띠**가 있다',
     /_sendOff[\s\S]{0,400}보내기·완료는 꺼져 있어요/.test(CODE), true);
+  /* ★ 85-A 보완: 학원·공공 하원 💬(하차완료 짝)를 뺐다 — 남은 자리 넷(곧도착 · 물류·택배 💬 · 납품/배송완료 · 하차완료) */
   ck('완료·보내기 단추가 흐려진다(`_offDim`)',
-    (CODE.match(/\$\{_offDim\}/g) || []).length >= 5, true);
+    (CODE.match(/\$\{_offDim\}/g) || []).length >= 4, true);
   ck('공유 창 단추도 오늘이 아니면 꺼진다', /const _on=!!departTplCode\(\) && _today;/.test(CODE), true);
   ck('  그 까닭을 적는다', /오늘\(' \+ todayDay\(\) \+ '요일\)만 보낼 수 있어요/.test(CODE), true);
 }

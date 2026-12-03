@@ -112,9 +112,9 @@ const cardCount = (p, leg, on) => p.evaluate(({ leg, on }) => {
   console.log('\n① 기사 카드 단추 — 업종 넷 × 단계 × 위치 꺼짐/켬(흉내) · 390');
   const WANT = {
     'academy·pickup':  { tel: 4, kakao: 0, soon: 0, done: 0 },
-    'academy·dropoff': { tel: 4, kakao: 2, soon: 0, done: 2 },
+    'academy·dropoff': { tel: 4, kakao: 0, soon: 0, done: 2 },   /* ★ 85-A 보완: 하원 💬 뺌 */
     'public·pickup':   { tel: 4, kakao: 0, soon: 0, done: 0 },
-    'public·dropoff':  { tel: 4, kakao: 2, soon: 0, done: 2 }
+    'public·dropoff':  { tel: 4, kakao: 0, soon: 0, done: 2 }
   };
   const table = [];
   for (const [biz, leg] of [['academy', 'pickup'], ['academy', 'dropoff'], ['public', 'pickup'], ['public', 'dropoff'], ['logistics', null], ['delivery', null]]) {
@@ -129,7 +129,7 @@ const cardCount = (p, leg, on) => p.evaluate(({ leg, on }) => {
     await po.__ctx.close();
     table.push([key, JSON.stringify(old), JSON.stringify(off), JSON.stringify(on)]);
     if (WANT[key]) {
-      say(JSON.stringify(off) === JSON.stringify(WANT[key]), ('★ [' + key + '] 꺼짐 → 📞·📞²·완료만 · 곧도착 0').padEnd(48) + JSON.stringify(off));
+      say(JSON.stringify(off) === JSON.stringify(WANT[key]), ('★ [' + key + '] 꺼짐 → 📞·📞²·완료만 · 곧도착·💬 0').padEnd(48) + JSON.stringify(off));
       say(JSON.stringify(on) === JSON.stringify(WANT[key]), ('  [' + key + '] 켬(흉내)도 같다(위치와 상관없음)').padEnd(48) + JSON.stringify(on));
       say(old.soon === 2, ('  대조 ' + OLD_REF + ' — 곧도착 2(재현)').padEnd(48) + JSON.stringify(old));
     } else {

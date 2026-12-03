@@ -279,7 +279,8 @@ console.log(NL + '════ ⑤ 앱 — 카드 단추 · 출발 알림 단추
   ck('★ 카드 📞 — 학원·공공은 늘(`_acadPub||!LIVE_APP_ON`)', /\$\{s\.phone&&\(_acadPub\|\|!LIVE_APP_ON\)\?`<a href="tel:/.test(card), true);
   ck('  📞² 도 같다', /\$\{s\.phone2&&\(_acadPub\|\|!LIVE_APP_ON\)\?`<a href="tel:/.test(card), true);
   ck('★ 「곧도착」·「곧 도착+문자」 — 학원·공공 0(`!_acadPub`) · 물류·택배는 77-D 그대로', /\$\{s\.phone&&!_done&&!_acadPub&&!LIVE_APP_ON\?`<span onclick="event\.stopPropagation\(\);\$\{_drop\?'sendDropoffSoon':'sendArrivalSoon'\}/.test(card), true);
-  ck('  하원 💬(하차완료 짝) — 학원·공공은 늘', /\$\{\(LIVE_APP_ON&&!_acadPub\)\?'':`<span onclick="event\.stopPropagation\(\);sendDropoffDone/.test(card), true);
+  ck('★ 하원 💬(하차완료 짝) — 뺐다(85-A 보완 · 하원 카드는 학원·공공에만 있다)', /sendDropoffDone\(\$\{s\.id\}\)" style="[^"]*">💬</.test(card), false);
+  ck('  하원 「🏠 하차완료」는 남았다', /sendDropoffDone\(\$\{s\.id\}\)" style="[^"]*">🏠 하차완료</.test(card), true);
   ck('  물류·택배 💬 는 77-D 그대로(`LIVE_APP_ON?`)', /\$\{LIVE_APP_ON\?'':`<span onclick="event\.stopPropagation\(\);sendDeliveryDone/.test(card), true);
   ck('  `_acadPub` = 학원·공공', /const _acadPub=\(getBizType\(\)==='academy'\|\|getBizType\(\)==='public'\);/.test(card), true);
   ck('  `sendDropoffSoon` — 카드에서 부르는 길은 학원·공공(하원)뿐이라 이제 0 · 함수는 남김(묶음 다섯이 그 본문을 지킨다)',
@@ -301,7 +302,7 @@ console.log(NL + '════ ⑤ 앱 — 카드 단추 · 출발 알림 단추
   const qa = (t) => { const i = APP.indexOf("t:'" + t + "'"); return i < 0 ? '' : APP.slice(i, APP.indexOf("'}", i)); };
   ck('★ 문답 「하원(귀가) 알림 켜기·끄기」 — 타는/안 타는 차이', /차량을 안 타는 «회원»/.test(qa('하원(귀가) 알림 켜기·끄기')) && /그날 차량을 타는 «회원»/.test(qa('하원(귀가) 알림 켜기·끄기')), true);
   ck('  문답 「출발 알림 보내기」 — 하원 귀가 출발 알림 지금부터', /하원 단계의 「🏠 귀가 출발 알림」은 지금부터 열려요/.test(qa('출발 알림 보내기 (옛 「📍 공유」)')), true);
-  ck('  문답 「운행 중 완료·알림」 — 학원·공공 곧도착 없앰', /「곧도착」·「곧 도착\+문자」는 없앴어요/.test(qa('운행 중 완료·알림')), true);
+  ck('  문답 「운행 중 완료·알림」 — 학원·공공 곧도착·하원 💬 없앰', /「곧도착」·「곧 도착\+문자」와 하원 카드의 💬 는 없앴어요/.test(qa('운행 중 완료·알림')), true);
   ck('  문답 수 그대로(88 → 88)', (APP.match(/\{role:'(?:admin|driver|all)', keys:\[/g) || []).length,
     (LF(T.srcAt(OLD_REF)).match(/\{role:'(?:admin|driver|all)', keys:\[/g) || []).length);
   const ver = (/const APP_VERSION = (\d+);/.exec(LF(T.srcAt(THIS) || APP)) || [])[1];

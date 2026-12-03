@@ -277,12 +277,16 @@ console.log(NL + '════ ④ 💬 색 — 변수로');
 {
   ck('★★ `#FEE500` 하드코딩 **0회**(`:root` 선언·쪽지 제외)',
     (CODE.match(/background:#FEE500/g) || []).length, 0);
-  ck('  운행 카드 두 자리가 변수',
-    (CODE.match(/background:var\(--kakao\);border:1px solid #F5DC00/g) || []).length, 2);
+  /* ★ 85-A 보완(사장님 12-03): 학원·공공 하원 카드 💬 를 뺐다 — 「두 자리」는 **79-G 회차의 약속**이라 그 커밋 글로 재고, 지금은 하나(물류·택배)다 */
+  const C329 = codeOnly(LF(T.srcAt(T.thisRef(329)) || APP));
+  ck('  운행 카드 두 자리가 변수 — 79-G 커밋 글',
+    (C329.match(/background:var\(--kakao\);border:1px solid #F5DC00/g) || []).length, 2);
+  ck('  (지금) 하원 💬 를 뺀 뒤 한 자리(물류·택배) — 85-A 보완',
+    (CODE.match(/background:var\(--kakao\);border:1px solid #F5DC00/g) || []).length, 1);
   ck('★ `:root` 카톡 변수는 **둘 그대로**(61-2 원칙)',
     (APP.match(/--kakao[a-z-]*:/g) || []).length, 2);
-  ck('  테두리는 그대로 뒀다(변수를 더하지 않았다)',
-    (CODE.match(/border:1px solid #F5DC00/g) || []).length, 2);
+  ck('  테두리는 그대로 뒀다(변수를 더하지 않았다) — 79-G 커밋 글',
+    (C329.match(/border:1px solid #F5DC00/g) || []).length, 2);
   /* ★★ **글자색은 넣지 않았다** — 지시문 ④ 는 `var(--kakao-ink)` 도 적었지만 같은 줄에
      「화면 변화 0 확인」이 있다. 실제 크롬으로 **같은 자리에서 스타일만 바꿔** 재어 보니
      바탕만 바꾸면 사진이 **746B 로 바이트까지 같고**, 글자색까지 넣으면 **761B 로 달라졌다**
