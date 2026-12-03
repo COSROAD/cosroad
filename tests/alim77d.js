@@ -123,10 +123,12 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
     const before = JSON.stringify(Object.keys(S.docs).sort());
     const r = await dep(S, leg);
     const after = JSON.stringify(Object.keys(S.docs).sort());
+    /* ★ 85-A(사장님 12-03): **하원(drop) 단계는 위치 꺼짐에도 받는다**(위치 없는 귀가 알림톡) — 그 둘은 아래 85-A 묶음이 잰다 */
+    if (leg === 'drop') { ck('★ [' + biz + ' · drop] 위치 꺼짐 → 85-A 부터 받는다(200)', r.code, 200); continue; }
     ck('★ [' + biz + ' · ' + leg + '] 위치 꺼짐 → 403 live_off · 발송 0 · 새 문서 0',
       r.code + '/' + r.body.code + '/' + S.aligo.length + '/' + (before === after), '403/live_off/0/true');
   }
-  ck('  서버 맨 앞에서 끊는다(로그인 확인보다 앞)', /async function departBulk[^{]*\{[\s\S]{0,600}?if \(!LV\.LIVE_ON\)[\s\S]{0,300}?whoIsCalling/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
+  ck('  서버 맨 앞에서 끊는다(로그인 확인보다 앞)', /async function departBulk[^{]*\{[\s\S]{0,1400}?if \(!LV\.LIVE_ON(?: && String\(b\.leg \|\| ''\) !== 'drop')?\)[\s\S]{0,300}?whoIsCalling/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
   const flow = [];
   for (const [biz, leg] of [['academy', 'pick'], ['academy', 'drop'], ['public', 'pick'], ['public', 'drop'], ['logistics', 'depart'], ['delivery', 'depart']]) {
     const S = seedS(biz);
@@ -192,6 +194,8 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
       S.docs['orgs/' + ORG + '/data/org'] = { value: JSON.stringify({ name: '가온학원', leaveNotify: true }), updatedAt: 1 };
       S.docs['orgs/' + ORG + '/data/attendanceTime'] = { value: JSON.stringify({ [KDATE]: { 1: '08:10' } }), updatedAt: 1 };
       if (marked) S.docs['leaveSent/' + ORG] = { day: KDATE, ids: { '1': true }, updatedAt: 1 };
+      /* ★ 85-A: 차량 타는 «회원» 은 PIN 때 안 보낸다 — 이 장면은 「PIN 때 보내는」 길이라 오늘 하원을 뺀 «회원» 으로 둔다 */
+      S.docs['orgs/' + ORG + '/carState/car1'] = { value: JSON.stringify({ rideOff: { 1: { offOn: false, offOnDay: KDATE } } }), updatedAt: 1 };
       S.tokens = { kioskTok: { uid: 'ksk_' + ORG, kiosk: true, org: ORG } };
       S.env = { FIREBASE_SERVICE_ACCOUNT: '{"project_id":"x"}', OTP_SECRET: SECRET, ALIGO_KEY: 'K', ALIGO_USER_ID: 'U', ALIGO_SENDER_KEY: 'SK', ALIGO_SENDER: '0212345678' };
       S.n = 0;

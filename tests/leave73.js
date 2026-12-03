@@ -59,6 +59,15 @@ function st(over) {
     S.docs['orgs/' + ORG + '/carState/car1'] = {
       value: JSON.stringify({ dropDone: over.dropDone }), updatedAt: 1 };
   }
+  /* ★ 85-A: 그날 차량을 **타는** «회원» 은 하원 PIN 때 안 보낸다(기사 「🏠 귀가 출발 알림」 때 간다) —
+     이 묶음은 「PIN 때 보내는」 길을 재므로 **오늘 하원을 뺀(안 타는)** «회원» 으로 둔다(`over.rider` 면 그대로 탄다) */
+  if (!over.rider) ['car1', 'car2', 'car3'].forEach((cid) => {
+    const k = 'orgs/' + ORG + '/carState/' + cid;
+    const v = S.docs[k] ? JSON.parse(S.docs[k].value) : {};
+    v.rideOff = Object.assign({}, v.rideOff || {});
+    MEM.forEach((m) => { v.rideOff[m.id] = { offOn: false, offOnDay: KDATE }; });
+    S.docs[k] = { value: JSON.stringify(v), updatedAt: 1 };
+  });
   S.tokens = { ownerTok: { uid: OWNER, firebase: { sign_in_provider: 'password' } },
                kioskTok: { uid: 'ksk_' + ORG, kiosk: true, org: ORG } };
   S.env = { FIREBASE_SERVICE_ACCOUNT: '{"project_id":"x"}', OTP_SECRET: SECRET,

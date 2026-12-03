@@ -110,6 +110,15 @@ function st(over) {
   Object.keys(over.carState || {}).forEach((cid) => {
     S.docs['orgs/' + ORG + '/carState/' + cid] = { value: JSON.stringify(over.carState[cid]), updatedAt: 1 };
   });
+  /* ★ 85-A: 그날 차량을 **타는** «회원» 은 하원 PIN 때 안 보낸다(기사 「🏠 귀가 출발 알림」 때 간다) —
+     이 묶음은 「PIN 때 보내는」 길을 재므로 **오늘 하원을 뺀(안 타는)** «회원» 으로 둔다(`over.rider` 면 그대로 탄다) */
+  if (!over.rider) ['car1', 'car2', 'car3'].forEach((cid) => {
+    const k = 'orgs/' + ORG + '/carState/' + cid;
+    const v = S.docs[k] ? JSON.parse(S.docs[k].value) : {};
+    v.rideOff = Object.assign({}, v.rideOff || {});
+    MEM.forEach((m) => { v.rideOff[m.id] = { offOn: false, offOnDay: over.day || KDATE }; });
+    S.docs[k] = { value: JSON.stringify(v), updatedAt: 1 };
+  });
   S.tokens = { ownerTok: { uid: OWNER, firebase: { sign_in_provider: 'password' } },
                kioskTok: { uid: 'ksk_' + ORG, kiosk: true, org: ORG } };
   S.env = { FIREBASE_SERVICE_ACCOUNT: '{"project_id":"x"}', OTP_SECRET: SECRET,
@@ -438,7 +447,9 @@ console.log(NL + '════ ⑦ 규칙 0줄 · 앱 바뀐 곳 · 로그아웃
   ck('  (대조) `memberPins` 도 0회 — 같은 방식', (RULES.match(/memberPins/g) || []).length, 0);
   ck('  (대조) 규칙에 있는 이름은 잡힌다(`carState`)', (RULES.match(/carState/g) || []).length > 0, true);
   /* 앱도 그 이름을 쓰지 않는다 */
-  ck('★ 앱(`index.html`)에 `leaveSent` 0회', (CODE.match(/leaveSent/g) || []).length, 0);
+  /* ★ 85-A: 앱이 서버 **응답 칸** `srv.leaveSent`(보낸 수)를 읽게 됐다 — 그 자리(`leaveSent/…` 문서)를 만지는 곳이 0 인지를 잰다 */
+  ck('★ 앱(`index.html`)에 `leaveSent` 자리(컬렉션) 0회', (CODE.match(/['"`]leaveSent['"`\/]/g) || []).length, 0);
+  ck('  앱이 읽는 `leaveSent` 는 응답 칸 하나(`srv.leaveSent`)', (CODE.match(/leaveSent/g) || []).length + '/' + (CODE.match(/srv\.leaveSent/g) || []).length, '1/1');
   ck('`APP_VERSION` 328', (/const APP_VERSION = (\d+);/.exec(T.srcAt(THIS)) || [])[1], '328');
   ck('`version.json` 328', JSON.parse(T.srcAt(THIS, 'version.json')).version, 328);
   /* 앱 바뀐 곳 — 문구와 문답뿐이다 */

@@ -55,6 +55,9 @@ function st(over) {
   if (over.attTime) {
     S.docs['orgs/' + ORG + '/data/attendanceTime'] = { value: JSON.stringify(over.attTime), updatedAt: 1 };
   }
+  /* ★ 85-A: 그날 차량을 **타는** «회원» 은 하원 PIN 때 안 보낸다(기사 「🏠 귀가 출발 알림」 때 간다) —
+     이 묶음은 「PIN 때 보내는」 길을 재므로 **오늘 하원을 뺀(안 타는)** «회원» 으로 둔다 */
+  if (!over.rider) S.docs['orgs/' + ORG + '/carState/car1'] = { value: JSON.stringify({ rideOff: { 1: { offOn: false, offOnDay: KDATE } } }), updatedAt: 1 };
   S.tokens = { ownerTok: { uid: OWNER, firebase: { sign_in_provider: 'password' } },
                kioskTok: { uid: 'ksk_' + ORG, kiosk: true, org: ORG } };
   S.env = { FIREBASE_SERVICE_ACCOUNT: '{"project_id":"x"}', OTP_SECRET: SECRET,

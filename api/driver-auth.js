@@ -574,6 +574,25 @@ export default async function handler(req, res) {
     } catch (e) { return false; }
   }
 
+  /* ★★ 85-A: 그날 하원 차량을 타는가 — 토글 칸은 **오늘 하원차** 문서(`carState/{오늘 하원차}.rideOff[id]`)에서 읽는다
+     (79-C 부터 하원 토글은 그날 탄 차 문서에 적힌다 · `dropDoneToday` 와 같은 문서).
+     ★ 읽기가 실패하면 칸이 없는 것으로 본다(= 켜짐 · 탄다) — 그래도 출발 알림·하차 알림 길이 남아 빠지지 않는다. */
+  async function riderToday(org, mr, biz) {
+    const m = mr && mr._m;
+    if (!m) return false;
+    const car = DP.dayCarOf(m, DP.todayDay(), 'drop', biz);
+    if (!car) return false;
+    let cell = null;
+    try {
+      const snap = await A.db.collection('orgs').doc(org).collection('carState').doc(String(car)).get();
+      if (snap.exists) {
+        const cs = JSON.parse(String((snap.data() || {}).value || '{}'));
+        cell = (cs && cs.rideOff && cs.rideOff[String(mr._id)]) || null;
+      }
+    } catch (e) { cell = null; }
+    return DP.ridesDropToday(m, DP.todayDay(), cell, kstDateStr(), biz);
+  }
+
   async function punchMember(org, pin) {
     const mRef = A.db.collection('orgs').doc(org).collection('data').doc('members');
     let list = null;
@@ -705,6 +724,13 @@ export default async function handler(req, res) {
     if (!phones.length) return 0;
     const biz = await orgBizType(org);
     if (biz !== 'academy' && biz !== 'public') return 0;
+    /* ★★ 85-A(사장님 12-03 19:41·19:48 · 학원·공공 같음): 그날 **차량을 타는** «회원» 이면 PIN 때 보내지 않는다 —
+       귀가 알림은 기사 「🏠 귀가 출발 알림」(`send-alimtalk mode:'depart' leg:'drop'`) 때 간다.
+       출발 알림을 안 누르고 하차 완료만 하면 v328 하차 판정대로 **하차 알림**이 간다(그날 귀가가 안 나갔으므로 — 빠짐 없음).
+       판정은 `DP.ridesDropToday` 한 벌(앱 `ridesDropToday` 와 같은 뜻 · 묶음이 맞댄다).
+       ★ 앱 화면 글(「🚐 차량 하원 — 귀가 알림은 기사님 출발 때 가요」)을 위해 까닭을 `mr.leaveWhy` 에 남긴다.
+       ★ 업체가 하원 알림을 꺼 두었어도 같은 판정이다 — 타는 «회원» 의 귀가 알림은 출발 알림 길이라 이 칸과 무관하다. */
+    if (await riderToday(org, mr, biz)) { mr.leaveWhy = 'rider'; return 0; }
     let on = false, orgName = '';
     try {
       const os = await A.db.collection('orgs').doc(org).collection('data').doc('org').get();
@@ -1265,7 +1291,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, name: mr.name, photo: mr.photo,
                                     time: mr.time, date: mr.date, first: mr.first, sent: sent,
                                     leg: mr.leg, outTime: mr.outTime, gapLeft: mr.gapLeft,
-                                    gapNeed: mr.gapNeed, leaveSent: leaveSent });
+                                    gapNeed: mr.gapNeed, leaveSent: leaveSent,
+                                    leaveWhy: String(mr.leaveWhy || '') });   /* ★ 85-A: 'rider' = 차량 하원(출발 알림 때 감) */
     }
 
     /* ── c) 관리자 공용 기기의 PIN 출퇴근 패드 ── */
@@ -1335,7 +1362,8 @@ export default async function handler(req, res) {
                                       time: mr.time, date: mr.date, first: mr.first,
                                       memberId: mr._id,
                                       leg: mr.leg, outTime: mr.outTime, gapLeft: mr.gapLeft,
-                                      gapNeed: mr.gapNeed, leaveSent: leaveSent2 });
+                                      gapNeed: mr.gapNeed, leaveSent: leaveSent2,
+                                      leaveWhy: String(mr.leaveWhy || '') });   /* ★ 85-A */
       }
       /* 기사도 직원도 아니면 **앱이 «회원» PIN 으로 이어서 본다** — 404 로 알려 준다 */
       if (!carId && !staffId) return fail(res, 404, '기사 PIN 이 아니에요.', 'notdriver');

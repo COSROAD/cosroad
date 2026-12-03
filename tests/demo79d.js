@@ -242,7 +242,8 @@ console.log(NL + '════ ⑤ 문답표 — 새 셋 · 검색어 · 고친 
   ck('★ 투어의 「위치를 기사·…에게 공유」 0', (CODE.match(/위치를 기사/g) || []).length, 0);
   /* ★ 77-D2: 그 회차(v327)의 약속은 그 커밋 글로 · 지금은 위치 깃발에 따라 「③ 출발 알림」/「③ 운행 안내」 */
   ck('  투어가 「출발 알림 보내기」로 적힌다 — v327 커밋 글', /title:'③ 출발 알림'/.test(codeOnly(LF(T.srcAt(process.env.COS_SRC_NEW_REF || T.thisRef(327)) || APP))), true);
-  ck('  (지금) 위치 꺼짐이면 「③ 운행 안내」 — 77-D2', /title:\(LIVE_APP_ON\?'③ 출발 알림':'③ 운행 안내'\)/.test(CODE), true);
+  /* ★ 85-A: 판정을 `shareBtnLook().live` 한 벌로 — 하원 단계(학원·공공)는 위치 꺼짐에도 출발 알림이 열린다 */
+  ck('  (지금) 위치 꺼짐이면 「③ 운행 안내」 — 77-D2 · 85-A 한 벌', /title:\(shareBtnLook\(\)\.live\?'③ 출발 알림':'③ 운행 안내'\)/.test(CODE), true);
 }
 
 console.log(NL + '════ ⑥ 데모 가드 · 버전 · 서버·규칙 0줄 · 로그아웃 짝');

@@ -109,7 +109,8 @@ const attOf = (S) => {
        **사람 정보는 늘지 않았다** — 번호·PIN·해시·명단은 여전히 안 온다(아래 줄이 지킨다).
        서버가 속으로 쓰는 `_id`·`_dropCar` 는 **응답에 넣지 않는다**(이 줄이 그것도 지킨다). */
     ck('★ 이름·시각만 온다', Object.keys(r.body || {}).sort().join(','),
-      'date,first,gapLeft,gapNeed,leaveSent,leg,name,ok,outTime,photo,sent,time');
+      /* ★ 85-A: `leaveWhy`('rider' = 차량 하원 · 출발 알림 때 감) 한 칸 — 사람 정보 아님 */
+      'date,first,gapLeft,gapNeed,leaveSent,leaveWhy,leg,name,ok,outTime,photo,sent,time');
     ck('  이름', (r.body || {}).name, '가하은');
     ck('★ 응답에 **번호가 없다**', /010-/.test(JSON.stringify(r.body)), false);
     ck('★ 출석이 그 칸에 찍혔다', JSON.stringify(attOf(S)), '{"1":"present"}');

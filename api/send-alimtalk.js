@@ -75,7 +75,12 @@ async function departBulk(A, req, res, b) {
   /* ★★ 77-D2(사장님 12-02 09:46): 실시간 위치가 **켜지기 전**(`LIVE_ON=false`)에는 일괄 발송을 **받지 않는다** —
      로그인·명부·빈도 기록·발송·하루 한 번 표시 **모두 0**(맨 앞에서 끊는다 · Firestore 읽기 0).
      앱은 그 동안 단추를 그리지 않는다(`LIVE_APP_ON`). 하원 PIN 귀가·출석·하차 알림은 이 길이 아니라 그대로다. */
-  if (!LV.LIVE_ON) return res.status(403).json({ ok: false, result_code: -1, code: 'live_off', message: '출발 알림은 실시간 위치가 켜지면 열려요.' });
+  /* ★★ 85-A(사장님 12-03 19:41·19:48): **하원(drop) 단계는 위치가 꺼져 있어도 받는다** — 그날 차량을 타는 «회원» 의
+     귀가 알림은 하원 PIN 이 아니라 **이 길**(기사 「🏠 귀가 출발 알림」)로 간다(`driver-auth leaveNotify` 가 타는 «회원» 을 건너뛴다).
+     꺼짐이면 `issueView` 가 `why:'off'` 라 **위치 없는 귀가 알림톡**(학원 UN_7423 · 공공 UN_7424) → 실패면 문자 ·
+     켜짐이면 위치 판(UO_4332·UO_4333 · 77-D 그대로). 하원 단계는 학원·공공에만 있다(`legOk` 가 아래에서 업종을 본다).
+     ★ 등원 픽업·물류·택배 출발은 **종전대로** 꺼짐이면 맨 앞에서 거절(Firestore 읽기 0). */
+  if (!LV.LIVE_ON && String(b.leg || '') !== 'drop') return res.status(403).json({ ok: false, result_code: -1, code: 'live_off', message: '출발 알림은 실시간 위치가 켜지면 열려요.' });
   const caller = await whoIsCalling(A, req);
   if (!caller) return fail(res, 401, '로그인이 필요해요. 다시 로그인한 뒤 보내 주세요.');
   const can = await canSendFor(A, caller, String(b.org || ''));
@@ -109,9 +114,20 @@ async function departBulk(A, req, res, b) {
   const kst = new Date(now + 9 * 3600 * 1000);
   const timeStr = String(kst.getUTCHours()).padStart(2, '0') + ':' + String(kst.getUTCMinutes()).padStart(2, '0');
   const out = { ok: true, sent: 0, already: 0, nophone: 0, failed: 0, skipped: 0, live: 0, why: '' };
+  /* ★★ 85-A: 하원 단계는 그날 **타는** «회원» 만 — 오늘 하원을 뺀 «회원» 은 PIN 때 이미 받았거나(안 타는 «회원») 차에 없다.
+     판정은 `DP.ridesDropToday` 한 벌(하원 PIN `leaveNotify` 와 같은 뜻) · 토글 칸은 그 차 문서 **한 번** 읽는다. */
+  let offMap = {};
+  if (leg === 'drop') {
+    try {
+      const cs = await A.db.collection('orgs').doc(org).collection('carState').doc(String(carId)).get();
+      if (cs.exists) offMap = (JSON.parse(String((cs.data() || {}).value || '{}')) || {}).rideOff || {};
+    } catch (e) { offMap = {}; }
+  }
+  const kd = LV.kstDateStr(now);
   for (const id of ids) {
     const m = list.find((x) => x && String(x.id) === id);
     if (!m || DP.dayCarOf(m, day, dpLeg, biz) !== carId) { out.skipped++; continue; }
+    if (leg === 'drop' && !DP.ridesDropToday(m, day, offMap[id] || null, kd, biz)) { out.skipped++; continue; }
     const already = (leg === 'drop') ? await leaveSentToday(A, org, id) : await LV.departSentToday(A, org, id, now);
     if (already) { out.already++; continue; }
     const phones = [m.phone, m.phone2].map(phoneDigits).filter((p, i, a) => /^0\d{8,10}$/.test(p) && allow.has(p) && a.indexOf(p) === i);

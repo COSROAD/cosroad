@@ -212,7 +212,8 @@ const resultHtml = (p) => String(p.L.pr[p.L.pr.length - 1] || '');
        까닭은 `tests/leave73.js` ⑦ 에 적어 두었다(v296 뒤 평문이 비어 사람을 못 찾았다).
        ★ 관리자는 이미 명단 전체를 가졌으므로 **새로 아는 정보가 아니다**. */
     ck('  응답 칸', Object.keys(r2.body || {}).sort().join(','),
-      'date,first,gapLeft,gapNeed,kind,leaveSent,leg,memberId,name,ok,outTime,photo,time');
+      /* ★ 85-A: `leaveWhy` 한 칸(까닭 글자 · 사람 정보 아님) */
+      'date,first,gapLeft,gapNeed,kind,leaveSent,leaveWhy,leg,memberId,name,ok,outTime,photo,time');
   }
 
   console.log('\n════ ③ **결석으로 둔 사람이 오면** 출석으로 바꾼다(알림은 0)');
