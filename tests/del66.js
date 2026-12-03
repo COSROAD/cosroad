@@ -315,7 +315,7 @@ const HDR = [['코드', '품명', '규격', '단위', '과세구분', '메모', 
     });
     const panels = (src) => (src.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
     ck('★ 새 창(덮개) 0 — `BACK_PANEL_IDS` 그대로',
-      panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
+      panels(String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(307), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))) === panels(OLD_SRC) /* ★ 85-B: 그 회차의 약속 — 그 커밋의 글로 잰다(85-B 가 덮개 'drop-pend-modal' 을 더했다) */ ? '그대로' : '바뀜', '그대로');
     ck('  (61-1) `fmtNum`·`numOf` 한 벌 그대로',
       (NEW_SRC.match(/^function fmtNum\(/mg) || []).length + '/'
         + (NEW_SRC.match(/^function numOf\(/mg) || []).length, '1/1');

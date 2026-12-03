@@ -236,6 +236,19 @@
       · 앱: `shareBtnLook().live = LIVE_APP_ON || isDropLeg()` (하원 단계 = 카톡 노랑 · 창 「📩 귀가 출발 알림 보내기 (N명)」) · `sendDepartNotify` 는 하원 단계면 타는 «회원» id 만 ·
         카드(사장님 20:06 「전화와 완료만」) — **학원·공공은 위치와 상관없이 📞·📞²·완료만**(곧도착·곧 도착+문자 뺌 · `_acadPub`) · 물류·택배는 77-D 그대로.
         `sendDropoffSoon` 은 부르는 곳 0 이 됐지만 **남겼다**(묶음 다섯이 그 본문을 지킨다).
+      · 85-A 보완(087c747): 학원·공공 하원 카드 💬(하차완료 짝)도 뺐다 — 📞·「🏠 하차완료」만.
+    ★★ **85-B(v348 · 사장님 12-04 02:22): 하차완료 잊음 막기 — 학원·공공 하원만 · 기사 화면 새 단추 0 · 판정 한 벌 `dropPendingToday(carId)`**
+      (= 오늘 그 차 하원을 타는 «회원»(`ridesDropToday`) && 하차완료 기록 없음 && 연락처 있음 · 🚶 넣음 · 오늘 뺌·안 다니는 요일 뺌).
+      · A 끝낼 때 확인 창 `dropPendGate` — 자리 셋: 퇴근(`driverPunch('checkout')` 맨 앞) · 하원→픽업(`driveLegPick`) · 머리줄 「나가기」(`logoutAsk` ·
+        관리자는 하원 운행 화면일 때만) · 덮개 `drop-pend-modal`(뒤로가기 = 「돌아가기」 `closeDropPend(true)`) · 오늘 아닌 요일 보기는 창 없음.
+      · B 운행 화면 맨 위 빨간 띠 `dropPendBandHtml` — 기준 = 귀가 출발 알림 보낸 때(`depart`) → 없으면 첫 하차완료(`first`) + 30분(`DROP_PEND_MIN`) ·
+        기기 칸 `tkd_dropwatch_<업체>` = `{date, cars:{차:{depart,first,buzz}}}`(오늘 것만 · 날 바뀌면 버림) · 진동 한 번(`buzz`) · 다시 그릴 타이머 `_dropPendTimer`.
+      · C 관리자 대시보드 `dropPendDashHtml`(맨 위 · 빈 글이면 바이트 그대로) — 「하원 시작」 = 그 차 오늘 하차완료 있음 ‖ 그 «회원» 하원 PIN(`attendanceTime.out`) ·
+        「🏠 하차완료」 → 확인 창 → `sendDropoffDone` 그대로(기록은 `_dropCarOf` = 오늘 하원차 문서 · 관리자가 보던 차와 무관).
+      · ★ 같은 원인 고침: 「탄다」에 **그날 다니는 요일**(`m.days`)을 더했다 — 앱·서버 `ridesDropToday` 둘 다(`days` 칸 없는 옛 자료는 종전대로).
+        85-A 판은 안 다니는 요일에 온 «회원» 을 「탄다」로 잡아 하원 PIN 귀가 알림도 출발 알림도 못 받았다(`tests/drop85b.js` ② 재현).
+      · ★ 묶음 함정: 호출 그래프 묶음(`reach257`)은 지역 변수 `var go=function(){}` 를 **전역 함수 `go`** 로 읽어 엉뚱한 길을 이었다 — 지역 함수 이름은 고유하게(`toPick`·`endFn`).
+        「새 창(덮개) 0」은 회차 약속이라 13 묶음을 그 커밋 글로 고정했다.
     · 완료 시각: carState 에 `delivAt`·`dropAt`(HH:MM · 날짜 칸 옆) → `view doneAt`.
     · 기사 카드 📞·📞²·💬·곧도착은 `LIVE_APP_ON` 이 켜질 때만 숨긴다(꺼진 동안 그대로).
     · ★ 묶음 헬퍼 둘(`sendenv`·`drvenv`)이 `lib/live-core.js` 를 **괄호 안에 가둬** 붙인다(이름 겹침) · `sendenv` 에 `where`·`limit`·`delete`
@@ -1080,7 +1093,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **118** · 에뮬레이터 **30** · 크롬 **75**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **119** · 에뮬레이터 **30** · 크롬 **76**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

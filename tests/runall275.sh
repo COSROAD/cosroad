@@ -134,5 +134,6 @@ run money83a.js    node money83a.js
 run taxsched84a.js node taxsched84a.js
 run item83b.js     node item83b.js
 run leave85a.js    node leave85a.js
+run drop85b.js     node drop85b.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 118 · 118 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 119 · 119 · 0)"

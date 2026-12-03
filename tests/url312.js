@@ -180,7 +180,7 @@ const checkinBody = (p) => {
         + ' -- api lib firestore.rules storage.rules', { maxBuffer: 1 << 24 }).toString().trim() + ']', '[]');
     console.log('      (잰 자리: ' + OLD_REF + ' → ' + (THIS_REF_312 || '작업트리') + ')');
     const panels = (s) => (s.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
-    ck('  새 창(덮개) 0', panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
+    ck('  새 창(덮개) 0', panels(String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(312), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))) === panels(OLD_SRC) /* ★ 85-B: 그 회차의 약속 — 그 커밋의 글로 잰다(85-B 가 덮개 'drop-pend-modal' 을 더했다) */ ? '그대로' : '바뀜', '그대로');
     ck('  (로그아웃 짝) 새 `setInterval`·리스너 0',
       (NEW_SRC.match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length, true);

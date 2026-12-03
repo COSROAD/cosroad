@@ -511,7 +511,7 @@ const DUMP = (over) => {
        덮개를 안 만든 것이다. */
     const panels = (src) => (src.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
     ck('★ 새 창(덮개) 0 — `BACK_PANEL_IDS` 그대로',
-      panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
+      panels(String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(304), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))) === panels(OLD_SRC) /* ★ 85-B: 그 회차의 약속 — 그 커밋의 글로 잰다(85-B 가 덮개 'drop-pend-modal' 을 더했다) */ ? '그대로' : '바뀜', '그대로');
     const blocks = (s) => (s.match(/if\(_lk\)\{ alert\(_lk\); return; \}/g) || []).length;
     ck('  막는 안내는 `alert` 한 줄(이 회차 커밋)', blocks(THIS_SRC), 2);
     ck('  지금 소스는 **줄지 않았다**',

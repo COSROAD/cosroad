@@ -457,7 +457,7 @@ const doSave = (K) => K.save + JSON.stringify(K.mine) + '); ' + saveCall[K.key] 
         + ' -- api lib firestore.rules storage.rules', { maxBuffer: 1 << 24 }).toString().trim() + ']', '[]');
     console.log('      (잰 자리: ' + OLD_REF + ' → ' + (THIS_REF || '작업트리') + ')');
     const panels = (s) => (s.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
-    ck('  새 창(덮개) 0', panels(NEW_SRC) === panels(OLD_SRC) ? '그대로' : '바뀜', '그대로');
+    ck('  새 창(덮개) 0', panels(String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(318), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))) === panels(OLD_SRC) /* ★ 85-B: 그 회차의 약속 — 그 커밋의 글로 잰다(85-B 가 덮개 'drop-pend-modal' 을 더했다) */ ? '그대로' : '바뀜', '그대로');
     ck('  `ORG_KEYS` 그대로',
       ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(318), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */
     ck('  `ORG_DRIVER_KEYS` 그대로(기사 읽기 범위)',
