@@ -11,7 +11,7 @@
 |---|---|---|
 | 스텁(Node · 가짜 Firestore·가짜 알리고) | `tests/runall275.sh` | **119** |
 | 규칙(Firestore 에뮬레이터) | `tests/rulestest/runall41.sh` | **30** |
-| 화면(크롬 · Playwright) | `tests/pw262/runall41.sh` | **76** |
+| 화면(크롬 · Playwright) | `tests/pw262/runall41.sh` | **77** |
 
 세 돌림판 모두 **맨 끝에 「돈 묶음 N 개 · 통과 · 문제」를 찍는다.** 먼저 그 수를 보고,
 기대보다 적으면 **묶음이 사라진 것**이다(통과율부터 보지 말 것).
@@ -65,7 +65,7 @@ bash runall41.sh
 3. 규칙을 고치는 회차는 **에뮬레이터 표 + 크롬 「기사 로그인 → 첫 화면」을 짝으로** 돌린다.
 4. **새 묶음은 돌림판에 적고**, 묶음 수 기대값(위 표·돌림판 끝줄)도 같이 올린다.
 5. **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246.js`·`detect.js`·`qa252.js`·`thisref.js`
-   ·`drvenv.js`·`sendenv.js`·`otpenv.js`·`env261.js`), 측정 도구(`pw262/run262.js`),
+   ·`drvenv.js`·`sendenv.js`·`otpenv.js`·`env261.js`), 측정 도구(`pw262/run262.js` · `pw262/shot86a.js` — 86-A 카드 사진·세로 가운데 재기 · `run86a` 가 함수를 빌려 쓴다),
    씨앗 자료. 통과 문구를 내지 않는 것은 묶음이 아니다.
 
 ## 폴더
