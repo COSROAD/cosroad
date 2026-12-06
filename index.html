@@ -270,6 +270,14 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
 .status-warn{background:var(--warning-light);border:1px solid #FDE68A;color:#92400E;}
 .empty-state{text-align:center;padding:36px 20px;color:var(--gray-400);font-size:13px;}
 .info-box{background:var(--warning-light);border:1px solid #FDE68A;border-radius:var(--radius-sm);padding:9px 13px;margin:0 16px 10px;font-size:11px;color:#92400E;}
+
+/* ★ 86-C2: 날씨 상자 안 비·눈(관리자 현황 줄 · 기사 첫 화면 카드) — 상자 밖으로 안 나간다 · 누름 통과 · 동작 줄이기면 멈춤 */
+.wx-box{position:relative;overflow:hidden;}
+.wx-box .wx-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.wx-box .wx-fx b{position:absolute;top:-14px;display:block;width:2px;height:12px;border-radius:1px;background:rgba(90,130,200,.45);animation:wxfallbox 1.1s linear infinite;}
+.wx-box .wx-fx.snow b{width:6px;height:6px;border-radius:50%;background:rgba(150,170,200,.55);animation-duration:4.5s;}
+@keyframes wxfallbox{to{top:100%;}}
+@media (prefers-reduced-motion: reduce){.wx-box .wx-fx b{animation:none;top:40%;}}
 </style>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -723,7 +731,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 352;
+const APP_VERSION = 353;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -7484,8 +7492,8 @@ var HELP_QA=[
    a:'1. 설정 탭 → 데이터 → 「⬇ 백업」: 전체를 파일로 저장\n2. 「⬆ 복원」: 백업 파일로 되돌리기 (현재 데이터를 덮어써요)\n3. 백업에는 «회원»·차량·코스·«출결»·수납·세무·«알림장»·차계부·급여 수기값·직원에 더해 기사·직원 출퇴근, 거래명세서, 품목, 출석 시각, <b>교육비 납입증명서 발급 이력</b>(v305)까지 — 업체 자료 <b>20가지 전부</b>가 들어가요\n3-1. 증명서 발급 이력은 v305 부터 담깁니다 — <b>그 전에 받아 둔 백업 파일</b>에는 없어서, 그 파일로 복원하면 지금 이력을 <b>그대로 둬요</b>(지우지 않아요)\n4. <b>복원하면 사라지는 분들의 서버 PIN 도 같이 정리해요</b> (v304) — 지금 명단에 있는데 백업 파일에는 없는 «회원»·직원·차량이면 그 <b>출석/기사 PIN·묶인 기기·동승 배정</b>을 서버에서 지워요. 그래야 지워진 분이 PIN 으로 더는 들어오지 못해요\n4-1. 몇 건을 지웠는지 복원이 끝날 때 알려 드려요. 못 지운 것이 있어도 <b>복원은 그대로 진행</b>되고 수만 알려 드려요 — 그때는 그 분·차량을 한 번 더 지우거나 PIN 을 지워 주세요\n5. <b>복원으로 돌아온 분들은 PIN 을 다시 정해 주세요</b> (v304) — 화면에는 「PIN 설정됨」으로 보이지만 그 사이에 지웠다면 서버에 PIN 이 없어요. 앱이 대신 만들지는 못해요(원래 번호를 아무도 모르니까요). 복원이 끝날 때 「🔑 PIN 을 다시 정해 주세요 (N명)」으로 알려 드려요\n6. 들어온 직후(자료를 불러오는 중)에는 복원이 막혀요 — 몇 초 뒤 다시 하시면 됩니다\n7. <b>복원은 그 백업 파일에 들어 있는 자료만 되돌려요</b> (v306) — 옛 백업처럼 <b>빠진 칸</b>이 있으면 그 자료는 폰·서버 <b>모두 그대로 둬요</b>. 복원이 끝나면 「📦 이 백업에 없던 자료 N가지는 그대로 두었어요」로 무엇이 빠졌는지 알려 드려요\n7-1. v305 까지는 빠진 칸도 <b>복원 전 값이 서버로 다시 올라갔어요</b> — 그래서 다른 분이 서버에서 고쳐 둔 자료가 되돌아갈 수 있었어요 (지금은 그런 일이 없어요)\n8. <b>백업 파일에 어느 업체 것인지 적혀요</b> (v308) — 복원할 때 <b>다른 업체 백업</b>이면 「「○○」 백업이에요 — 지금 업체와 다릅니다」로 <b>한 번 더</b> 물어봐요. 「아니요」를 누르면 아무것도 바뀌지 않아요\n8-1. v307 이전에 받아 둔 <b>옛 백업</b>에는 그 표시가 없어서 「표시가 없는 옛 파일이에요」로 한 번 더 물어봐요 — 내 업체 백업이 맞으면 「예」를 누르세요\n8-2. 백업 <b>파일 이름</b>에도 업체 표시가 붙어요 — 업체 이름이 같아도 파일을 구별할 수 있어요. v310 부터는 <b>업체 id 의 마지막 「_」 뒤</b>가 붙습니다 (예: <b>COSROAD_백업_가온학원_acme_2026-11-10.json</b>) — v309 까지는 뒤 6자라 「y_acme」처럼 글자가 잘렸어요'},
   {role:'admin', keys:['날짜점검','날짜','하루전','전날','어제날짜','점검'], t:'날짜 점검 (예전 기록이 하루 전 날짜예요)',
    a:'1. 2026년 10월 하순 이전에는 앱이 오늘 날짜를 세계표준시로 만들어서, 한국 아침 9시 전에 넣은 기록이 「전날 날짜」로 들어갔을 수 있어요\n2. 설정 탭 → 데이터 → 「🗓 날짜 점검」 → 「점검」을 누르면 의심 건만 모아 보여줘요\n3. «출결»은 이렇게 찾아요 — 그날이 그 «회원»의 수업 요일이 아니고, 바로 다음 날이 수업 요일이며, 다음 날엔 기록이 없는 경우\n4. 거래명세서는 이렇게 찾아요 (거래명세서가 있는 업종만) — 만든 시각이 0~8시인데 적힌 날짜가 만든 날의 하루 전인 경우\n5. 「하루 뒤로」를 누르면 한 번 더 물어본 뒤 다음 날짜로 옮겨요 (결석 같은 다른 표시도 그대로 옮겨져요)\n6. 거래명세서는 「열기」를 누르면 그 명세서가 수정 화면으로 열려요 — 날짜만 고쳐 저장하시면 수납·세무도 같이 맞춰져요\n7. 일부러 그 날짜로 넣으신 것이면 「그대로」를 누르세요 — 그 기기에서 다시 안 보여요\n8. 세무 입력은 시각 기록이 없어서 찾을 수 없어요 — 직접 확인해 주세요'},
-  {role:'driver', keys:['출근','퇴근','출퇴근','계기판','근태','출근단추','퇴근단추','둘러보기출퇴근'], t:'출근·퇴근 기록하기',
-   a:'1. 운행 화면 맨 위의 「🌅 출근」·「🌆 퇴근」 단추를 쓰세요 (PIN 을 다시 넣지 않아요 — 기사 화면에는 PIN 판이 아예 없어요)\n2. 로그인과 출근은 따로예요 — 로그인만 해 두면 출근으로 세지 않아요. 일을 시작할 때 「출근」을 눌러 주세요\n3. 시각은 서버가 한국시간으로 찍어요 — 폰 시계를 바꿔도 기록은 바뀌지 않아요\n4. 눌러서 기록되면 단추에 시각이 함께 보여요 (출근 08:30 ✓). 하루에 출근 한 번, 퇴근 한 번이에요\n5. 출근·퇴근 바로 뒤에 「계기판 km」 칸이 떠요 (선택 — 안 넣어도 출퇴근 기록은 그대로 남아요). 칸은 「저장」을 누를 때까지 그대로 있어요 — 화면이 새로 그려져도 넣던 숫자가 남아요. 비운 채 「저장」을 누르면 닫혀요\n6. 출근 때 넣은 값이 운행기록부의 「주행 전」으로 실측 기록돼요 (안 넣으면 전날 마지막 값을 자동으로 써요)\n7. 퇴근 때 넣은 값은 「주행 후」가 돼요\n8. 「지금은 들어갈 수 없어요」가 뜨면 업체 이용 기간이 끝났거나 내 PIN 이 지워진 거예요 — 관리자에게 말씀해 주세요'},
+  {role:'driver', keys:['출근','퇴근','출퇴근','계기판','근태','출근단추','퇴근단추','둘러보기출퇴근','날씨'], t:'출근·퇴근 기록하기',
+   a:'1. 운행 화면 맨 위의 「🌅 출근」·「🌆 퇴근」 단추를 쓰세요 (PIN 을 다시 넣지 않아요 — 기사 화면에는 PIN 판이 아예 없어요)\n2. 로그인과 출근은 따로예요 — 로그인만 해 두면 출근으로 세지 않아요. 일을 시작할 때 「출근」을 눌러 주세요\n3. 시각은 서버가 한국시간으로 찍어요 — 폰 시계를 바꿔도 기록은 바뀌지 않아요\n4. 눌러서 기록되면 단추에 시각이 함께 보여요 (출근 08:30 ✓). 하루에 출근 한 번, 퇴근 한 번이에요\n5. 출근·퇴근 바로 뒤에 「계기판 km」 칸이 떠요 (선택 — 안 넣어도 출퇴근 기록은 그대로 남아요). 칸은 「저장」을 누를 때까지 그대로 있어요 — 화면이 새로 그려져도 넣던 숫자가 남아요. 비운 채 「저장」을 누르면 닫혀요\n6. 출근 때 넣은 값이 운행기록부의 「주행 전」으로 실측 기록돼요 (안 넣으면 전날 마지막 값을 자동으로 써요)\n7. 퇴근 때 넣은 값은 「주행 후」가 돼요\n8. 「지금은 들어갈 수 없어요」가 뜨면 업체 이용 기간이 끝났거나 내 PIN 이 지워진 거예요 — 관리자에게 말씀해 주세요\n9. 출근 전(·퇴근 뒤) 화면 맨 위에 오늘 날씨 카드가 떠요(기상청 제공 · 업체 주소 기준) — 출근하면 사라지고, ✕ 로 닫으면 그날은 다시 안 떠요'},
   {role:'driver', keys:['기사로그인','업체번호','내pin','pin','로그인','기기','번호','비밀번호','탭','운전자'], t:'기사 로그인 (업체 번호 + PIN)',
    a:'1. 첫 화면에서 <b>「🚐 기사 로그인」</b> 탭을 고르세요 (옆은 관리자용이에요)\n2. 관리자에게 받은 <b>업체 번호 6자리</b>와 <b>내 PIN 4자리</b>를 넣고 「🚐 기사로 시작」\n3. 업체 번호는 같은 업체 기사가 모두 같고, PIN 은 사람마다 달라요. 기사는 비밀번호가 없어요\n4. 번호·PIN 을 모르면 관리자에게 물어보세요 — 기사는 스스로 가입하지 않아요. PIN 을 잊었어도 관리자가 바로 다시 정해 줘요\n5. 「로그인 상태 유지」를 켜 두면 다음부터 바로 들어가요\n6. 처음 로그인한 <b>기기·브라우저</b>에 묶여요 (v322) — <b>크롬·엣지·삼성인터넷은 서로 다른 브라우저로 셉니다</b> (같은 폰이어도 다른 브라우저로 열면 막혀요). 기기나 브라우저를 바꿨으면 관리자에게 「📱 기기 풀기」를 요청한 뒤 다시 로그인하세요\n6-1. <b>「이 브라우저가 기기 정보를 저장하지 못해…」</b> 가 뜨면 <b>시크릿(비공개) 창</b>이거나 사이트 데이터(쿠키)가 막힌 거예요 — <b>일반 창</b>에서 열고 쿠키 저장을 허용해 주세요 (v322)\n7. 로그인할 때 <b>시각과 위치</b>가 기록돼요 (거부해도 로그인은 돼요 — 「위치 없음」으로 남아요)\n8. 여러 번 틀리면 10분 동안 잠겨요. 10분 뒤에 다시 해 주세요\n9. 들어가면 바로 운행 화면이에요 — 운행과 «회원» 목록만 보여요 (관리·수납·세무·급여는 안 보여요)\n10. 로그인은 출근이 아니에요 — 출근은 운행 화면의 「🌅 출근」 단추로 해요'},
   {role:'driver', keys:['곧도착','문자','납품완료','배송완료','완료','전화'], t:'운행 중 완료·알림',
@@ -7502,7 +7510,7 @@ var HELP_QA=[
   {role:'admin', keys:['탭','메뉴','화면구성','업종'], t:'관리자 탭 구성 (업종별 차이)',
    a:'1. 업종에 따라 탭 구성이 달라요\n2. 학원·공공: 현황 · «회원»관리 · «출결»관리 · 차량/근태관리 · 스케줄 · 수납관리 · 세무관리 · «알림장» · 파트너 · 이용안내 · 설정\n3. 물류: 여기에 「거래명세서」가 더 있고, 스케줄은 「배송현황」, «출결»관리는 「근태관리」로 보여요\n4. 택배: 수납관리 · 세무관리 · «알림장» 탭이 아예 없어요\n5. 탭이 많으면 탭 줄의 토글 버튼으로 아이콘 격자 보기와 가로 스크롤 보기를 바꿀 수 있어요'},
   {role:'admin', keys:['현황','대시보드','통계','날씨','일기예보'], t:'현황(대시보드) 보는 법',
-   a:'1. 관리자 → 「📊 현황」 탭\n2. 위 카드: 전체 «회원» · 오늘 «출석» · 차량별 오늘 인원 — 카드를 누르면 명단이 아래에 펼쳐져요\n3. 「오늘 «출석률»」 막대와 차량별 진행 막대로 한눈에 확인해요\n3-1. 물류·택배의 「오늘 납품완료(배송완료)」는 <b>그날 기사가 누른 완료 수</b>예요 — 아직 안 간 곳은 「미완료」로 세요 (v335)\n4. 「💰 정부 지원사업」 카드를 누르면 공고 목록이 열려요\n5. 「📑 서류·인증 도움」에는 자주 쓰는 정부 사이트 바로가기가 있어요\n6. 맨 위 날씨 줄은 <b>업체 주소</b> 기준 오늘 날씨예요(기상청 제공) — 누르면 7일 날씨가 펼쳐져요. 설정의 「도착지 주소」를 「📍 검색」으로 넣어야 보이고, 기사 운행 화면 위에도 오늘 날씨가 작게 나와요'},
+   a:'1. 관리자 → 「📊 현황」 탭\n2. 위 카드: 전체 «회원» · 오늘 «출석» · 차량별 오늘 인원 — 카드를 누르면 명단이 아래에 펼쳐져요\n3. 「오늘 «출석률»」 막대와 차량별 진행 막대로 한눈에 확인해요\n3-1. 물류·택배의 「오늘 납품완료(배송완료)」는 <b>그날 기사가 누른 완료 수</b>예요 — 아직 안 간 곳은 「미완료」로 세요 (v335)\n4. 「💰 정부 지원사업」 카드를 누르면 공고 목록이 열려요\n5. 「📑 서류·인증 도움」에는 자주 쓰는 정부 사이트 바로가기가 있어요\n6. 맨 위 날씨 줄은 <b>업체 주소</b> 기준 오늘 날씨예요(기상청 제공) — 누르면 7일 날씨가 펼쳐져요. 설정의 「도착지 주소」를 「📍 검색」으로 넣어야 보이고, 비·눈 오는 날은 그 줄 안에 비·눈이 내려요. 기사는 로그인 뒤 출근 전(·퇴근 뒤) 첫 화면에 오늘 날씨 카드가 떠요 — 운행 중에는 안 보여요'},
   {role:'admin', keys:['차량','호차','기사','배정','차량번호','차종'], t:'차량 등록·기사 배정',
    a:'1. 관리자 → 차량관리 탭 → 「＋ 차량 추가」 (지울 땐 「🗑 현재 차량 삭제」)\n2. 위쪽 호차 단추로 차량을 바꿔 가며 관리해요 — 단추의 <b>( )</b> 안 숫자는 <b>아래 「배정된 «회원»」 수와 같아요</b> (v329). 등원·하원·요일별 가운데 <b>어느 쪽이든</b> 이 차량인 분을 세요 (전에는 등원 차량만 세어 아래 목록과 숫자가 달랐어요)\n3. 차량 카드에 기사명 · 연락처 · 차량번호 · 차종 · 출퇴근 거리(km/일) · 시급 · 식대 · 공제방식을 넣어요\n4. 차종·출퇴근 거리는 운행기록부에, 시급·식대·공제는 급여 계산에 쓰여요\n5. 기사 PIN 은 그 아래 「🔢 기사 로그인 (PIN)」 칸에서 정해요 — PIN 은 서버에만 보관돼서 화면에 값이 보이지 않아요 (「PIN 설정됨 ✓」로만 나와요)\n6. 아래 「배정된 «회원»」에서 이 차량이 도는 «회원»을 넣고 뺄 수 있어요\n7. <b>학원·공공은 등원·하원을 따로 배정해요</b> — 「추가」 위의 「넣을 때: 둘 다 / 등원만 / 하원만」을 고른 뒤 이름을 누르세요 (기본은 「둘 다」)\n8. 하원만 이 차량인 «회원»은 초록 <b>「하원」</b> 띠와 등원 차량 이름이 함께 보여요 — 「하원 해제」로 되돌려요\n9. 등원·하원이 둘 다 이 차량이면 「등원 해제」(하원은 이 차량에 남겨요) · 「전체 해제」를 고를 수 있어요\n9-1. <b>동승 도우미</b>(학원·공공) — 차량 카드 아래 「🧑‍🤝‍🧑 동승 도우미」에서 그 차에 함께 타는 <b>직원</b>을 고를 수 있어요. 한 차량에 한 명이고, PIN 이 있는 직원만 고를 수 있어요\n9-2. 고른 도우미는 <b>자기 직원 PIN</b> 으로 「🚐 기사 로그인」에 들어와 그 차량 운행 화면을 봐요 — 배정을 바꾸면 도우미 화면도 <b>바로</b> 따라가고, 떼면 그 자리에서 자료가 막혀요\n10. 배정은 <b>관리자만</b> 바꿔요 — 기사 화면에는 바꾸는 길이 없어요. 운행 중에 바꾸면 기사 화면에 바로 반영돼요\n11. 기사 PIN은 차량마다 달라야 해요 — 겹치면 서버가 알려 줘요\n12. <b>차량을 지울 때는 서버에서 먼저 정리해요</b> (v303) — 그 차량의 <b>기사 PIN·묶인 기기·동승 도우미 배정</b>을 서버에서 지운 뒤에 차량이 사라져요. 그래야 지운 차량의 기사가 그 PIN 으로 더는 로그인할 수 없어요\n12-1. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 알려 드려요 — 차량은 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요 (이용 기간이 끝난 업체도 막혀요)\n12-2. <b>연결된 것이 있으면 먼저 해제해 달라고 알려 드려요</b> (v304) — ① 이 차량에 배정된 «회원» 이 있으면 「배정된 «회원» N명의 차량을 먼저 바꿔 주세요」 ② 동승 도우미가 있으면 「동승 도우미 ○○ 배정을 먼저 해제해 주세요」. 전에는 말없이 비웠는데, 어디를 고쳐야 하는지 보이도록 바꿨어요\n12-3. <b>지나간 기록은 막지 않아요</b> — «출결»·수납·급여·차계부·운행기록은 그대로 남고 삭제를 막지 않아요\n12-4. <b>요일별로만 이 차를 쓰는 분은 막지 않고</b>, 지울 때 그 <b>요일별 칸만 비워</b> 기본으로 돌려요 (v326) — 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요\n13. 배정 목록에 <b>「📅 요일별」 띠</b>로 보이는 분은 그 차를 <b>그 요일에만</b> 타요 — 그 줄에는 해제 단추가 없어요 (요일별은 «회원» 수정 창에서만 고쳐요)'},
   /* v273 — 두 차량 칸. 학원·공공만 쓰는 기능이라 그 점을 먼저 적는다. */
@@ -8852,11 +8860,15 @@ function dashDropDone(id){
     setTimeout(function(){ try{ if(currentAdminTab==='dashboard') renderAdminTab('dashboard'); }catch(e){} }, 300);
   }, m.name+' 하차완료로 기록하고 하차 알림을 보낼까요?', '하차완료');
 }
-/* ══ ★★ 86-C(사장님 메모 12-04 ③ · 12-06 「앱에도」): 날씨 — 관리자 대시보드 한 줄(+7일) · 기사 운행 머리 아이콘·기온(단추 아님) ══
+/* ══ ★★ 86-C(사장님 메모 12-04 ③ · 12-06 「앱에도」): 날씨 — 관리자 대시보드 한 줄(+7일) ══
+   ★★ 86-C2(사장님 12-06 13:11): 관리자 날씨 줄 **상자 안에만** 비·눈 효과 · 기사(도우미·둘러보기)는 **운행 전 첫 화면에만** 날씨 카드 —
+      「운행 전」 = 오늘 출근 전 또는 퇴근 뒤(`wxDrvBeforeRun`) · 출근해 운행 중이면 **날씨 0**(86-C 의 운행 머리 글 `wxDriveHtml` 은 없앴다) ·
+      카드는 단추 0(✕ 하나 — 닫으면 그날은 안 띄움 · 기기 저장 `tkd_wxcard_off` = 날짜 하나)
    · 자리 = 업체 위치 = 설정 「도착지 주소」(`orgSettings.destLat·destLon` — 기사는 `orgDriver` 의 같은 칸) · 기본값(새 업체 37.4467·126.6516)·좌표 없음 → **숨김**
    · 서버 `/api/weather`(기상청 단기+중기 · 30분 캐시) · 실패면 숨김(오류 글 0) · 계절 색은 앱엔 안 넣는다(화면 통일)
    · 화면은 다시 그리지 않고 **자리(`#wx-dash`·`#wx-drive`)만** 채운다(입력 중 화면을 건드리지 않게 · 80-C)
-   ★ 로그아웃 짝: 메모리 전역 `_wx`(받은 값·30분) 하나 — 로그아웃은 화면을 새로 받는다 · 기기 저장 칸 0 · 리스너·타이머 0 */
+   ★ 로그아웃 짝: 메모리 전역 `_wx`(받은 값·30분) 하나 — 로그아웃은 화면을 새로 받는다 · 리스너·타이머 0 ·
+     기기 저장 `tkd_wxcard_off`(86-C2) = **기기 설정**(꼬리 없음 · 날짜 하나 · 로그아웃해도 그날은 닫힌 채 · 다음 날 저절로 다시 뜬다) */
 var WX_API = 'https://cosroad.vercel.app/api/weather';
 var _wx = { key:'', at:0, data:null, busy:false, open:false };
 function wxCoords(){
@@ -8878,6 +8890,45 @@ function wxEnsure(){
     wxFill();
   }).catch(function(){ _wx.busy=false; _wx.key=c.key; _wx.at=Date.now(); _wx.data=null; wxFill(); });
 }
+/* 비·눈 효과 한 벌(홈 86-C 와 같은 꼴) — 그 상자 안에만 · 누름 통과 · 동작 줄이기면 멈춤(CSS) · 맑음·흐림이면 빈 글 */
+function wxFxHtml(kind){
+  var snow=(kind==='snow'||kind==='sleet'), rain=(kind==='rain'||kind==='shower'||kind==='sleet');
+  if(!snow && !rain) return '';
+  var h=''; for(var i=0;i<24;i++){ h+='<b style="left:'+((i*37)%100)+'%;animation-delay:-'+(((i*13)%20)/10)+'s;"></b>'; }
+  return '<div class="wx-fx'+(snow?' snow':'')+'" aria-hidden="true">'+h+'</div>';
+}
+/* 기사 카드 한 줄 인사 — 비·눈이 먼저 · 그다음 추위·더위 · 그다음 하늘 */
+function wxGreet(t){
+  var k=t&&t.kind, mn=Number(t&&t.min), mx=Number(t&&t.max);
+  if(k==='snow') return '오늘 눈 소식 — 미끄러워요, 천천히 안전운행하세요';
+  if(k==='sleet') return '비·눈 소식 — 길이 미끄러워요, 안전운행하세요';
+  if(k==='rain'||k==='shower') return '오늘 비 소식 — 빗길 안전운행하세요';
+  if(isFinite(mn) && t.min!=null && mn<=-5) return '많이 추워요 — 길 얼음 조심하고 안전운행하세요';
+  if(isFinite(mx) && t.max!=null && mx>=33) return '무더운 날 — 내린 뒤 차 안을 꼭 한 번 더 살펴 주세요';
+  if(k==='sun') return '맑은 날 — 오늘도 안전운행하세요';
+  return '흐린 날 — 앞을 잘 살피며 안전운행하세요';
+}
+/* 「운행 전」 — 오늘 출근 전 또는 퇴근 뒤 · 출근해 있으면(운행 중) 거짓 */
+function wxDrvBeforeRun(){
+  try{
+    if(typeof isDemoMode==='function' && isDemoMode()) return !(_demoPunch.in && !_demoPunch.out);
+    var cid = isHelperAcct() ? String(window._driverStaffId || '') : (window._driverCarId || currentCarId);
+    if(!cid) return true;
+    var a = loadDriverAtt()[attKey(cid, todayStr())] || {};
+    return !(a.in && !a.out);
+  }catch(e){ return true; }
+}
+function wxDrvClosedToday(){ try{ return localStorage.getItem('tkd_wxcard_off')===todayStr(); }catch(e){ return false; } }
+function wxDrvClose(){
+  try{ localStorage.setItem('tkd_wxcard_off', todayStr()); }catch(e){}
+  var el=document.getElementById('wx-drv-card'); if(el) el.remove();
+}
+/* 기사(도우미·둘러보기) 첫 화면 카드 자리 — 운행 전·좌표 있음·오늘 안 닫음일 때만 */
+function wxDrvCardHtml(){
+  if(currentMode!=='driver' || !wxCoords() || wxDrvClosedToday() || !wxDrvBeforeRun()) return '';
+  setTimeout(wxEnsure, 0);
+  return '<div style="padding:10px 16px 0;"><div id="wx-drv-card" class="wx-box" style="display:none;background:linear-gradient(135deg,#EFF8FF,#FFFFFF);border:1px solid #B2DDFF;border-radius:14px;padding:12px 40px 10px 14px;"></div></div>';
+}
 function wxFill(){
   var D=_wx.data, c=wxCoords(), ok=!!(D && c && _wx.key===c.key);
   var a=document.getElementById('wx-dash');
@@ -8891,25 +8942,32 @@ function wxFill(){
         +'<span style="margin-left:auto;color:var(--admin);font-weight:700;font-size:12px;">'+(_wx.open?'7일 접기 ▴':'7일 날씨 ▾')+'</span></div>'
         +(_wx.open?'<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px;">'+D.days.map(function(d,i){
             return '<div style="text-align:center;background:#F9FAFB;border-radius:8px;padding:5px 1px;font-size:11px;line-height:1.35;"><div>'+escapeMasterHtml(wxDayLabel(d.date,i))+'</div><div style="font-size:16px;">'+escapeMasterHtml(d.icon)+'</div><div style="font-weight:700;">'+wxT(d.min)+'/'+wxT(d.max)+'</div>'+(d.pop!=null?'<div style="color:#2E6BD6;">'+fmtNum(d.pop)+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
-        +'<div style="text-align:right;font-size:10px;color:#98A2B3;margin-top:4px;">기상청 제공</div>';
+        +'<div style="text-align:right;font-size:10px;color:#98A2B3;margin-top:4px;">기상청 제공</div>'
+        +wxFxHtml(t.kind);                    /* ★ 86-C2: 비·눈이면 이 상자 안에만 */
       a.style.display='block';
     }
   }
-  var b=document.getElementById('wx-drive');
+  var b=document.getElementById('wx-drv-card');
   if(b){
-    if(!ok){ b.style.display='none'; b.textContent=''; }
-    else { var t2=D.days[0]; b.textContent=t2.icon+' '+wxT(t2.min)+' / '+wxT(t2.max)+(t2.pop!=null?(' · ☔'+t2.pop+'%'):''); b.title='오늘 날씨 · 기상청 제공'; b.style.display='block'; }
+    if(!ok){ b.style.display='none'; b.innerHTML=''; }
+    else {
+      var t2=D.days[0];
+      b.innerHTML='<button onclick="wxDrvClose()" aria-label="오늘은 닫기" style="position:absolute;top:6px;right:6px;z-index:2;width:30px;height:30px;border:none;background:transparent;color:#667085;font-size:16px;cursor:pointer;">✕</button>'
+        +'<div style="font-size:12px;color:#475467;">📍 '+escapeMasterHtml(D.area||'')+' · 오늘 날씨</div>'
+        +'<div style="display:flex;align-items:center;gap:10px;margin-top:4px;"><span style="font-size:30px;line-height:1;">'+escapeMasterHtml(t2.icon)+'</span>'
+        +'<div><div style="font-size:16px;font-weight:800;color:#101828;">'+escapeMasterHtml(t2.word)+' '+wxT(t2.min)+' / '+wxT(t2.max)+'</div>'
+        +(t2.pop!=null?'<div style="font-size:12px;color:#2E6BD6;">☔ 비 올 확률 '+fmtNum(t2.pop)+'%</div>':'')+'</div></div>'
+        +'<div style="margin-top:6px;font-size:13px;font-weight:700;color:#175CD3;">'+escapeMasterHtml(wxGreet(t2))+'</div>'
+        +'<div style="text-align:right;font-size:10px;color:#98A2B3;margin-top:2px;">기상청 제공</div>'
+        +wxFxHtml(t2.kind);
+      b.style.display='block';
+    }
   }
 }
 function wxDashHtml(){
   if(!wxCoords()) return '';
   setTimeout(wxEnsure, 0);
-  return '<div style="padding:0 16px 10px;"><div id="wx-dash" style="display:none;background:white;border:1px solid #EAECF0;border-radius:12px;padding:10px 12px;"></div></div>';
-}
-function wxDriveHtml(){
-  if(!wxCoords()) return '';
-  setTimeout(wxEnsure, 0);
-  return '<div id="wx-drive" style="display:none;text-align:right;padding:6px 16px 0;font-size:12px;font-weight:700;color:#475467;"></div>';
+  return '<div style="padding:0 16px 10px;"><div id="wx-dash" class="wx-box" style="display:none;background:white;border:1px solid #EAECF0;border-radius:12px;padding:10px 12px;"></div></div>';
 }
 function sendDropoffDone(memberId){
   if(notTodayBlocked()) return;                /* ★ v326(79-C · 보완 D) — 기록도 알림도 막는다 */
@@ -9091,7 +9149,7 @@ function renderDrive(){
     ? (helperBarHtml(null) + driverPunchBarHtml()) : '';
   if(currentMode==='driver' && !_lockCar){
     document.getElementById('drive-tabs').innerHTML = '';
-    content.innerHTML = _noCarHead + driverNoCarHtml(); _drvOdoRestore(_odoSt);
+    content.innerHTML = wxDrvCardHtml() + _noCarHead + driverNoCarHtml(); _drvOdoRestore(_odoSt);
     return;
   }
   if(_lockCar){
@@ -9099,7 +9157,7 @@ function renderDrive(){
     if(!cars.some(function(c){ return c.id===_lockCar; })){
       /* 관리자가 그 차량을 지웠을 때 — 빈 화면 대신 까닭을 적어 준다 (문구는 한 곳에서) */
       document.getElementById('drive-tabs').innerHTML = '';
-      content.innerHTML = _noCarHead + driverNoCarHtml(); _drvOdoRestore(_odoSt);
+      content.innerHTML = wxDrvCardHtml() + _noCarHead + driverNoCarHtml(); _drvOdoRestore(_odoSt);
       return;
     }
   }
@@ -9147,7 +9205,7 @@ function renderDrive(){
             : (_drop ? clsSt.filter(function(s){ return isDropoffDoneToday(s.id); }).length : 0);
   var _sum1 = _logiDrive ? [_doneN, '완료'] : (_drop ? [activeSt.length, '하차 예정'] : [activeSt.length, '탑승 예정']);
   var _sum2 = _logiDrive ? [activeSt.length, '미완료'] : (_drop ? [_doneN, '하차 완료'] : [clsSt.length-activeSt.length, '태움·뺌']);
-  if(currentMode==='driver') html+=wxDriveHtml();     /* ★ 86-C: 오늘 날씨(아이콘·기온 · 단추 아님 · 좌표 없으면 빈 글) */
+  if(currentMode==='driver') html+=wxDrvCardHtml();   /* ★ 86-C2: 운행 전(출근 전·퇴근 뒤)에만 날씨 카드 · 운행 중엔 빈 글 */
   html+=dropPendBandHtml(car?String(car.id):'');   /* ★ 85-B: 하차완료 잊음 띠(하원 · 오늘 · 30분 뒤) */
   /* ── v255: 기사 화면 출퇴근 ──────────────────────────────────────────────
      로그인 ≠ 출근이다. 로그인은 「누가·어디서·몇 시에 들어왔나」만 남기고,
