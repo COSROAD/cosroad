@@ -715,15 +715,94 @@ var HELP_QA=[
    a:'수강료·운임 수납, 세무 정리, 거래명세서 발급까지 앱 하나로 됩니다.\n매입 입고가와 매출 출고가도 구분해서 계산해요.'}
 ];
 function helperNorm(s){ return String(s||'').toLowerCase().replace(/\s+/g,''); }
-/* 키워드 매칭: 1건→답, 2건 이상→선택지, 0건→문의 유도 (index.html 과 같은 방식) */
-function helperAnswer(text){
+/* ★★ 89-A(사장님 12-07 03:43): 문답 고르기를 엄격하게 — 「글자 하나 포함」이면 바로 그 문답을 답하던 것을 점수로 가른다.
+   전: 「겨울철 통학차량 안전 수칙」 → 「통학차량」 안의 「차량」 하나로 「차량 등록·기사 배정」을 답했다 · 「오늘 저녁 메뉴 추천」 → 「메뉴」로 탭 구성 문답.
+   규칙(숫자·낱말은 HELPER_MATCH 한 곳 · 앱 index.html · 홈 home.html 같은 몸통):
+   ① 문답 제목을 그대로 친 것(띄어쓰기 무시) → 그 문답을 바로 답한다(고르기 단추가 제목을 다시 묻는 길도 이것)
+   ② 짧은 키(2글자 이하)가 **긴 낱말 속에 묻혀** 있으면(앞 글자가 한글 — 「통학차량」의 「차량」 · 「눈길」의 「길」) 맞은 것으로 치지 않는다
+   ③ 짧은 **흔한 낱말**(common — 차량·회원·기사·메뉴…)은 「약한 키」 · 그 밖의 키는 「센 키」
+   ④ 문답마다 — 센 키가 하나라도 · 맞은 키 둘 이상 · 맞은 글자가 질문의 40% 이상이면 「셈」, 아니면 「약함」
+   ⑤ 센 문답만 답·고르기로 쓴다 · 센 것 없이 약한 것만 있으면 type 'weak'(앱 = 바로 AI · 홈 = AI 단추) · 묻힌 키뿐이면 'none'
+   ★ 예시 단추·고르기 단추는 trusted 로 와서 **종전 고르기 그대로**다(사람이 고른 것이라 엄격하게 볼 까닭이 없다). */
+var HELPER_MATCH = { shortLen: 2, cover: 0.4,
+  common: ['차량','오늘','회원','기사','메뉴','이름','번호','날짜','숫자','순서','위치','사진','카드','전화','시간','화면','기간','기기','통계','현황','요약','코스','길'] };
+function helperKeyHit(text, q, k){   /* 0 = 안 맞음·묻힘 · 1 = 약한 키 · 2 = 센 키 */
+  var nk=helperNorm(k); if(!nk || q.indexOf(nk)<0) return 0;
+  if(nk.length > HELPER_MATCH.shortLen) return 2;
+  var low=String(text||'').toLowerCase(), i=low.indexOf(nk), free=false;
+  while(i>=0){ if(i===0 || !/[가-힣]/.test(low.charAt(i-1))){ free=true; break; } i=low.indexOf(nk, i+1); }
+  if(!free) return 0;   /* 긴 낱말 속에 묻힌 짧은 키 — 셈에서 뺀다 */
+  return HELPER_MATCH.common.indexOf(nk)>=0 ? 1 : 2;
+}
+function helperScore(text, q, item){   /* 0 = 안 맞음 · 1 = 약함 · 2 = 셈 */
+  var hits=[], sum=0, strongKey=false;
+  item.keys.forEach(function(k){ var h=helperKeyHit(text, q, k); if(h){ hits.push(h); sum+=helperNorm(k).length; if(h===2) strongKey=true; } });
+  if(!hits.length) return 0;
+  return (strongKey || hits.length>=2 || sum/Math.max(1,q.length) >= HELPER_MATCH.cover) ? 2 : 1;
+}
+/* 키워드 매칭: 1건→답, 2건 이상→선택지, 0건→문의 유도 (index.html 과 같은 방식) · ★ 89-A 약함→'weak'(AI 단추) */
+function helperAnswer(text, trusted){
   var q=helperNorm(text);
+  var exact=HELP_QA.filter(function(item){ return helperNorm(item.t)===q; });
+  if(exact.length) return {type:'answer', item:exact[0]};
   var hits=HELP_QA.filter(function(item){
     return item.keys.some(function(k){ return q.indexOf(helperNorm(k))>=0; });
   });
+  if(!trusted && hits.length){
+    var sc=hits.map(function(it){ return helperScore(text, q, it); });
+    var strong=hits.filter(function(it,i){ return sc[i]===2; });
+    if(!strong.length) return sc.some(function(v){ return v===1; }) ? {type:'weak', items:hits.slice(0,4)} : {type:'none'};
+    hits=strong;
+  }
   if(hits.length===1) return {type:'answer', item:hits[0]};
   if(hits.length>=2) return {type:'choices', items:hits.slice(0,4)};
   return {type:'none'};
+}
+/* ★★ 89-A(D · 권고 (ㄴ) 단추): 홈 챗봇 AI — **누를 때만** 같은 /api/helper-chat 을 부른다(src:'home' · 서버가 방문자 역할·홈 몫 하루 100을 본다).
+   지식 = 이 페이지 문답(HELP_QA) 전체 — 업체·회원 자료 0(로그인 없음) · 실패하면 종전 글 + 문의 단추(까닭은 서버 기록에만).
+   기기 칸 `cosroad_home_ai_used` = {d:날짜, n} — **기기 설정**(요금 가드 · 사람·업체 자료 아님 · 로그아웃 짝 대상 아님 · 홈에는 로그인이 없다). */
+var HOME_AI_KEY='cosroad_home_ai_used', HOME_AI_LIMIT=10;
+function homeToday(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function homeAiUsed(){ try{ var o=JSON.parse(localStorage.getItem(HOME_AI_KEY)||'{}'); if(o && o.d===homeToday()) return Number(o.n)||0; }catch(e){} return 0; }
+function homeAiBump(){ try{ localStorage.setItem(HOME_AI_KEY, JSON.stringify({d:homeToday(), n:homeAiUsed()+1})); }catch(e){} }
+var _homeKnow='';
+function homeKnowledge(){
+  if(_homeKnow) return _homeKnow;
+  _homeKnow = 'COSROAD(코스로드)는 학원·공공·물류·택배 4업종의 차량 운행을 관리하는 웹앱이다. 질문한 사람은 홈페이지(cosroad.com) 방문자다.\n\n'
+    + HELP_QA.map(function(it){ return '질문: '+it.t+'\n답: '+String(it.a).replace(/<[^>]+>/g,''); }).join('\n\n');
+  return _homeKnow;
+}
+function helperEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function helperAiBtnHtml(text, label){
+  return '<button onclick="homeAskAI(this.dataset.q)" data-q="'+helperEsc(text)+'" style="padding:7px 12px;background:#FFF7ED;color:#EA580C;border:1px solid #FED7AA;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">'+(label||'🤖 코스에게 그대로 물어보기')+'</button>';
+}
+function homeAskAI(text){
+  var box=document.getElementById('helper-msgs');
+  function fail(msg){
+    var w=document.getElementById('helper-ai-wait'); if(w && w.parentNode && w.parentNode.parentNode) w.parentNode.parentNode.remove();
+    helperPush('bot', msg || '그 내용은 준비된 안내에 없네요. 문의를 남겨주시면 프리존에서 직접 답해드릴게요!\n급하시면 ☎ 010-3660-3911');
+    var b1=document.getElementById('helper-msgs'); if(b1) b1.insertAdjacentHTML('beforeend', helperInqBtnHtml());
+  }
+  if(homeAiUsed() >= HOME_AI_LIMIT){ fail('오늘은 AI 답변 한도를 다 썼어요 🙏\n문의를 남겨주시면 프리존에서 직접 답해드릴게요!'); return; }
+  helperPush('bot','<span id="helper-ai-wait">코스가 답을 찾고 있어요… 🤔</span>');
+  fetch('https://cosroad.vercel.app/api/helper-chat', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ q:String(text||'').slice(0,500), src:'home', app:'COSROAD(코스로드)', name:'코스', knowledge:homeKnowledge() })
+  })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(!j || !j.ok || !j.answer){ fail(j && j.message && /사용량|한도|잠시/.test(j.message) ? j.message : ''); return; }
+      homeAiBump();
+      var w=document.getElementById('helper-ai-wait'); if(w && w.parentNode && w.parentNode.parentNode) w.parentNode.parentNode.remove();
+      helperPush('bot', helperEsc(j.answer));
+      var b2=document.getElementById('helper-msgs');
+      if(b2){
+        b2.insertAdjacentHTML('beforeend','<div class="home-ai-note" style="font-size:10px;color:#98A2B3;margin:2px 0 6px 28px;">AI 답변이에요 — 정확한 내용은 문의로 확인해 주세요</div>');
+        b2.insertAdjacentHTML('beforeend', helperInqBtnHtml());
+        b2.scrollTop=b2.scrollHeight;
+      }
+    })
+    .catch(function(){ fail(''); });
 }
 /* 안내 라벨은 이 기기에서 챗을 한 번 열면 다시 안 나옴 */
 var HELPER_SEEN_KEY='cosroad_home_helper_seen';
@@ -784,7 +863,7 @@ function openHelperChat(){
   helperPush('bot','안녕하세요! 코스로드 도우미예요.\n무엇이든 물어보세요 😊 예시를 눌러도 돼요 👇');
   var box=document.getElementById('helper-msgs');
   box.insertAdjacentHTML('beforeend','<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'
-    +samples.map(function(s){ return '<button onclick="helperAsk(\''+s+'\')" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+s+'</button>'; }).join('')
+    +samples.map(function(s){ return '<button onclick="helperAsk(\''+s+'\',1)" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+s+'</button>'; }).join('')
     +'</div>');
 }
 function helperSend(){
@@ -793,22 +872,23 @@ function helperSend(){
   var t=el.value.trim(); el.value='';
   helperAsk(t);
 }
-function helperAsk(text){
+function helperAsk(text, trusted){
   helperPush('me', String(text).replace(/</g,'&lt;'));
-  var r=helperAnswer(text);
+  var r=helperAnswer(text, trusted);
   if(r.type==='answer'){
     helperPush('bot','【'+r.item.t+'】\n'+r.item.a);
     var box=document.getElementById('helper-msgs');
-    if(box) box.insertAdjacentHTML('beforeend', helperInqBtnHtml());
+    if(box) box.insertAdjacentHTML('beforeend', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'+helperInqBtnHtml().replace(/^<div style="margin:4px 0 8px;">|<\/div>$/g,'')+helperAiBtnHtml(text)+'</div>');
   } else if(r.type==='choices'){
     helperPush('bot','어떤 내용이 궁금하세요? 골라주세요 👇');
     var box2=document.getElementById('helper-msgs');
     if(box2) box2.insertAdjacentHTML('beforeend','<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'
-      +r.items.map(function(it){ return '<button onclick="helperAsk(\''+it.t+'\')" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+it.t+'</button>'; }).join('')+'</div>');
+      +r.items.map(function(it){ return '<button onclick="helperAsk(\''+it.t+'\',1)" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+it.t+'</button>'; }).join('')+helperAiBtnHtml(text)+'</div>');
   } else {
+    /* ★ 89-A: 문답에 없거나(none) 약하게만 맞으면(weak) — 종전 글 + 「🤖 코스에게 물어보기」(누를 때만 AI) + 문의 */
     helperPush('bot','그 내용은 준비된 안내에 없네요. 문의를 남겨주시면 프리존에서 직접 답해드릴게요!\n급하시면 ☎ 010-3660-3911');
     var box3=document.getElementById('helper-msgs');
-    if(box3) box3.insertAdjacentHTML('beforeend', helperInqBtnHtml());
+    if(box3) box3.insertAdjacentHTML('beforeend', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'+helperAiBtnHtml(text,'🤖 코스에게 물어보기')+helperInqBtnHtml().replace(/^<div style="margin:4px 0 8px;">|<\/div>$/g,'')+'</div>');
   }
 }
 function helperShowInquiry(){

@@ -206,7 +206,11 @@ console.log(NL + '════ ④ 앱 — revoked 면 동의 창 0');
   ck('  confirm(LIVE_CONSENT_MSG) 자리 둘뿐(liveStart · ⚙ 다시 동의)', APP.split('confirm(LIVE_CONSENT_MSG)').length - 1, 2);
   ck('  ⚙ 다시 동의 = op grant 길', /op==='grant' && !confirm\(LIVE_CONSENT_MSG\)/.test(APP), true);
   ck('  문답표 — 철회 뒤 다시 안 물음 · ⚙ 다시 동의', /동의 창을 다시 띄우지 않아요<\/b> — 다시 켜려면 ⚙ 「위치 공유에 다시 동의」/.test(APP), true);
-  ck('  APP_VERSION = version.json = 357', (/const APP_VERSION = (\d+);/.exec(APP) || [])[1] + '/' + JSON.parse(fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version, '357/357');
+  /* ★ 그 회차(v357)의 약속 — 그 커밋의 글로 잰다(89-A 가 358 로 올렸다) */
+  const _TR = (await import('module')).createRequire(import.meta.url)('./thisref.js');
+  const _R = _TR.thisRef(357);
+  const _A = _R ? LF(_TR.srcAt(_R)) : APP, _V = _R ? JSON.parse(String((await import('child_process')).execSync('git show ' + _R + ':version.json', { cwd: COS_ROOT }))).version : JSON.parse(fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version;
+  ck('  APP_VERSION = version.json = 357 (그 회차 커밋)', (/const APP_VERSION = (\d+);/.exec(_A) || [])[1] + '/' + _V, '357/357');
 }
 
 /* ═══ ⑤ purgeLoginLoc 없음 ═══ */

@@ -40,15 +40,15 @@ function fakeDb(st) {
 }
 function mkHandler(env, fetchImpl, st, clock) {
   const body = SRC
-    .replace("import { rlGuard, rlDb } from '../lib/rate-limit.js';", '')
+    .replace(/import \{ rlGuard, rlDb(, dayCapped)? \} from '\.\.\/lib\/rate-limit\.js';/, '')   /* ★ 89-A: dayCapped(홈 몫)도 받는다 */
     .replace(/^export function /mg, 'function ').replace(/^export async function /mg, 'async function ')
     .replace('export default async function handler', 'return async function handler');
   const logs = [];
   const D = class extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.t); } static now() { return clock.t; } };
   const con = { log: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) };
   const AS = { timeout: (ms) => ({ __ms: ms }) };
-  const fn = new Function('rlGuard', 'rlDb', 'fetch', 'process', 'console', 'Date', 'AbortSignal', body);
-  const h = fn(async () => null, async () => (st.noDb ? null : fakeDb(st)), fetchImpl, { env }, con, D, AS);
+  const fn = new Function('rlGuard', 'rlDb', 'dayCapped', 'fetch', 'process', 'console', 'Date', 'AbortSignal', body);
+  const h = fn(async () => null, async () => (st.noDb ? null : fakeDb(st)), async () => null, fetchImpl, { env }, con, D, AS);
   h.logs = logs;
   return h;
 }
@@ -78,7 +78,7 @@ const CASES = [
     allLogs.push(h.logs.join(NL));
     if (ok) {
       ck('★ ' + label + ' → ok · 답 · reason 없음', r.body.ok + '|' + (r.body.answer === ANSWER) + '|' + (r.body.reason === undefined), 'true|true|true');
-      ck('  기록 `[AI_OK] ms= in=24000tok out=120tok`', h.logs.filter((x) => /^\[AI_OK\] ms=\d+ in=24000tok out=120tok$/.test(x)).length, 1);
+      ck('  기록 `[AI_OK] ms= in=24000tok out=120tok`', h.logs.filter((x) => /^\[AI_OK\] ms=\d+ in=24000tok out=120tok( cache_read=\d+tok cache_write=\d+tok src=(app|home))?$/.test(x)).length, 1);   /* ★ 89-A 가 뒤에 캐시 숫자·src 를 더했다 */
     } else {
       ck('★ ' + label + ' → reason ' + kind + ' · 글 그대로', r.code + '|' + r.body.ok + '|' + r.body.reason + '|' + r.body.message, '200|false|' + kind + '|' + msg);
       ck('  기록 `[AI_FAIL] kind=' + kind + '`', h.logs.filter((x) => x.indexOf('[AI_FAIL] kind=' + kind + ' status=') === 0).length, 1);
@@ -91,13 +91,13 @@ const CASES = [
     const r = resOf(); await h(req(), r);
     allLogs.push(h.logs.join(NL));
     ck('★ 키 없음 → reason nokey · 글 「AI 준비 중」 그대로 · 호출 0', r.body.reason + '|' + r.body.message + '|' + calls.length, 'nokey|AI 준비 중|0');
-    ck('  기록 `[AI_FAIL] kind=nokey status=-`', h.logs.join('|'), '[AI_FAIL] kind=nokey status=-');
+    ck('  기록 `[AI_FAIL] kind=nokey status=-`', h.logs.join('|').replace(/ src=(app|home)$/, ''), '[AI_FAIL] kind=nokey status=-');   /* ★ 89-A: 뒤에 src= */
   }
 
   console.log(NL + '════ ② 기록에 키·질문·답 0 · 오류 글 200자');
   const L = allLogs.join(NL);
   ck('★ 키·질문·답 글이 기록에 0', [KEY, QUESTION, ANSWER, '지식 문서'].filter((v) => L.indexOf(v) >= 0).length, 0);
-  ck('  크레딧 오류 글은 남는다(까닭을 알게)', /\[AI_FAIL\] kind=credit status=400 msg=invalid_request_error: Your credit balance is too low/.test(L), true);
+  ck('  크레딧 오류 글은 남는다(까닭을 알게)', /\[AI_FAIL\] kind=credit status=400( src=(app|home))? msg=invalid_request_error: Your credit balance is too low/.test(L), true);
   {
     const long = 'x'.repeat(500);
     const h = mkHandler({ ANTHROPIC_API_KEY: KEY }, reply(400, errBody('invalid_request_error', long)), { docs: {}, reads: 0, writes: 0, noDb: true }, { t: 0 });

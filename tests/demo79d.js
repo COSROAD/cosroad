@@ -78,7 +78,10 @@ function answerOf(q, mode) {
   const pre = 'var HELP_QA=' + JSON.stringify(QA) + ';' + NL
     + 'var currentMode=' + JSON.stringify(mode) + ';' + NL;
   // eslint-disable-next-line no-new-func
-  return new Function(pre + grab(CODE, 'helperNorm') + NL + grab(CODE, 'helperAnswer') + NL
+  /* ★ 89-A: helperAnswer 가 고르기 점수(HELPER_MATCH·helperKeyHit·helperScore)와 제목 맞춤(helperTerm)을 쓴다 — 그 한 벌도 같이 뜬다 */
+  const ma = CODE.indexOf('var HELPER_MATCH'), mb = ma < 0 ? -1 : CODE.indexOf('function helperAnswer(', ma);
+  const MATCH = ma < 0 ? '' : CODE.slice(ma, mb);
+  return new Function(pre + 'function helperTerm(s){ return s; }' + NL + MATCH + NL + grab(CODE, 'helperNorm') + NL + grab(CODE, 'helperAnswer') + NL
     + 'var r=helperAnswer(' + JSON.stringify(q) + ');'
     + 'return (r.item?[r.item.t]:(r.items||[]).map(function(x){return x.t;}));')();
 }

@@ -731,7 +731,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 357;
+const APP_VERSION = 358;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -7529,8 +7529,8 @@ var HELP_QA=[
   /* ★ 80-D: 전화번호 「-」 자동 */
   {role:'admin', keys:['하이픈','전화번호','연락처형식','대시','번호입력','-자동'], t:'전화번호에 「-」 를 넣어야 하나요?',
    a:'1. 숫자만 치면 「-」 가 자동으로 붙어요 — 010-1234-5678 · 02-123-4567 · 031-123-4567 · 1588-1234 · 0505-123-4567\n2. 「010 1234 5678」·「010.1234.5678」·「+82 10…」을 붙여 넣어도 바로잡아요\n3. 중간 숫자를 고치거나 지워도 커서가 끝으로 튀지 않아요\n4. 엑셀로 올릴 때도 숫자만 써도 돼요 — 엑셀이 맨 앞 0 을 지운 번호(1012345678)도 되살려요\n5. 예전에 「-」 없이 넣은 번호도 화면에는 「-」 꼴로 보여요 · 알림톡·문자는 「-」 가 있든 없든 똑같이 가요'},
-  {role:'all', keys:['코스야','너는누구','도우미','챗봇','이름'], t:'저는 코스예요',
-   a:'1. 저는 코스로드 도우미 「코스」예요 🧭\n2. 앱 사용법을 물어보면 어느 화면에서 어떤 순서로 하는지 알려드려요\n3. 궁금한 낱말만 쳐도 돼요 — 「엑셀」, 「계기판」, 「미납」처럼요\n4. 준비된 문답에 없는 질문이면 AI로 직접 답해드려요 (앱 사용법 범위 안에서만이고, 하루 사용 횟수에 제한이 있어요)\n5. AI 답변이 화면과 다르거나 제가 모르는 건 「✉ 문의 보내기」로 남겨 주세요 — 프리존이 직접 답해드려요'},
+  {role:'all', keys:['코스야','너는누구','도우미','챗봇','이름','ai답변','ai단추','그대로물어'], t:'저는 코스예요',
+   a:'1. 저는 코스로드 도우미 「코스」예요 🧭\n2. 앱 사용법을 물어보면 어느 화면에서 어떤 순서로 하는지 알려드려요\n3. 궁금한 낱말만 쳐도 돼요 — 「엑셀」, 「계기판」, 「미납」처럼요\n4. 준비된 문답에 없는 질문이면 AI로 직접 답해드려요 (하루 사용 횟수에 제한이 있어요). 「차량」·「회원」처럼 흔한 낱말 하나만 걸린 질문도 엉뚱한 문답 대신 AI가 답해요 (v358)\n4-1. AI가 답하는 범위는 <b>앱 사용법</b>과 <b>통학·운송 안전·운행 상식</b>(눈길·빗길 운전, 통학차량 안전 수칙, 승하차 안전, 차량 점검, 차 안에 아이 남기지 않기 등)이에요. 법·과태료·의료처럼 틀리면 위험한 것은 일반 안내만 하고 관계 기관 확인을 권해요. 그 밖의 잡담은 정중히 사양해요\n4-2. 준비된 문답으로 답한 뒤에도 아래 <b>「🤖 코스에게 그대로 물어보기」</b>를 누르면 같은 질문을 AI에게 다시 물을 수 있어요 (누를 때만 AI가 써져요)\n5. AI 답변이 화면과 다르거나 제가 모르는 건 「✉ 문의 보내기」로 남겨 주세요 — 프리존이 직접 답해드려요'},
   {role:'admin', keys:['탭','메뉴','화면구성','업종'], t:'관리자 탭 구성 (업종별 차이)',
    a:'1. 업종에 따라 탭 구성이 달라요\n2. 학원·공공: 현황 · «회원»관리 · «출결»관리 · 차량/근태관리 · 스케줄 · 수납관리 · 세무관리 · «알림장» · 파트너 · 이용안내 · 설정\n3. 물류: 여기에 「거래명세서」가 더 있고, 스케줄은 「배송현황」, «출결»관리는 「근태관리」로 보여요\n4. 택배: 수납관리 · 세무관리 · «알림장» 탭이 아예 없어요\n5. 탭이 많으면 탭 줄의 토글 버튼으로 아이콘 격자 보기와 가로 스크롤 보기를 바꿀 수 있어요'},
   {role:'admin', keys:['현황','대시보드','통계','날씨','일기예보'], t:'현황(대시보드) 보는 법',
@@ -7712,11 +7712,38 @@ function helperAskAI(text){
     })
     .catch(function(){ fallback(); });
 }
-/* 키워드 매칭: 1건→답, 2건 이상→선택지, 0건→문의 유도.
-   추후 Claude API로 바꿀 땐 이 함수만 교체하면 됨 */
-function helperAnswer(text){
+/* ★★ 89-A(사장님 12-07 03:43): 문답 고르기를 엄격하게 — 「글자 하나 포함」이면 바로 그 문답을 답하던 것을 점수로 가른다.
+   전: 「겨울철 통학차량 안전 수칙」 → 「통학차량」 안의 「차량」 하나로 「차량 등록·기사 배정」을 답했다 · 「오늘 저녁 메뉴 추천」 → 「메뉴」로 탭 구성 문답.
+   규칙(숫자·낱말은 HELPER_MATCH 한 곳 · 앱 index.html · 홈 home.html 같은 몸통):
+   ① 문답 제목을 그대로 친 것(띄어쓰기 무시) → 그 문답을 바로 답한다(고르기 단추가 제목을 다시 묻는 길도 이것)
+   ② 짧은 키(2글자 이하)가 **긴 낱말 속에 묻혀** 있으면(앞 글자가 한글 — 「통학차량」의 「차량」 · 「눈길」의 「길」) 맞은 것으로 치지 않는다
+   ③ 짧은 **흔한 낱말**(common — 차량·회원·기사·메뉴…)은 「약한 키」 · 그 밖의 키는 「센 키」
+   ④ 문답마다 — 센 키가 하나라도 · 맞은 키 둘 이상 · 맞은 글자가 질문의 40% 이상이면 「셈」, 아니면 「약함」
+   ⑤ 센 문답만 답·고르기로 쓴다 · 센 것 없이 약한 것만 있으면 type 'weak'(앱 = 바로 AI · 홈 = AI 단추) · 묻힌 키뿐이면 'none'
+   ★ 예시 단추·고르기 단추는 trusted 로 와서 **종전 고르기 그대로**다(사람이 고른 것이라 엄격하게 볼 까닭이 없다). */
+var HELPER_MATCH = { shortLen: 2, cover: 0.4,
+  common: ['차량','오늘','회원','기사','메뉴','이름','번호','날짜','숫자','순서','위치','사진','카드','전화','시간','화면','기간','기기','통계','현황','요약','코스','길'] };
+function helperKeyHit(text, q, k){   /* 0 = 안 맞음·묻힘 · 1 = 약한 키 · 2 = 센 키 */
+  var nk=helperNorm(k); if(!nk || q.indexOf(nk)<0) return 0;
+  if(nk.length > HELPER_MATCH.shortLen) return 2;
+  var low=String(text||'').toLowerCase(), i=low.indexOf(nk), free=false;
+  while(i>=0){ if(i===0 || !/[가-힣]/.test(low.charAt(i-1))){ free=true; break; } i=low.indexOf(nk, i+1); }
+  if(!free) return 0;   /* 긴 낱말 속에 묻힌 짧은 키 — 셈에서 뺀다 */
+  return HELPER_MATCH.common.indexOf(nk)>=0 ? 1 : 2;
+}
+function helperScore(text, q, item){   /* 0 = 안 맞음 · 1 = 약함 · 2 = 셈 */
+  var hits=[], sum=0, strongKey=false;
+  item.keys.forEach(function(k){ var h=helperKeyHit(text, q, k); if(h){ hits.push(h); sum+=helperNorm(k).length; if(h===2) strongKey=true; } });
+  if(!hits.length) return 0;
+  return (strongKey || hits.length>=2 || sum/Math.max(1,q.length) >= HELPER_MATCH.cover) ? 2 : 1;
+}
+/* 키워드 매칭: 1건→답, 2건 이상→선택지, 0건→문의 유도 · ★ 89-A 약함→'weak'(AI) · trusted(예시·고르기 단추)는 종전 그대로 */
+function helperAnswer(text, trusted){
   var q=helperNorm(text);
   var role=(currentMode==='driver')?'driver':'admin';
+  /* ① 제목 그대로 — 역할 맞는 것부터 */
+  var exact=HELP_QA.filter(function(item){ return helperNorm(item.t)===q || helperNorm(helperTerm(item.t))===q; });
+  if(exact.length){ var ex=exact.filter(function(it){ return it.role==='all'||it.role===role; }); return {type:'answer', item:(ex[0]||exact[0])}; }
   var hits=HELP_QA.filter(function(item){
     if(item.role!=='all' && item.role!==role) return false;
     return item.keys.some(function(k){ return q.indexOf(helperNorm(k))>=0; });
@@ -7724,6 +7751,12 @@ function helperAnswer(text){
   if(hits.length===0){
     /* 반대 역할 문답도 한 번 더 (기사 질문을 관리자가 물을 수 있음) */
     hits=HELP_QA.filter(function(item){ return item.keys.some(function(k){ return q.indexOf(helperNorm(k))>=0; }); });
+  }
+  if(!trusted && hits.length){
+    var sc=hits.map(function(it){ return helperScore(text, q, it); });
+    var strong=hits.filter(function(it,i){ return sc[i]===2; });
+    if(!strong.length) return sc.some(function(v){ return v===1; }) ? {type:'weak', items:hits.slice(0,4)} : {type:'none'};
+    hits=strong;
   }
   if(hits.length===1) return {type:'answer', item:hits[0]};
   if(hits.length>=2) return {type:'choices', items:hits.slice(0,4)};
@@ -8044,7 +8077,7 @@ function openHelperChat(){
   helperPush('bot','안녕하세요! 저는 코스예요 🧭\n코스로드 사용법, 무엇이든 물어보세요 😊 예시를 눌러도 돼요 👇');
   var box=document.getElementById('helper-msgs');
   box.insertAdjacentHTML('beforeend','<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'
-    +samples.map(function(s){ return '<button onclick="helperAsk(\''+s+'\')" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+s+'</button>'; }).join('')
+    +samples.map(function(s){ return '<button onclick="helperAsk(\''+s+'\',1)" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+s+'</button>'; }).join('')
     +'</div>');
 }
 function helperSend(){
@@ -8053,19 +8086,24 @@ function helperSend(){
   var t=el.value.trim(); el.value='';
   helperAsk(t);
 }
-function helperAsk(text){
+/* ★ 89-A: 문답 답 아래 「🤖 코스에게 그대로 물어보기」 — 누를 때만 AI(돈) · 질문은 data-q 에 그대로(이스케이프) */
+function helperAiBtnHtml(text){
+  return '<button onclick="helperAskAI(this.dataset.q)" data-q="'+escapeMasterHtml(text)+'" style="padding:7px 12px;background:#FFF7ED;color:#EA580C;border:1px solid #FED7AA;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🤖 코스에게 그대로 물어보기</button>';
+}
+function helperAsk(text, trusted){
   helperPush('me', String(text).replace(/</g,'&lt;'));
-  var r=helperAnswer(text);
+  var r=helperAnswer(text, trusted);
+  if(r.type==='weak'){ helperAskAI(text); return; }   /* ★ 89-A: 짧은 흔한 낱말 하나만 맞음 → 문답 대신 AI */
   if(r.type==='answer'){
     /* 제목도 답변과 같이 «토큰»을 업종 용어로 바꾼다 (제목에 «알림장»·«출결»을 쓰므로) */
     helperPush('bot','【'+helperTerm(r.item.t)+'】\n'+helperTerm(r.item.a));
     var box=document.getElementById('helper-msgs');
-    if(box) box.insertAdjacentHTML('beforeend', helperInqBtnHtml());
+    if(box) box.insertAdjacentHTML('beforeend', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'+helperInqBtnHtml().replace(/^<div style="margin:4px 0 8px;">|<\/div>$/g,'')+helperAiBtnHtml(text)+'</div>');
   } else if(r.type==='choices'){
     helperPush('bot','어떤 내용이 궁금하세요? 골라주세요 👇');
     var box2=document.getElementById('helper-msgs');
     if(box2) box2.insertAdjacentHTML('beforeend','<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;">'
-      +r.items.map(function(it){ var _t=helperTerm(it.t); return '<button onclick="helperAsk(\''+_t+'\')" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+_t+'</button>'; }).join('')
+      +r.items.map(function(it){ var _t=helperTerm(it.t); return '<button onclick="helperAsk(\''+_t+'\',1)" style="padding:7px 11px;background:#E0F2FE;color:#0E7090;border:1px solid #B9E6FE;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">'+_t+'</button>'; }).join('')
       /* 고를 게 없으면 물어본 그대로 AI에게 넘기는 보조 버튼 */
       +'<button onclick="helperAskAI(this.dataset.q)" data-q="'+escapeMasterHtml(text)+'" style="padding:7px 11px;background:#FFF7ED;color:#EA580C;border:1px solid #FED7AA;border-radius:14px;font-size:12px;font-weight:700;cursor:pointer;">🤖 코스에게 그대로 물어보기</button>'
       +'</div>');
