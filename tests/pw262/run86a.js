@@ -1,6 +1,7 @@
 /* tests/ 로 옮김(코스로드53) — 저장소 루트는 이 줄로 찾는다(절대경로 금지). */
 const COS_ROOT = require('path').resolve(__dirname, '../..').replace(/\\/g, '/');
-/* 코스로드86-A(v349) 실제 크롬 — 거래명세서 고르기 검색 · 기사 카드 한 줄
+/* 코스로드86-A(v349) · 86-A2(v351) 실제 크롬 — 거래명세서 고르기 검색 · 기사 카드 한 줄
+   ★ 86-A2: 학원·공공 **등원** 카드는 한 줄(키 ≤ 100px · 86-A 전 85 수준) · 회원 고르기 셋(납입증명서·재원증명·영수증)도 검색 고르기
    ① 기사 카드 — 업종 넷 × 단계 × 390·360: 📞·완료·토글 세로 가운데 차 ≤ 2px · 넘침 0 · 긴 이름·🚶·⚠·완료된 카드 · 단추 수 = 고치기 전
    ② 거래처 검색(거래명세서·기간 거래내역) — 전체 · 이름 · 전화 숫자 · 사업자번호 · 초성 · 없음 · 지우면 전체 · 고르면 종전 함수 · 칸에 이름
    ③ 품목 검색 — 이름·규격·바코드 · 고른 뒤 명세서 줄·합계 = 종전(직접 addInvoiceItemFromProduct) · 매입/매출 단가 · 칸 비움
@@ -12,9 +13,9 @@ const path = require('path');
 const T = require('../thisref.js');
 const SHOT = require('./shot86a.js');
 
-const THIS_REF = ('COS_SRC_NEW_REF' in process.env) ? process.env.COS_SRC_NEW_REF : T.thisRef(349);
+const THIS_REF = ('COS_SRC_NEW_REF' in process.env) ? process.env.COS_SRC_NEW_REF : T.thisRef(351);   /* ★ 86-A2: 이 묶음은 v351 약속까지 잰다 */
 const APP = THIS_REF ? path.join(__dirname, 'pin_run86a.html') : COS_ROOT + '/index.html';
-const OLD_REF = process.env.COS_SRC_OLD_REF || T.thisRef(348) || '6b27bba';
+const OLD_REF = process.env.COS_SRC_OLD_REF || T.thisRef(348) || '6b27bba';   /* 86-A 전 */
 const OLD = path.join(__dirname, 'old_index86a.html');
 const ORG = 'biz_acme';
 
@@ -101,6 +102,8 @@ const typeIn = (p, id, txt) => p.evaluate(({ id, txt }) => {
       const m = await SHOT.measure(p, leg);
       const c1 = await cnt(p, leg);
       const worst = Math.max(...m.map((x) => x.spread)), over = m.some((x) => x.over);
+      /* ★ 86-A2: 등원(학원·공공)은 한 줄 — 카드 키(긴 이름 줄바꿈 카드 빼고) ≤ 100px */
+      if (leg === 'pickup') { const hs = m.filter((x) => x.id !== '2').map((x) => x.h); say(Math.max(...hs) <= 100, ('  [' + biz + '·등원 · ' + w + '] 한 줄 — 카드 키 ≤ 100px(86-A 전 85 · 86-A 124)').padEnd(56) + hs.join(',')); }
       say(worst <= 2 && !over && m.length === 4 && p.__errs.length === 0,
         ('[' + biz + (leg ? '·' + leg : '') + ' · ' + w + '] 세로 가운데 차 최대 ' + worst + 'px · 넘침 0 · 카드 넷').padEnd(56) + m.map((x) => x.spread + (x.over ? '!' : '')).join(','));
       await p.__ctx.close();
@@ -179,6 +182,54 @@ const typeIn = (p, id, txt) => p.evaluate(({ id, txt }) => {
       await p.__ctx.close();
     }
   }
+  /* ═══ ⑤ 86-A2 회원 고르기 셋 ═══ */
+  console.log('\n⑤ 회원 고르기 셋 — 납입증명서·재원증명·영수증');
+  for (const biz of ['academy', 'public']) {
+    for (const w of [390, 360]) {
+      const p = await bootAdmin(b, biz, w);
+      for (const [open, id] of [['openCertIssueModal', 'cert-member'], ['openEnrollModal', 'enr-member'], ['openReceiptModal', 'rcp-member']]) {
+        const r = await p.evaluate(async ({ open, id }) => {
+          window[open]();
+          await new Promise((r) => setTimeout(r, 150));
+          const sel = document.querySelectorAll('select#' + id).length;
+          const v0 = (document.getElementById(id) || {}).value;
+          const q = document.getElementById(id + '-pk-q'); if (!q) return { err: 'no input' };
+          q.focus(); q.value = 'ㄷㅇ'; q.dispatchEvent(new Event('input'));
+          const rows = Array.from(document.getElementById(id + '-pk-list').children).map((x) => x.textContent.trim());
+          q.value = '5678'; q.dispatchEvent(new Event('input'));
+          const rows2 = Array.from(document.getElementById(id + '-pk-list').children).map((x) => x.textContent.trim());
+          q.value = '다온'; q.dispatchEvent(new Event('input'));
+          const first = document.getElementById(id + '-pk-list').firstElementChild; const r0 = first.getBoundingClientRect();
+          const hit = document.elementFromPoint(r0.left + r0.width / 2, r0.top + r0.height / 2);
+          const hitOk = !!(hit && first.contains(hit));
+          first.click();
+          await new Promise((r) => setTimeout(r, 100));
+          const v1 = document.getElementById(id).value, shown = q.value;
+          const over = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+          ['cert-modal', 'enroll-modal', 'receipt-modal'].forEach((x) => { const e = document.getElementById(x); if (e) e.remove(); });
+          return { sel, v0, rows: rows.join(','), rows2: rows2.join(','), v1, shown, hitOk, over };
+        }, { open, id });
+        say(!r.err && r.sel === 0 && r.v0 === '1' && r.rows === '다온식품' && r.rows2 === '행복마트' && r.v1 === '3' && r.shown === '다온식품' && r.hitOk && !r.over,
+          ('★ [' + biz + '·' + w + '] ' + id + ' — 처음 값 첫 «회원» · 초성 · 전화 숫자 · 고르면 숨은 칸 값').padEnd(56) + JSON.stringify(r));
+      }
+      say(p.__errs.length === 0, ('  페이지 오류 0').padEnd(56) + p.__errs.join(' | '));
+      await p.__ctx.close();
+    }
+  }
+  /* 저장 길 — 고른 값이 발급 데이터로 그대로 간다 */
+  {
+    const p = await bootAdmin(b, 'academy', 390);
+    const r = await p.evaluate(async () => {
+      openCertIssueModal(); await new Promise((r) => setTimeout(r, 150));
+      const q = document.getElementById('cert-member-pk-q'); q.focus(); q.value = '가나'; q.dispatchEvent(new Event('input'));
+      document.getElementById('cert-member-pk-list').firstElementChild.click();
+      let d = null; try { d = _collectCertData(); } catch (e) { d = { e: String(e).slice(0, 60) }; }
+      return String(d && d.m ? d.m.id : JSON.stringify(d));
+    });
+    say(r === '2', ('  납입증명서 발급 데이터 = 고른 «회원»(가나상회 id 2)').padEnd(56) + r);
+    await p.__ctx.close();
+  }
+
   await b.close();
   console.log('\n' + (bad ? '실패 ' + bad + '건 / ' + n : '✔ ' + n + '/' + n + ' 전부 통과'));
   process.exit(bad ? 1 : 0);
