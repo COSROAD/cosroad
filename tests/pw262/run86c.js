@@ -1,0 +1,268 @@
+/* tests/ 로 옮김(코스로드53) — 저장소 루트는 이 줄로 찾는다(절대경로 금지). */
+const COS_ROOT = require('path').resolve(__dirname, '../..').replace(/\\/g, '/');
+/* 코스로드86-C(v352) 실제 크롬 390·360 — 홈페이지 날씨·계절 그림 · 앱 날씨
+   홈 ① 업종 카드 넷에 오늘 날씨 · 맨 위 그림 배지 · 「7일 날씨 ▾」 펼침 · 「기상청 제공」
+      ② 카드 날씨를 눌러도 체험 화면으로 안 넘어간다(펼침만) · 지역 바꾸기 → ?sido= 바뀜 · 기기 저장(cos_home_wx_sido) · 다시 열면 그 지역
+      ③ 계절 넷(봄·여름·가을·겨울) 바탕·장식 · 비·눈 효과 · 동작 줄이기면 멈춤 · 맑음이면 효과 0
+      ④ 실패(ok:false · 망 끊김)면 날씨 칸 전부 숨김(오류 글 0) · 위치 권한을 묻지 않는다 · 390·360 가로 넘침 0
+   앱 ⑤ 관리자 현황 — 업체 위치 좌표로 ?lat=&lng= · 오늘 한 줄 · 누르면 7일 · 「기상청 제공」
+      ⑥ 새 업체 기본 좌표(37.4467·126.6516) → 날씨 칸 0 · 요청 0 / 실패 → 숨김
+      ⑦ 기사 운행 머리 — 아이콘·기온 한 줄(단추 아님) · 넘침 0
+   ★ 날씨 응답은 가짜(page.route) — 기상청 진짜 호출 0 · 실서버 0 */
+const { chromium } = require('playwright');
+const path = require('path');
+
+let pass = 0, fail = 0;
+const ck = (label, got, want) => {
+  const ok = String(got) === String(want);
+  if (ok) pass++; else fail++;
+  console.log('  ' + (ok ? '✔' : '✘') + ' ' + String(label).padEnd(56) + String(got).slice(0, 60) + (ok ? '' : '   (기대 ' + want + ')'));
+};
+const HOME = COS_ROOT + '/home.html';
+const APP = COS_ROOT + '/index.html';
+const ORG = 'biz_acme';
+
+function td(i) { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function days(kind0) {
+  const K = [[kind0 || 'sun', '☀️', '맑음'], ['cloud', '⛅', '구름많음'], ['rain', '🌧️', '비'], ['overcast', '☁️', '흐림'], ['snow', '❄️', '눈'], ['sun', '☀️', '맑음'], ['cloud', '⛅', '구름많음']];
+  const IC = { sun: ['☀️', '맑음'], rain: ['🌧️', '비'], snow: ['❄️', '눈'], sleet: ['🌨️', '비/눈'], cloud: ['⛅', '구름많음'] };
+  if (kind0) { K[0] = [kind0, IC[kind0][0], IC[kind0][1]]; }
+  return K.map((k, i) => ({ date: td(i), min: -3 + i, max: 5 + i, pop: [10, 20, 70, 30, 60, 0, 10][i], kind: k[0], icon: k[1], word: k[2], src: i < 5 ? 'short' : 'mid' }));
+}
+/* 가짜 날씨 창구 — 나중에 건 그물이 이긴다(모두 막는 ** 를 먼저) */
+async function wxRoute(p, mode) {
+  p.__wx = [];
+  await p.route('**', (r) => (r.request().url().startsWith('file://') ? r.continue() : r.abort()));
+  await p.route('**/api/weather**', (r) => {
+    const u = new URL(r.request().url());
+    p.__wx.push(u.search);
+    const m = typeof mode === 'function' ? mode(u) : mode;
+    if (m === 'net') return r.abort();
+    const area = ({ seoul: '서울', busan: '부산', jeju: '제주' })[u.searchParams.get('sido')] || (u.searchParams.get('sido') ? '경기' : '서울');
+    const body = m === 'fail' ? { ok: false, why: 'kma' } : { ok: true, area: area, days: days(m === 'rain' || m === 'snow' || m === 'sleet' ? m : ''), src: '기상청' };
+    return r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  });
+}
+async function homePage(b, w, mode, opt) {
+  opt = opt || {};
+  const ctx = opt.ctx || await b.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1, reducedMotion: opt.motion || 'no-preference' });
+  const p = await ctx.newPage();
+  p.__errs = [];
+  p.on('pageerror', (e) => p.__errs.push(String(e && e.message).slice(0, 140)));
+  await p.addInitScript(() => {
+    window.__geo = 0;
+    try { navigator.geolocation.getCurrentPosition = function () { window.__geo++; }; navigator.geolocation.watchPosition = function () { window.__geo++; }; } catch (e) {}
+  });
+  await wxRoute(p, mode);
+  await p.goto('file:///' + HOME, { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(1300);
+  p.__ctx = ctx;
+  return p;
+}
+const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+function seed(biz, lat, lon) {
+  const CARS = [{ id: 'car1', name: '1호차', driver: '문기사' }];
+  const COURSES = [{ id: 'c1', name: 'A반', depart: '15:00', arrive: '15:40' }];
+  const ORGSET = { name: 'A업체', bizType: biz, destName: 'A업체', destLat: lat, destLon: lon, tel: '0321112222' };
+  return `(function(){
+  var D7=['월','화','수','목','금','토','일'];
+  var MEM=[{ id:1, name:'가하은', carId:'car1', courseId:'c1', days:D7, location:'인천 1', lat:37.41, lon:126.6, phone:'01011110001', on:true, offOn:true }];
+  var CS={ ride:{}, rideOff:{}, carlog:{records:[],plans:{}}, delivDone:{}, dropDone:{}, att:{} };
+  window.__srv={}; window.__srv['${ORG}']={ 'data/members': MEM, 'data/cars': ${JSON.stringify(CARS)}, 'data/courses': ${JSON.stringify(COURSES)},
+    'data/org': ${JSON.stringify(ORGSET)}, 'data/orgDriver': ${JSON.stringify(ORGSET)}, 'data/migration': { carState:true, at:1 },
+    'data/staff': [], 'data/staffAtt': {}, 'data/notices': [], 'data/payments': {}, 'carState/car1': CS,
+    'carData/car1': { members: MEM, car: ${JSON.stringify(CARS[0])}, courses: ${JSON.stringify(COURSES)} } };
+  window._db={}; window._fbReady=true;
+  function boxOf(o){ window.__srv[o]=window.__srv[o]||{}; return window.__srv[o]; }
+  function pathOf(a){ return Array.prototype.slice.call(a,1); }
+  function dec(d){ return (d && d.value!==undefined)? JSON.parse(d.value) : d; }
+  function snapOf(b,k){ var h=Object.prototype.hasOwnProperty.call(b,k); return { exists:function(){return h;}, id:k.split('/').pop(), data:function(){return {value:JSON.stringify(b[k])};} }; }
+  window._firestore={ doc:function(){ var p=pathOf(arguments); return {org:p[1], key:p.slice(2).join('/')}; },
+    collection:function(){ var p=pathOf(arguments); return {org:p[1], key:p.slice(2).join('/'), col:true}; },
+    getDoc:async function(ref){ return snapOf(boxOf(ref.org), ref.key); },
+    getDocs:async function(ref){ var b=boxOf(ref.org), pre=ref.key+'/'; var ks=Object.keys(b).filter(function(k){ return k.indexOf(pre)===0; });
+      return { forEach:function(cb){ ks.forEach(function(k){ cb(snapOf(b,k)); }); }, docs:[], size:ks.length, empty:!ks.length }; },
+    setDoc:async function(ref,d){ boxOf(ref.org)[ref.key]=dec(d); }, updateDoc:async function(){}, deleteDoc:async function(){},
+    deleteField:function(){}, serverTimestamp:function(){ return Date.now(); },
+    runTransaction:async function(db,fn){ return await fn({ get:async function(ref){ return snapOf(boxOf(ref.org), ref.key); }, set:function(ref,d){ boxOf(ref.org)[ref.key]=dec(d); }, update:function(){}, delete:function(){} }); },
+    onSnapshot:function(){ return function(){}; }, query:function(){ return arguments[0]; }, where:function(){ return {}; }, orderBy:function(){ return {}; }, limit:function(){ return {}; } };
+  window.alert=function(m){ (window.__a=window.__a||[]).push(String(m)); }; window.confirm=function(){return true;}; window.open=function(){return null;};
+})();`;
+}
+async function appPage(b, w, role, lat, lon, mode) {
+  const ctx = await b.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  const p = await ctx.newPage();
+  p.__errs = [];
+  p.on('pageerror', (e) => p.__errs.push(String(e && e.message).slice(0, 140)));
+  await p.addInitScript(seed('academy', lat, lon));
+  await wxRoute(p, mode);
+  await p.goto('file:///' + APP, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => typeof renderAdminTab === 'function', {}, { timeout: 25000 });
+  await p.evaluate(async ({ role, ORG }) => {
+    window.showToast = function () {};
+    window.driverAcctApi = async () => ({ ok: true });
+    window._auth = { currentUser: { isAnonymous: false, uid: 'drv_' + ORG + '_car1', getIdToken: async () => 'tok' } };
+    const ls = document.getElementById('login-screen'); if (ls) ls.classList.add('hide');
+    const ap = document.getElementById('main-app'); if (ap) ap.style.display = 'block';
+    window._userBizType = 'academy';
+    if (role === 'driver') {
+      window._isDriverAcct = true; window._isHelperAcct = false; window._driverOrg = ORG; window._driverCarId = 'car1';
+      window._userOrgId = null; window._userUid = 'drv_' + ORG + '_car1';
+      try { onDriverLoggedIn(); } catch (e) {}
+    } else {
+      currentMode = 'admin';
+      window._userPaidUntil = Date.now() + 9e9; window._userUid = 'OWNER'; window._userOrgId = ORG;
+      window._isDriverAcct = false; window._isHelperAcct = false;
+      try { initApp(); } catch (e) {}
+    }
+    for (let i = 0; i < 80 && !window._firstSyncOk; i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 400));
+  }, { role, ORG });
+  p.__ctx = ctx;
+  return p;
+}
+
+(async () => {
+  const b = await chromium.launch();
+  try {
+    console.log('════ 홈 ① 카드 넷 · 그림 배지 · 7일');
+    for (const w of [390, 360]) {
+      const p = await homePage(b, w, 'ok');
+      const st = await p.evaluate(() => ({
+        panel: !document.getElementById('wx-panel').hidden,
+        chips: document.querySelectorAll('#biz .biz .wx-chip').length,
+        chipTxt: (document.querySelector('#biz .wx-chip') || {}).textContent,
+        hero: (document.querySelector('.hero-art .wx-hero') || {}).textContent || '',
+        src: /기상청 제공/.test(document.getElementById('wx-panel').textContent),
+        sel: (document.getElementById('wx-sido') || {}).value,
+      }));
+      ck(w + ' ★ 날씨 줄 보임 · 카드 넷 모두 날씨', st.panel + '/' + st.chips, 'true/4');
+      ck(w + '   카드 글 = 오늘 아이콘 + 최고 기온', st.chipTxt, '☀️ 5°');
+      ck(w + '   그림 배지 — 지역·아이콘·기온·기상청', st.hero, '📍 서울 ☀️ -3°/5°기상청');
+      ck(w + '   「기상청 제공」 · 기본 지역 서울(위치 권한 묻지 않음)', st.src + '/' + st.sel + '/' + p.__wx[0], 'true/seoul/?sido=seoul');
+      await p.click('#wx-more');
+      const d7 = await p.evaluate(() => [...document.querySelectorAll('.wx-days .wx-day')].map((x) => x.querySelector('.i').textContent).join(''));
+      ck(w + ' ★ 「7일 날씨 ▾」 → 일곱 칸', [...d7].length > 0 && d7, '☀️⛅🌧️☁️❄️☀️⛅');
+      const ov = await overflow(p);
+      const cut = await p.evaluate(() => [...document.querySelectorAll('.wx-chip,.wx-hero,.wx-day')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5; }).length);
+      ck(w + '   가로 넘침 0 · 날씨 칸 잘림 0', ov + '/' + cut, '0/0');
+      ck(w + '   위치 권한 물음 0 · 오류 0', (await p.evaluate(() => window.__geo)) + '/' + p.__errs.length, '0/0');
+      await p.__ctx.close();
+    }
+
+    console.log('\n════ 홈 ② 카드 날씨 누름 · 지역 바꾸기 · 기기 저장');
+    {
+      const p = await homePage(b, 390, 'ok');
+      const before = p.url();
+      await p.evaluate(() => document.querySelector('#wx-panel .wx-days') && document.getElementById('wx-more').click());
+      const pages0 = p.__ctx.pages().length;
+      await p.click('#biz .biz:nth-child(2) .wx-chip');
+      await p.waitForTimeout(400);
+      ck('★ 카드 날씨 누름 → 체험 화면 안 열림 · 7일 펼침', (p.__ctx.pages().length === pages0) + '/' + (p.url() === before) + '/' + (await p.locator('.wx-days .wx-day').count()), 'true/true/7');
+      await p.selectOption('#wx-sido', 'busan');
+      await p.waitForTimeout(500);
+      const st = await p.evaluate(() => ({ ls: localStorage.getItem('cos_home_wx_sido'), hero: document.querySelector('.wx-hero').textContent }));
+      ck('★ 지역 → 부산 · 요청 ?sido=busan · 기기 저장', p.__wx[p.__wx.length - 1] + '/' + st.ls + '/' + /부산/.test(st.hero), '?sido=busan/busan/true');
+      const p2 = await homePage(b, 390, 'ok', { ctx: p.__ctx });
+      ck('  다시 열면 부산으로', p2.__wx[0] + '/' + (await p2.evaluate(() => document.getElementById('wx-sido').value)), '?sido=busan/busan');
+      await p2.evaluate(() => localStorage.setItem('cos_home_wx_sido', '<x>'));
+      const p3 = await homePage(b, 390, 'ok', { ctx: p.__ctx });
+      ck('  모르는 값이 저장돼 있으면 서울', p3.__wx[0], '?sido=seoul');
+      await p.__ctx.close();
+    }
+
+    console.log('\n════ 홈 ③ 계절 넷 · 비·눈');
+    {
+      const p = await homePage(b, 390, 'ok');
+      const S = await p.evaluate(() => [[2026, 3, 15], [2026, 7, 1], [2026, 10, 10], [2026, 11, 20], [2027, 1, 5]].map((a) => {
+        window.__cosWx.seasonPaint(new Date(a[0], a[1], a[2]));
+        const box = document.querySelector('.hero-art .wx-season');
+        return document.body.className.match(/season-\w+/)[0].slice(7) + ':' + box.querySelectorAll('i').length + box.querySelector('i').textContent + ':' + getComputedStyle(document.querySelector('.hero')||document.body).backgroundColor.length;
+      }));
+      ck('★ 4월 봄 · 8월 여름 · 11월 가을 · 12월·2월 겨울 (장식 다섯)', S.map((x) => x.split(':').slice(0, 2).join(':')).join(' '), 'spring:5🌸 summer:5☀️ autumn:5🍁 winter:5❄️ winter:5❄️');
+      const bg = await p.evaluate(() => ['spring', 'summer', 'autumn', 'winter'].map((sn) => { ['spring', 'summer', 'autumn', 'winter'].forEach((x) => document.body.classList.toggle('season-' + x, x === sn)); const a = document.querySelector('.hero-art'); return getComputedStyle(a).backgroundColor + '|' + getComputedStyle(a).backgroundImage; }));
+      ck('  계절마다 그림 바탕이 다르다', new Set(bg).size, 4);
+      ck('  맑음 → 비·눈 효과 0', await p.locator('.hero-art .wx-fx').count(), 0);
+      await p.__ctx.close();
+      for (const k of ['rain', 'snow']) {
+        const q = await homePage(b, 390, k);
+        const f = await q.evaluate(() => { const x = document.querySelector('.hero-art .wx-fx'); const bb = x && x.querySelector('b'); return x ? x.className + '/' + x.children.length + '/' + getComputedStyle(bb).animationName : 'none'; });
+        ck('★ 오늘 ' + k + ' → 효과(움직임)', f, (k === 'snow' ? 'wx-fx snow' : 'wx-fx') + '/24/wxfall');
+        ck('  효과는 눌림을 막지 않는다', await q.evaluate(() => getComputedStyle(document.querySelector('.wx-fx')).pointerEvents), 'none');
+        await q.__ctx.close();
+        const r = await homePage(b, 390, k, { motion: 'reduce' });
+        ck('  동작 줄이기 → 멈춤(animation none)', await r.evaluate(() => getComputedStyle(document.querySelector('.wx-fx b')).animationName), 'none');
+        await r.__ctx.close();
+      }
+    }
+
+    console.log('\n════ 홈 ④ 실패 → 숨김');
+    for (const m of ['fail', 'net']) {
+      const p = await homePage(b, 390, m);
+      const st = await p.evaluate(() => document.getElementById('wx-panel').hidden + '/' + document.querySelectorAll('.wx-chip,.wx-hero,.wx-fx').length + '/' + /기상청|날씨를/.test(document.body.innerText));
+      ck('★ ' + m + ' → 날씨 줄·카드·배지 0 · 오류 글 0', st + '/' + p.__errs.length, 'true/0/false/0');
+      ck('  계절 그림은 남는다(날씨와 무관)', await p.locator('.hero-art .wx-season i').count(), 5);
+      await p.__ctx.close();
+    }
+
+    console.log('\n════ 앱 ⑤ 관리자 현황');
+    for (const w of [390, 360]) {
+      const p = await appPage(b, w, 'admin', 37.56, 126.98, 'ok');
+      await p.evaluate(() => renderAdminTab('dashboard'));
+      await p.waitForTimeout(500);
+      const st = await p.evaluate(() => { const a = document.getElementById('wx-dash'); return a ? (a.style.display + '|' + a.textContent.replace(/\s+/g, ' ').trim()) : 'none'; });
+      ck(w + ' ★ 현황 날씨 한 줄(업체 좌표) · 기상청 제공', st, 'block|📍 서울오늘 ☀️ 맑음 -3° / 5°☔ 10%7일 날씨 ▾기상청 제공');
+      ck(w + '   요청 = ?lat=37.56&lng=126.98 한 번', p.__wx.join(','), '?lat=37.56&lng=126.98');
+      await p.evaluate(() => document.querySelector('#wx-dash > div').click());
+      const n = await p.evaluate(() => document.querySelectorAll('#wx-dash > div:nth-child(2) > div').length);
+      ck(w + ' ★ 누르면 7일', n, 7);
+      await p.evaluate(() => renderAdminTab('dashboard'));
+      await p.waitForTimeout(300);
+      ck(w + '   다시 그려도 요청 그대로 1(30분 기억)', p.__wx.length, 1);
+      ck(w + '   가로 넘침 0 · 오류 0', (await overflow(p)) + '/' + p.__errs.length, '0/0');
+      await p.__ctx.close();
+    }
+
+    console.log('\n════ 앱 ⑥ 기본 좌표 · 실패 → 숨김');
+    {
+      const p = await appPage(b, 390, 'admin', 37.4467, 126.6516, 'ok');
+      await p.evaluate(() => renderAdminTab('dashboard'));
+      await p.waitForTimeout(400);
+      ck('★ 새 업체 기본 좌표 → 날씨 칸 0 · 요청 0', (await p.locator('#wx-dash').count()) + '/' + p.__wx.length, '0/0');
+      await p.evaluate(() => { window.isDemoMode = () => true; renderAdminTab('dashboard'); });
+      await p.waitForTimeout(500);
+      ck('  둘러보기는 같은 샘플 자리로 보여 준다', (await p.evaluate(() => { const a = document.getElementById('wx-dash'); return a ? a.style.display : 'none'; })) + '/' + p.__wx.join(','), 'block/?lat=37.45&lng=126.65');
+      await p.__ctx.close();
+      for (const m of ['fail', 'net']) {
+        const q = await appPage(b, 390, 'admin', 35.18, 129.08, m);
+        await q.evaluate(() => renderAdminTab('dashboard'));
+        await q.waitForTimeout(500);
+        ck('  ' + m + ' → 숨김 · 오류 0', (await q.evaluate(() => { const a = document.getElementById('wx-dash'); return a ? a.style.display + '|' + a.textContent : 'none'; })) + '/' + q.__errs.length, 'none|/0');
+        await q.__ctx.close();
+      }
+    }
+
+    console.log('\n════ 앱 ⑦ 기사 운행 머리');
+    for (const w of [390, 360]) {
+      const p = await appPage(b, w, 'driver', 37.56, 126.98, 'snow');
+      await p.evaluate(() => { try { renderDrive(); } catch (e) {} });
+      await p.waitForTimeout(500);
+      const st = await p.evaluate(() => { const a = document.getElementById('wx-drive'); if (!a) return 'none'; const r = a.getBoundingClientRect(); return a.style.display + '|' + a.textContent + '|' + a.tagName + '|' + (a.onclick ? 'click' : '') + '|' + (r.right <= innerWidth + 0.5); });
+      ck(w + ' ★ 기사 운행 머리 — 아이콘·기온·강수(단추 아님)', st, 'block|❄️ -3° / 5° · ☔10%|DIV||true');
+      ck(w + '   가로 넘침 0 · 오류 0', (await overflow(p)) + '/' + p.__errs.length, '0/0');
+      await p.__ctx.close();
+    }
+    {
+      const p = await appPage(b, 390, 'driver', 37.4467, 126.6516, 'ok');
+      await p.evaluate(() => { try { renderDrive(); } catch (e) {} });
+      await p.waitForTimeout(400);
+      ck('  기사 · 기본 좌표 → 칸 0 · 요청 0', (await p.locator('#wx-drive').count()) + '/' + p.__wx.length, '0/0');
+      await p.__ctx.close();
+    }
+  } catch (e) { fail++; console.log('✘ 예외', e && e.stack); }
+  await b.close();
+  console.log('\n' + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass : '✔ ' + pass + '/' + pass + ' 전부 통과'));
+  console.log('※ 날씨 응답은 가짜 — 기상청 진짜 호출 0');
+  process.exit(fail ? 1 : 0);
+})();

@@ -152,7 +152,7 @@ const T0 = Date.UTC(2026, 10, 29, 3, 0, 0);     /* 2026-11-29 12:00 KST */
 
   console.log(NL + '════ ③ `helper-chat` 하루 전체 상한');
   {
-    ck('하루 상한이 있는 창구는 **하나**', Object.keys(M.DAY_CAP).join(','), 'helper-chat');
+    ck('하루 상한이 있는 창구는 **하나**', Object.keys(M.DAY_CAP).filter((k) => k !== 'weather').join(','), 'helper-chat');   /* 86-C(v352) 날씨는 돈이 아니라 기상청 하루 한도 몫 — weather86c 가 2,500 을 잰다 */
     ck('  그 수', M.DAY_CAP['helper-chat'], 200);
     const db = fakeDb();
     /* 모든 IP 합이라 IP 를 바꿔도 같이 센다 */

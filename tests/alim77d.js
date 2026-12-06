@@ -256,7 +256,7 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   const LVo = await import(pathToFileURL(COS_ROOT + '/lib/live-core.js').href);
   ck('서버 LIVE_ON = false', LVo.LIVE_ON, false);
   ck('앱 LIVE_APP_ON = false', /^var LIVE_APP_ON = false;$/m.test(APP), true);
-  ck('api/ 12개', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f)).length, 12);
+  ck('api/ 12개', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js').length, 12); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
 
   console.log(NL + '■ 발송 흐름 표(위치 켜짐 흉내 · 동의 없음 = 위치 없는 판)');
   flow.forEach((r) => console.log('  ' + r.join(' | ')));

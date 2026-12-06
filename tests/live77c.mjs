@@ -374,7 +374,7 @@ console.log(NL + '════ ⑤ 깃발 두 개가 같다(꺼짐)');
   ck('앱 LIVE_APP_ON (소스 글자 그대로)', /^var LIVE_APP_ON = false;$/m.test(APP), true);
   ck('★ 둘이 같다', String(OFF_CORE.LIVE_ON) === ((APP.match(/^var LIVE_APP_ON = (true|false);$/m) || [])[1]), true);
   ck('저장소 api/live.js — 꺼짐이면 view 도 off', (await call({ action: 'view', t: 'A'.repeat(22) }, null, undefined, OFF_API)).body.why, 'off');
-  const files = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f));
+  const files = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js'); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
   ck('api/ 함수 수 12 그대로', files.length, 12);
   const rules = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));
   ck('규칙에 carLive·liveView·departSent 글자 0', /carLive|liveView|departSent/.test(rules), false);

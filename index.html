@@ -723,7 +723,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 351;
+const APP_VERSION = 352;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -7501,8 +7501,8 @@ var HELP_QA=[
    a:'1. 저는 코스로드 도우미 「코스」예요 🧭\n2. 앱 사용법을 물어보면 어느 화면에서 어떤 순서로 하는지 알려드려요\n3. 궁금한 낱말만 쳐도 돼요 — 「엑셀」, 「계기판」, 「미납」처럼요\n4. 준비된 문답에 없는 질문이면 AI로 직접 답해드려요 (앱 사용법 범위 안에서만이고, 하루 사용 횟수에 제한이 있어요)\n5. AI 답변이 화면과 다르거나 제가 모르는 건 「✉ 문의 보내기」로 남겨 주세요 — 프리존이 직접 답해드려요'},
   {role:'admin', keys:['탭','메뉴','화면구성','업종'], t:'관리자 탭 구성 (업종별 차이)',
    a:'1. 업종에 따라 탭 구성이 달라요\n2. 학원·공공: 현황 · «회원»관리 · «출결»관리 · 차량/근태관리 · 스케줄 · 수납관리 · 세무관리 · «알림장» · 파트너 · 이용안내 · 설정\n3. 물류: 여기에 「거래명세서」가 더 있고, 스케줄은 「배송현황」, «출결»관리는 「근태관리」로 보여요\n4. 택배: 수납관리 · 세무관리 · «알림장» 탭이 아예 없어요\n5. 탭이 많으면 탭 줄의 토글 버튼으로 아이콘 격자 보기와 가로 스크롤 보기를 바꿀 수 있어요'},
-  {role:'admin', keys:['현황','대시보드','통계'], t:'현황(대시보드) 보는 법',
-   a:'1. 관리자 → 「📊 현황」 탭\n2. 위 카드: 전체 «회원» · 오늘 «출석» · 차량별 오늘 인원 — 카드를 누르면 명단이 아래에 펼쳐져요\n3. 「오늘 «출석률»」 막대와 차량별 진행 막대로 한눈에 확인해요\n3-1. 물류·택배의 「오늘 납품완료(배송완료)」는 <b>그날 기사가 누른 완료 수</b>예요 — 아직 안 간 곳은 「미완료」로 세요 (v335)\n4. 「💰 정부 지원사업」 카드를 누르면 공고 목록이 열려요\n5. 「📑 서류·인증 도움」에는 자주 쓰는 정부 사이트 바로가기가 있어요'},
+  {role:'admin', keys:['현황','대시보드','통계','날씨','일기예보'], t:'현황(대시보드) 보는 법',
+   a:'1. 관리자 → 「📊 현황」 탭\n2. 위 카드: 전체 «회원» · 오늘 «출석» · 차량별 오늘 인원 — 카드를 누르면 명단이 아래에 펼쳐져요\n3. 「오늘 «출석률»」 막대와 차량별 진행 막대로 한눈에 확인해요\n3-1. 물류·택배의 「오늘 납품완료(배송완료)」는 <b>그날 기사가 누른 완료 수</b>예요 — 아직 안 간 곳은 「미완료」로 세요 (v335)\n4. 「💰 정부 지원사업」 카드를 누르면 공고 목록이 열려요\n5. 「📑 서류·인증 도움」에는 자주 쓰는 정부 사이트 바로가기가 있어요\n6. 맨 위 날씨 줄은 <b>업체 주소</b> 기준 오늘 날씨예요(기상청 제공) — 누르면 7일 날씨가 펼쳐져요. 설정의 「도착지 주소」를 「📍 검색」으로 넣어야 보이고, 기사 운행 화면 위에도 오늘 날씨가 작게 나와요'},
   {role:'admin', keys:['차량','호차','기사','배정','차량번호','차종'], t:'차량 등록·기사 배정',
    a:'1. 관리자 → 차량관리 탭 → 「＋ 차량 추가」 (지울 땐 「🗑 현재 차량 삭제」)\n2. 위쪽 호차 단추로 차량을 바꿔 가며 관리해요 — 단추의 <b>( )</b> 안 숫자는 <b>아래 「배정된 «회원»」 수와 같아요</b> (v329). 등원·하원·요일별 가운데 <b>어느 쪽이든</b> 이 차량인 분을 세요 (전에는 등원 차량만 세어 아래 목록과 숫자가 달랐어요)\n3. 차량 카드에 기사명 · 연락처 · 차량번호 · 차종 · 출퇴근 거리(km/일) · 시급 · 식대 · 공제방식을 넣어요\n4. 차종·출퇴근 거리는 운행기록부에, 시급·식대·공제는 급여 계산에 쓰여요\n5. 기사 PIN 은 그 아래 「🔢 기사 로그인 (PIN)」 칸에서 정해요 — PIN 은 서버에만 보관돼서 화면에 값이 보이지 않아요 (「PIN 설정됨 ✓」로만 나와요)\n6. 아래 「배정된 «회원»」에서 이 차량이 도는 «회원»을 넣고 뺄 수 있어요\n7. <b>학원·공공은 등원·하원을 따로 배정해요</b> — 「추가」 위의 「넣을 때: 둘 다 / 등원만 / 하원만」을 고른 뒤 이름을 누르세요 (기본은 「둘 다」)\n8. 하원만 이 차량인 «회원»은 초록 <b>「하원」</b> 띠와 등원 차량 이름이 함께 보여요 — 「하원 해제」로 되돌려요\n9. 등원·하원이 둘 다 이 차량이면 「등원 해제」(하원은 이 차량에 남겨요) · 「전체 해제」를 고를 수 있어요\n9-1. <b>동승 도우미</b>(학원·공공) — 차량 카드 아래 「🧑‍🤝‍🧑 동승 도우미」에서 그 차에 함께 타는 <b>직원</b>을 고를 수 있어요. 한 차량에 한 명이고, PIN 이 있는 직원만 고를 수 있어요\n9-2. 고른 도우미는 <b>자기 직원 PIN</b> 으로 「🚐 기사 로그인」에 들어와 그 차량 운행 화면을 봐요 — 배정을 바꾸면 도우미 화면도 <b>바로</b> 따라가고, 떼면 그 자리에서 자료가 막혀요\n10. 배정은 <b>관리자만</b> 바꿔요 — 기사 화면에는 바꾸는 길이 없어요. 운행 중에 바꾸면 기사 화면에 바로 반영돼요\n11. 기사 PIN은 차량마다 달라야 해요 — 겹치면 서버가 알려 줘요\n12. <b>차량을 지울 때는 서버에서 먼저 정리해요</b> (v303) — 그 차량의 <b>기사 PIN·묶인 기기·동승 도우미 배정</b>을 서버에서 지운 뒤에 차량이 사라져요. 그래야 지운 차량의 기사가 그 PIN 으로 더는 로그인할 수 없어요\n12-1. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 알려 드려요 — 차량은 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요 (이용 기간이 끝난 업체도 막혀요)\n12-2. <b>연결된 것이 있으면 먼저 해제해 달라고 알려 드려요</b> (v304) — ① 이 차량에 배정된 «회원» 이 있으면 「배정된 «회원» N명의 차량을 먼저 바꿔 주세요」 ② 동승 도우미가 있으면 「동승 도우미 ○○ 배정을 먼저 해제해 주세요」. 전에는 말없이 비웠는데, 어디를 고쳐야 하는지 보이도록 바꿨어요\n12-3. <b>지나간 기록은 막지 않아요</b> — «출결»·수납·급여·차계부·운행기록은 그대로 남고 삭제를 막지 않아요\n12-4. <b>요일별로만 이 차를 쓰는 분은 막지 않고</b>, 지울 때 그 <b>요일별 칸만 비워</b> 기본으로 돌려요 (v326) — 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요\n13. 배정 목록에 <b>「📅 요일별」 띠</b>로 보이는 분은 그 차를 <b>그 요일에만</b> 타요 — 그 줄에는 해제 단추가 없어요 (요일별은 «회원» 수정 창에서만 고쳐요)'},
   /* v273 — 두 차량 칸. 학원·공공만 쓰는 기능이라 그 점을 먼저 적는다. */
@@ -8852,6 +8852,65 @@ function dashDropDone(id){
     setTimeout(function(){ try{ if(currentAdminTab==='dashboard') renderAdminTab('dashboard'); }catch(e){} }, 300);
   }, m.name+' 하차완료로 기록하고 하차 알림을 보낼까요?', '하차완료');
 }
+/* ══ ★★ 86-C(사장님 메모 12-04 ③ · 12-06 「앱에도」): 날씨 — 관리자 대시보드 한 줄(+7일) · 기사 운행 머리 아이콘·기온(단추 아님) ══
+   · 자리 = 업체 위치 = 설정 「도착지 주소」(`orgSettings.destLat·destLon` — 기사는 `orgDriver` 의 같은 칸) · 기본값(새 업체 37.4467·126.6516)·좌표 없음 → **숨김**
+   · 서버 `/api/weather`(기상청 단기+중기 · 30분 캐시) · 실패면 숨김(오류 글 0) · 계절 색은 앱엔 안 넣는다(화면 통일)
+   · 화면은 다시 그리지 않고 **자리(`#wx-dash`·`#wx-drive`)만** 채운다(입력 중 화면을 건드리지 않게 · 80-C)
+   ★ 로그아웃 짝: 메모리 전역 `_wx`(받은 값·30분) 하나 — 로그아웃은 화면을 새로 받는다 · 기기 저장 칸 0 · 리스너·타이머 0 */
+var WX_API = 'https://cosroad.vercel.app/api/weather';
+var _wx = { key:'', at:0, data:null, busy:false, open:false };
+function wxCoords(){
+  var o=orgSettings||{}, la=Number(o.destLat), lo=Number(o.destLon);
+  if(!isFinite(la) || !isFinite(lo) || !la || !lo) return null;
+  if(la===37.4467 && lo===126.6516 && !(typeof isDemoMode==='function' && isDemoMode())) return null;   /* 새 업체 기본값 = 아직 주소를 안 넣은 것 · 둘러보기는 그 샘플 자리(인천)로 보여 준다 */
+  return { lat:la, lng:lo, key: la.toFixed(2)+','+lo.toFixed(2) };
+}
+function wxDayLabel(ds, i){ if(i===0) return '오늘'; var d=new Date(ds+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate()+'('+['일','월','화','수','목','금','토'][d.getDay()]+')'; }
+function wxT(v){ return (v==null||v==='')?'—':(v+'°'); }
+function wxEnsure(){
+  var c=wxCoords(); if(!c){ wxFill(); return; }
+  if(_wx.data && _wx.key===c.key && Date.now()-_wx.at < 30*60*1000){ wxFill(); return; }
+  if(_wx.busy) return;
+  _wx.busy=true;
+  fetch(WX_API+'?lat='+c.lat.toFixed(2)+'&lng='+c.lng.toFixed(2)).then(function(r){ return r.json(); }).then(function(d){
+    _wx.busy=false; _wx.key=c.key; _wx.at=Date.now();
+    _wx.data=(d && d.ok && Array.isArray(d.days) && d.days.length) ? d : null;
+    wxFill();
+  }).catch(function(){ _wx.busy=false; _wx.key=c.key; _wx.at=Date.now(); _wx.data=null; wxFill(); });
+}
+function wxFill(){
+  var D=_wx.data, c=wxCoords(), ok=!!(D && c && _wx.key===c.key);
+  var a=document.getElementById('wx-dash');
+  if(a){
+    if(!ok){ a.style.display='none'; a.innerHTML=''; }
+    else {
+      var t=D.days[0];
+      a.innerHTML='<div onclick="_wx.open=!_wx.open;wxFill()" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;font-size:13px;color:#344054;">'
+        +'<span>📍 '+escapeMasterHtml(D.area||'')+'</span><b>오늘 '+escapeMasterHtml(t.icon)+' '+escapeMasterHtml(t.word)+' '+wxT(t.min)+' / '+wxT(t.max)+'</b>'
+        +(t.pop!=null?'<span style="color:#2E6BD6;">☔ '+fmtNum(t.pop)+'%</span>':'')
+        +'<span style="margin-left:auto;color:var(--admin);font-weight:700;font-size:12px;">'+(_wx.open?'7일 접기 ▴':'7일 날씨 ▾')+'</span></div>'
+        +(_wx.open?'<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px;">'+D.days.map(function(d,i){
+            return '<div style="text-align:center;background:#F9FAFB;border-radius:8px;padding:5px 1px;font-size:11px;line-height:1.35;"><div>'+escapeMasterHtml(wxDayLabel(d.date,i))+'</div><div style="font-size:16px;">'+escapeMasterHtml(d.icon)+'</div><div style="font-weight:700;">'+wxT(d.min)+'/'+wxT(d.max)+'</div>'+(d.pop!=null?'<div style="color:#2E6BD6;">'+fmtNum(d.pop)+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
+        +'<div style="text-align:right;font-size:10px;color:#98A2B3;margin-top:4px;">기상청 제공</div>';
+      a.style.display='block';
+    }
+  }
+  var b=document.getElementById('wx-drive');
+  if(b){
+    if(!ok){ b.style.display='none'; b.textContent=''; }
+    else { var t2=D.days[0]; b.textContent=t2.icon+' '+wxT(t2.min)+' / '+wxT(t2.max)+(t2.pop!=null?(' · ☔'+t2.pop+'%'):''); b.title='오늘 날씨 · 기상청 제공'; b.style.display='block'; }
+  }
+}
+function wxDashHtml(){
+  if(!wxCoords()) return '';
+  setTimeout(wxEnsure, 0);
+  return '<div style="padding:0 16px 10px;"><div id="wx-dash" style="display:none;background:white;border:1px solid #EAECF0;border-radius:12px;padding:10px 12px;"></div></div>';
+}
+function wxDriveHtml(){
+  if(!wxCoords()) return '';
+  setTimeout(wxEnsure, 0);
+  return '<div id="wx-drive" style="display:none;text-align:right;padding:6px 16px 0;font-size:12px;font-weight:700;color:#475467;"></div>';
+}
 function sendDropoffDone(memberId){
   if(notTodayBlocked()) return;                /* ★ v326(79-C · 보완 D) — 기록도 알림도 막는다 */
   var m=members.find(function(x){return x.id===memberId;}); if(!m){ return; }
@@ -9088,6 +9147,7 @@ function renderDrive(){
             : (_drop ? clsSt.filter(function(s){ return isDropoffDoneToday(s.id); }).length : 0);
   var _sum1 = _logiDrive ? [_doneN, '완료'] : (_drop ? [activeSt.length, '하차 예정'] : [activeSt.length, '탑승 예정']);
   var _sum2 = _logiDrive ? [activeSt.length, '미완료'] : (_drop ? [_doneN, '하차 완료'] : [clsSt.length-activeSt.length, '태움·뺌']);
+  if(currentMode==='driver') html+=wxDriveHtml();     /* ★ 86-C: 오늘 날씨(아이콘·기온 · 단추 아님 · 좌표 없으면 빈 글) */
   html+=dropPendBandHtml(car?String(car.id):'');   /* ★ 85-B: 하차완료 잊음 띠(하원 · 오늘 · 30분 뒤) */
   /* ── v255: 기사 화면 출퇴근 ──────────────────────────────────────────────
      로그인 ≠ 출근이다. 로그인은 「누가·어디서·몇 시에 들어왔나」만 남기고,
@@ -10675,7 +10735,7 @@ function renderDashboard(){
     }
   }catch(e){}
   return `
-  ${_acctBox}${dropPendDashHtml()}
+  ${_acctBox}${dropPendDashHtml()}${wxDashHtml()}
   <div class="stat-grid">
     <div class="stat-card" onclick="showDashDetail('all')" style="cursor:pointer;"><div class="stat-num">${total}</div><div class="stat-label">전체 ${T('회원')}</div><div class="stat-sub">${_subInfo}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
     <div class="stat-card" onclick="showDashDetail('today')" style="cursor:pointer;"><div class="stat-num">${todayOn.length}</div><div class="stat-label">오늘(${currentDay}) ${_onWord}</div><div class="stat-sub">${_offWord} ${todayAll.length-todayOn.length}${_unit}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>

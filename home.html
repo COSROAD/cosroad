@@ -203,6 +203,34 @@
   .foot-info{font-size:14px;line-height:1.9;}
   .foot-info a:hover{color:var(--orange-2);}
   @media(max-width:680px){h1.head{font-size:38px;}.sec-title{font-size:28px;}}
+  /* ══ ★ 86-C: 업종 그림 날씨·계절 (사장님 메모 12-04 ③) — 그림은 새로 그리지 않고 색·작은 장식·CSS 비/눈만(저작권 0 · 무게 몇 KB) ══ */
+  .hero-art{position:relative;}
+  .wx-season{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+  .wx-season i{position:absolute;font-style:normal;font-size:20px;opacity:.85;line-height:1;}
+  .wx-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+  .wx-fx b{position:absolute;top:-12px;display:block;width:2px;height:14px;border-radius:1px;background:rgba(90,130,200,.55);animation:wxfall 1.1s linear infinite;}
+  .wx-fx.snow b{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 0 2px rgba(120,140,170,.6);animation-duration:4.5s;}
+  @keyframes wxfall{to{transform:translateY(520px);}}
+  @media (prefers-reduced-motion: reduce){.wx-fx b{animation:none;top:auto;}}
+  .wx-hero{position:absolute;left:12px;bottom:12px;line-height:1.3;background:rgba(255,255,255,.88);border:1px solid var(--border);border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.08);}
+  .wx-hero small{font-weight:600;color:var(--ink-soft);font-size:11px;margin-left:4px;}
+  .wx-chip{margin-left:auto;flex:none;align-self:flex-start;display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:800;color:var(--ink);background:#FFF;border:1px solid var(--border);border-radius:999px;padding:3px 9px;cursor:pointer;line-height:1.4;}
+  .wx-panel{margin:0 auto 18px;max-width:760px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 14px;}
+  .wx-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;}
+  .wx-row select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);}
+  .wx-today{font-weight:800;}
+  .wx-more{margin-left:auto;background:none;border:none;color:#EA580C;font-weight:800;font-size:13px;cursor:pointer;padding:4px 2px;}
+  .wx-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px;}
+  .wx-day{text-align:center;background:var(--cream);border-radius:10px;padding:6px 2px;font-size:12px;line-height:1.35;}
+  .wx-day .i{font-size:18px;display:block;}
+  .wx-day .t{font-weight:800;}
+  .wx-day .p{color:#2E6BD6;font-size:11px;}
+  .wx-src{margin-top:6px;font-size:11px;color:var(--ink-soft);text-align:right;}
+  @media(max-width:420px){.wx-days{grid-template-columns:repeat(4,minmax(0,1fr));}}
+  body.season-spring .hero-art{background:#FFF0F3;} body.season-spring .biz .ico{background:#FFE4EC;}
+  body.season-summer .hero-art{background:#ECFBF2;} body.season-summer .biz .ico{background:#DFF6E8;}
+  body.season-autumn .hero-art{background:#FFF3E6;} body.season-autumn .biz .ico{background:#FFE7CC;}
+  body.season-winter .hero-art{background:#EEF4FF;} body.season-winter .biz .ico{background:#E3ECFF;}
 </style>
 </head>
 <body>
@@ -254,6 +282,7 @@
       <h2 class="sec-title">우리 업종에 딱 맞게</h2>
       <p class="sec-desc">업종마다 일하는 방식이 다릅니다. COSROAD는 네 가지 업종에 맞춰 화면과 기능을 다르게 제공합니다.</p>
     </div>
+    <div class="wx-panel" id="wx-panel" hidden></div>
     <div class="biz-grid">
       <a class="biz" href="https://cosroad.com/?org=academy_demo" target="_blank"><div class="biz-head"><div class="ico">🎓</div><div class="biz-tags"><span>태권도</span><span>음악학원</span><span>미술학원</span><span>야구·축구교실</span><span>유치원·어린이집</span><span>어린이교실</span></div></div><h3>학원</h3><p>등·하원 출결, 차량 탑승 확인, 학부모 알림, 픽업 코스 동선 자동 안내와 학원 운영에 필요한 증명서 발급까지 한번에!! 코스로드와 함께해요.</p></a>
       <a class="biz" href="https://cosroad.com/?org=logistics_demo" target="_blank"><div class="biz-head"><div class="ico">🚚</div><div class="biz-tags"><span>일일배송</span><span>고정거래처</span><span>개인사업자</span><span>편의점 물류</span><span>식자재 배송</span><span>마트 납품</span></div></div><h3>물류</h3><p>배송 코스 최적화, 거래명세서, 수납·세무 관리 원스톱으로 물류 운영을 효율화.</p></a>
@@ -836,6 +865,83 @@ function sendInquiry(){
   helperPush('bot','✅ 문의가 접수됐어요! 확인 후 '+contact+'(으)로 연락드릴게요.');
 }
 document.addEventListener('DOMContentLoaded', ensureHelperBtn);
+</script>
+<script>
+/* ══ ★ 86-C: 업종 그림 날씨·계절 — 기상청 7일(서버 /api/weather) · 지역은 기기에 저장(위치 권한을 묻지 않는다) ══
+   · 지역 칸 `cos_home_wx_sido` = **기기 설정**(업체 자료 아님 · 꼬리 없음 · 로그인과 무관)
+   · 계절 = 오늘 날짜(봄 3~5 · 여름 6~8 · 가을 9~11 · 겨울 12~2) → 그림 바탕색·작은 장식
+   · 오늘이 비·눈이면 그림 위에 가벼운 비·눈(`prefers-reduced-motion` 이면 멈춤)
+   · 실패하면 날씨 칸만 숨긴다(오류 글 0) */
+(function(){
+  var API='https://cosroad.vercel.app/api/weather';
+  var SIDO=[['seoul','서울'],['busan','부산'],['daegu','대구'],['incheon','인천'],['gwangju','광주'],['daejeon','대전'],['ulsan','울산'],['sejong','세종'],
+    ['gyeonggi','경기'],['gangwon','강원'],['chungbuk','충북'],['chungnam','충남'],['jeonbuk','전북'],['jeonnam','전남'],['gyeongbuk','경북'],['gyeongnam','경남'],['jeju','제주']];
+  var DOW=['일','월','화','수','목','금','토'];
+  function el(id){ return document.getElementById(id); }
+  function esc(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function getSido(){ try{ var v=localStorage.getItem('cos_home_wx_sido'); if(v && SIDO.some(function(s){return s[0]===v;})) return v; }catch(e){} return 'seoul'; }
+  function setSido(v){ try{ localStorage.setItem('cos_home_wx_sido', v); }catch(e){} }
+  function season(d){ var m=(d||new Date()).getMonth()+1; return (m>=3&&m<=5)?'spring':(m>=6&&m<=8)?'summer':(m>=9&&m<=11)?'autumn':'winter'; }
+  var DECO={ spring:'🌸', summer:'☀️', autumn:'🍁', winter:'❄️' };
+  function seasonPaint(now){
+    var sn=season(now);
+    ['spring','summer','autumn','winter'].forEach(function(x){ document.body.classList.toggle('season-'+x, x===sn); });
+    var art=document.querySelector('.hero-art'); if(!art) return;
+    var box=art.querySelector('.wx-season'); if(!box){ box=document.createElement('div'); box.className='wx-season'; art.appendChild(box); }
+    var pos=[[4,10],[14,72],[86,18],[92,64],[48,8]];
+    box.innerHTML=pos.map(function(p){ return '<i style="left:'+p[0]+'%;top:'+p[1]+'%;">'+DECO[sn]+'</i>'; }).join('');
+    box.setAttribute('data-season', sn);
+  }
+  function fx(kind){
+    var art=document.querySelector('.hero-art'); if(!art) return;
+    var old=art.querySelector('.wx-fx'); if(old) old.remove();
+    var snow=(kind==='snow'||kind==='sleet'), rain=(kind==='rain'||kind==='shower'||kind==='sleet');
+    if(!snow && !rain) return;
+    var f=document.createElement('div'); f.className='wx-fx'+(snow?' snow':''); f.setAttribute('aria-hidden','true');
+    var h=''; for(var i=0;i<24;i++){ var l=(i*37)%100, dl=((i*13)%20)/10; h+='<b style="left:'+l+'%;animation-delay:-'+dl+'s;top:'+((i*29)%90)+'%"></b>'; }
+    f.innerHTML=h; art.appendChild(f);
+  }
+  function dayLabel(ds, i){ if(i===0) return '오늘'; var d=new Date(ds+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+')'; }
+  function tmp(v){ return (v==null||v==='')?'—':(v+'°'); }
+  var _open=false, _data=null;
+  function paint(){
+    var P=el('wx-panel'); if(!P) return;
+    var D=_data;
+    var sel='<select id="wx-sido" aria-label="지역 바꾸기">'+SIDO.map(function(s){ return '<option value="'+s[0]+'"'+(s[0]===getSido()?' selected':'')+'>'+s[1]+'</option>'; }).join('')+'</select>';
+    if(!D){ P.hidden=true; return; }
+    var t=D.days[0];
+    P.innerHTML='<div class="wx-row"><span>📍</span>'+sel+'<span class="wx-today">'+esc(dayLabel(t.date,0))+' '+esc(t.icon)+' '+esc(t.word)+' '+tmp(t.min)+' / '+tmp(t.max)+'</span>'
+      +(t.pop!=null?'<span style="color:#2E6BD6;font-size:13px;">☔ '+t.pop+'%</span>':'')
+      +'<button type="button" class="wx-more" id="wx-more" aria-expanded="'+(_open?'true':'false')+'">'+(_open?'7일 접기 ▴':'7일 날씨 ▾')+'</button></div>'
+      +(_open?'<div class="wx-days">'+D.days.map(function(d,i){ return '<div class="wx-day"><div>'+esc(dayLabel(d.date,i))+'</div><span class="i">'+esc(d.icon)+'</span><span class="t">'+tmp(d.min)+'/'+tmp(d.max)+'</span>'+(d.pop!=null?'<div class="p">'+d.pop+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
+      +'<div class="wx-src">기상청 제공</div>';
+    P.hidden=false;
+    el('wx-sido').onchange=function(){ setSido(this.value); load(); };
+    el('wx-more').onclick=function(){ _open=!_open; paint(); };
+    /* 업종 카드 넷 · 맨 위 그림 */
+    document.querySelectorAll('#biz .biz-head').forEach(function(h){
+      var c=h.querySelector('.wx-chip'); if(!c){ c=document.createElement('span'); c.className='wx-chip'; c.setAttribute('role','button'); h.appendChild(c);
+        c.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); _open=true; paint(); try{ el('wx-panel').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} }); }
+      c.textContent=t.icon+' '+tmp(t.max); c.title='오늘 '+D.area+' '+t.word+' · 눌러 7일 날씨';
+    });
+    var art=document.querySelector('.hero-art');
+    if(art){ var b=art.querySelector('.wx-hero'); if(!b){ b=document.createElement('div'); b.className='wx-hero'; art.appendChild(b); }
+      b.innerHTML='📍 '+esc(D.area)+' '+esc(t.icon)+' '+tmp(t.min)+'/'+tmp(t.max)+'<small>기상청</small>'; }
+    fx(t.kind);
+  }
+  function hideAll(){ _data=null; var P=el('wx-panel'); if(P) P.hidden=true;
+    document.querySelectorAll('.wx-chip,.wx-hero,.wx-fx').forEach(function(x){ x.remove(); }); }
+  function load(){
+    var k=getSido();
+    fetch(API+'?sido='+encodeURIComponent(k)).then(function(r){ return r.json(); }).then(function(d){
+      if(!d || !d.ok || !Array.isArray(d.days) || !d.days.length){ hideAll(); return; }
+      _data=d; paint();
+    }).catch(function(){ hideAll(); });
+  }
+  window.__cosWx={ season:season, seasonPaint:seasonPaint, paint:paint, load:load, set:function(d){ _data=d; paint(); }, fx:fx };
+  function start(){ seasonPaint(new Date()); setTimeout(load, 600); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 </script>
 </body>
 </html>
