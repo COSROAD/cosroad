@@ -381,7 +381,9 @@ console.log(NL + '════ ⑤ 깃발 두 개가 같다(꺼짐)');
   ck('api/ 함수 수 12 그대로', files.length, 12);
   const rules = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));
   ck('규칙에 carLive·liveView·departSent 글자 0', /carLive|liveView|departSent/.test(rules), false);
-  const range = cp.execSync('git -C ' + COS_ROOT + ' diff --name-only d5868d4 -- firestore.rules storage.rules').toString().trim();
+  /* ★ 77-C 회차 약속 — 그 회차 커밋(제목이 「(v337)」로 끝남)까지 규칙 0줄. 작업트리로 재면 뒷 회차(88-A sysHealth)에 거짓으로 깨진다 */
+  const ref337 = ((cp.execSync('git -C ' + COS_ROOT + ' log --format=%H%x09%s').toString().split(NL).find((l) => /\(v337\)$/.test(l)) || '').split(String.fromCharCode(9))[0]) || 'HEAD';
+  const range = cp.execSync('git -C ' + COS_ROOT + ' diff --name-only d5868d4 ' + ref337 + ' -- firestore.rules storage.rules').toString().trim();
   ck('★ 규칙 0줄(d5868d4 와 차이 0)', range, '');
 }
 

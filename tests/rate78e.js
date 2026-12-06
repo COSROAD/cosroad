@@ -209,7 +209,7 @@ const T0 = Date.UTC(2026, 10, 29, 3, 0, 0);     /* 2026-11-29 12:00 KST */
     };
     APIS.forEach((a) => {
       const c = codeOnly(SRC[a]);
-      ck('[' + a + '] 한 벌을 import 한다', /import \{ rlGuard \} from '\.\.\/lib\/rate-limit\.js';/.test(c), true);
+      ck('[' + a + '] 한 벌을 import 한다', /import \{ rlGuard(, rlDb)? \} from '\.\.\/lib\/rate-limit\.js';/.test(c), true);
       const g = c.indexOf("rlGuard(req, '" + a + "')");
       const k = c.indexOf(KEYUSE[a], g >= 0 ? 0 : 0);
       /* 「키를 쓰는 자리」가 문지기보다 **뒤**에 있어야 한다(마지막 쓰임으로 본다) */

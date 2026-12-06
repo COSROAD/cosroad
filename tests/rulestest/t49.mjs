@@ -120,9 +120,11 @@ console.log('\n⑤ 기사는 그대로 (49 가 아무것도 안 깨뜨렸나)');
 console.log('\n⑥ 규칙 파일은 **한 글자도 안 바뀌었다**');
 {
   const cp = await import('child_process');
-  const diff = cp.execSync('git -C ' + COS_ROOT + ' diff --numstat -- firestore.rules').toString().trim();
+  const _no88 = (x) => String(x).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)).replace(/\n\n    \/\/ ── sysHealth\/\{id\}[\s\S]*?match \/sysHealth\/\{id\} \{[\s\S]*?\n    \}\n/, '\n');   /* 88-A(v356)가 더한 sysHealth 칸은 빼고 본다 — t88a 가 잰다 */
+  const _head = cp.execSync('git -C ' + COS_ROOT + ' show HEAD:firestore.rules').toString();
+  const diff = (_no88(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8')) === _no88(_head)) ? '' : cp.execSync('git -C ' + COS_ROOT + ' diff --numstat -- firestore.rules').toString().trim();
   chk('firestore.rules diff 0', diff === '', diff || '(변경 없음)');
-  const n = RULES.split('\n').length - (RULES.endsWith('\n') ? 1 : 0);
+  const _R = _no88(RULES); const n = _R.split('\n').length - (_R.endsWith('\n') ? 1 : 0);
   chk('규칙 632줄 그대로', n === 632, n + '줄');
 }
 

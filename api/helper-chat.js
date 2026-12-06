@@ -43,7 +43,61 @@ const ALLOWED = ['https://cosroad.com', 'https://www.cosroad.com', 'https://cosr
      (입력 2.4~3.4만 토큰 × $1/1M + 출력 500 × $5/1M · 프롬프트 캐싱 안 씀).
    → `lib/rate-limit.js` 에서 **IP 1분 6 · 1시간 20** · **하루 전체 200**(모든 IP 합)을 본다.
      하루 200 은 최악 **7,600~10,600원/일**이고, 평소에는 앱 문답표에서 끝나 닿지 않는다. */
-import { rlGuard } from '../lib/rate-limit.js';
+import { rlGuard, rlDb } from '../lib/rate-limit.js';
+
+/* ★★ 88-A(사장님 12-06 19:57 · 「credit balance too low」 재발 방지): **실패를 조용히 삼키지 않는다**.
+   ① 기록 한 줄로 가른다 — 성공 `[AI_OK] ms= in=tok out=tok`(사용량 숫자만) · 실패 `[AI_FAIL] kind= status=`(+ Anthropic 오류 글 200자 ·
+      키·질문·답 0) · kind = credit|auth|rate|overload|bad_request|server|timeout|parse|empty|nokey (`aiKind` 한 벌)
+   ② 응답에 `reason`(= kind) 한 칸 — **사용자 글(message)은 그대로**(앱은 종전처럼 문답표 없음 글로 떨어진다)
+   ③ 운영자 알림 — credit·auth·nokey 실패면 서버만 쓰는 `sysHealth/ai` 에 `{lastFailAt, kind, count24h}` ·
+      성공이면 `{lastOkAt}` — 둘 다 **한 시간에 한 번만** 쓴다(이 인스턴스 기억 + 문서 시각) · 쓰기 실패는 답을 막지 않는다.
+      규칙은 마스터(`isAdmin`)만 읽기 · 쓰기 0 — 운영자 화면 맨 위 빨간 줄(index.html `aiHealthHtml`)이 읽는다. */
+const AI_TIMEOUT_MS = 25000;
+const HEALTH_EVERY_MS = 3600 * 1000;
+const HEALTH_KINDS = ['credit', 'auth', 'nokey'];
+export function aiKind(status, errType, msg) {
+  const m = String(msg || '').toLowerCase(), t = String(errType || '');
+  if (/credit balance/.test(m)) return 'credit';
+  if (status === 401 || status === 403 || t === 'authentication_error' || t === 'permission_error') return 'auth';
+  if (status === 429 || t === 'rate_limit_error') return 'rate';
+  if (status === 529 || t === 'overloaded_error') return 'overload';
+  if (status >= 500) return 'server';
+  return 'bad_request';
+}
+function aiLog(ok, o) {
+  if (ok) console.log('[AI_OK] ms=' + o.ms + ' in=' + o.inTok + 'tok out=' + o.outTok + 'tok');
+  else console.error('[AI_FAIL] kind=' + o.kind + ' status=' + (o.status == null ? '-' : o.status) + (o.msg ? ' msg=' + String(o.msg).replace(/[\r\n]+/g, ' ').slice(0, 200) : ''));
+}
+/* 한 시간에 한 번 — 이 인스턴스가 마지막으로 쓴 때를 먼저 보고(읽기 0), 지났을 때만 문서를 본다 */
+const _health = { okAt: 0, failAt: 0, pending: 0 };
+export async function aiHealth(ok, kind, now) {
+  const t = (now == null) ? Date.now() : now;
+  if (!ok && HEALTH_KINDS.indexOf(kind) < 0) return false;
+  if (!ok) _health.pending++;
+  if (ok ? (t - _health.okAt < HEALTH_EVERY_MS) : (t - _health.failAt < HEALTH_EVERY_MS)) return false;
+  try {
+    const db = await rlDb();
+    if (!db) return false;
+    const ref = db.collection('sysHealth').doc('ai');
+    const wrote = await db.runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      const c = (s.exists && s.data()) || {};
+      if (ok) {
+        if (t - Number(c.lastOkAt || 0) < HEALTH_EVERY_MS) return false;
+        tx.set(ref, { lastOkAt: t }, { merge: true });
+        return true;
+      }
+      if (t - Number(c.failWroteAt || 0) < HEALTH_EVERY_MS && c.kind === kind) return false;
+      const fresh = t - Number(c.countFrom || 0) >= 24 * 3600 * 1000;
+      tx.set(ref, { lastFailAt: t, kind: kind, failWroteAt: t,
+                    countFrom: fresh ? t : Number(c.countFrom || t),
+                    count24h: (fresh ? 0 : Number(c.count24h || 0)) + _health.pending }, { merge: true });
+      return true;
+    });
+    if (ok) _health.okAt = t; else { _health.failAt = t; if (wrote) _health.pending = 0; }
+    return wrote;
+  } catch (e) { return false; }
+}
 
 const MODEL = 'claude-haiku-4-5';
 const MAX_TOKENS = 500;
@@ -102,7 +156,9 @@ export default async function handler(req, res) {
 
     const KEY = (process.env.ANTHROPIC_API_KEY || '').trim();
     if (!KEY) {
-      return res.status(200).json({ ok: false, message: 'AI 준비 중' });
+      aiLog(false, { kind: 'nokey', status: null });
+      await aiHealth(false, 'nokey');
+      return res.status(200).json({ ok: false, message: 'AI 준비 중', reason: 'nokey' });
     }
 
     /* ★ 돈을 쓰기 **바로 전에** 센다 — 길이 검사까지 지난 뒤라 쓸데없이 세지 않는다.
@@ -110,8 +166,12 @@ export default async function handler(req, res) {
     const rl = await rlGuard(req, 'helper-chat');
     if (rl) return res.status(rl.code).json({ ok: false, message: rl.message });
 
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const t0 = Date.now();
+    let r;
+    try {
+    r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       headers: {
         'x-api-key': KEY,
         'anthropic-version': '2023-06-01',
@@ -124,20 +184,27 @@ export default async function handler(req, res) {
         messages: [{ role: 'user', content: q }]
       })
     });
+    } catch (fe) {
+      const kind = (fe && (fe.name === 'TimeoutError' || fe.name === 'AbortError')) ? 'timeout' : 'server';
+      aiLog(false, { kind: kind, status: null });
+      return res.status(200).json({ ok: false, message: 'AI 응답을 받지 못했어요', reason: kind });
+    }
 
     /* 원문을 text 로 받아 JSON 파싱 실패까지 로그로 남긴다 (검증 3원칙 C).
        키와 질문자 질문(개인정보 섞일 수 있음)은 로그에 남기지 않는다. */
     const raw = await r.text();
     let j = null;
     try { j = JSON.parse(raw); } catch (parseErr) {
-      console.error('helper-chat 응답이 JSON 아님:', r.status, raw.slice(0, 300));
-      return res.status(200).json({ ok: false, message: 'AI 응답 형식 오류' });
+      aiLog(false, { kind: 'parse', status: r.status });
+      return res.status(200).json({ ok: false, message: 'AI 응답 형식 오류', reason: 'parse' });
     }
 
     if (!r.ok || (j && j.type === 'error')) {
       const err = (j && j.error) || {};
-      console.error('helper-chat 오류:', r.status, err.type || '', String(err.message || '').slice(0, 200));
-      return res.status(200).json({ ok: false, message: 'AI 응답을 받지 못했어요' });
+      const kind = aiKind(r.status, err.type, err.message);
+      aiLog(false, { kind: kind, status: r.status, msg: (err.type ? err.type + ': ' : '') + String(err.message || '') });
+      await aiHealth(false, kind);
+      return res.status(200).json({ ok: false, message: 'AI 응답을 받지 못했어요', reason: kind });
     }
 
     /* content 배열에서 텍스트 블록만 모은다 (명세: type==='text' 인 블록의 .text) */
@@ -147,10 +214,13 @@ export default async function handler(req, res) {
       .join('\n').trim();
 
     if (!answer) {
-      console.error('helper-chat 빈 응답:', r.status, 'stop_reason=' + (j && j.stop_reason));
-      return res.status(200).json({ ok: false, message: 'AI 응답이 비어 있어요' });
+      aiLog(false, { kind: 'empty', status: r.status, msg: 'stop_reason=' + (j && j.stop_reason) });
+      return res.status(200).json({ ok: false, message: 'AI 응답이 비어 있어요', reason: 'empty' });
     }
 
+    const u = (j && j.usage) || {};
+    aiLog(true, { ms: Date.now() - t0, inTok: Number(u.input_tokens) || 0, outTok: Number(u.output_tokens) || 0 });
+    await aiHealth(true, '');
     return res.status(200).json({ ok: true, answer: answer });
   } catch (e) {
     console.error('helper-chat 서버 오류:', e && e.message);

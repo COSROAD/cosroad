@@ -140,5 +140,6 @@ run weather86c.js  node weather86c.js
 run relay87a.js    node relay87a.js
 run live77g.mjs    node live77g.mjs
 run live77g2.mjs   node live77g2.mjs
+run ai88a.js       node ai88a.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 124 · 124 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 125 · 125 · 0)"

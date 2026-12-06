@@ -16,6 +16,9 @@ const lf = (s) => String(s).split(String.fromCharCode(13) + String.fromCharCode(
   .join(String.fromCharCode(10));
 const RULES = lf(fs.readFileSync('firestore.rules', 'utf8'));
 
+/* 88-A(v356)가 더한 `sysHealth` 칸(8줄)은 빼고 센다 — 그 회차 묶음(t88a)이 641 을 잰다 */
+const RULES_NO88 = RULES.replace(/\n\n    \/\/ ── sysHealth\/\{id\}[\s\S]*?match \/sysHealth\/\{id\} \{[\s\S]*?\n    \}\n/, '\n');
+
 let pass = 0, fail = 0;
 const table = {};
 async function t(label, want, fn, key) {
@@ -103,7 +106,7 @@ console.log('\n④ 규칙 파일에 `rl` 이 **없다** (코드로도 확인 · 
   ck('  같은 방식인 `memberPins` 도 0', (RULES.match(/memberPins/g) || []).length, 0);
   ck('  `staffPins` 도 0', (RULES.match(/staffPins/g) || []).length, 0);
   /* 632줄 파일 + 끝 줄바꿈 → 쪼개면 **633칸**(마지막은 빈 칸)이다 — v275 뒤 그대로 */
-  ck('규칙 줄 수(한 줄도 안 바꿨다 · 632줄)', RULES.split(String.fromCharCode(10)).length, 633);
+  ck('규칙 줄 수(한 줄도 안 바꿨다 · 632줄)', RULES_NO88.split(String.fromCharCode(10)).length, 633);
 }
 
 fs.writeFileSync('t78e_table.json', JSON.stringify(table, null, 1));

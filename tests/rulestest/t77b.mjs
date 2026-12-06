@@ -19,6 +19,9 @@ const lf = (s) => String(s).split(String.fromCharCode(13) + String.fromCharCode(
   .join(String.fromCharCode(10));
 const RULES = lf(fs.readFileSync('firestore.rules', 'utf8'));
 
+/* 88-A(v356)가 더한 `sysHealth` 칸(8줄)은 빼고 센다 — 그 회차 묶음(t88a)이 641 을 잰다 */
+const RULES_NO88 = RULES.replace(/\n\n    \/\/ ── sysHealth\/\{id\}[\s\S]*?match \/sysHealth\/\{id\} \{[\s\S]*?\n    \}\n/, '\n');
+
 let pass = 0, fail = 0, cells = 0;
 const table = {};
 async function t(label, want, fn, key) {
@@ -112,7 +115,7 @@ console.log('\n④ 규칙 파일에 네 자리가 **없다** (줄 수 그대로)
     ck('`' + n + '` 글자 수', (RULES.match(new RegExp(n, 'g')) || []).length, 0);
   }
   ck('  (대조) `carState` 는 잡힌다', (RULES.match(/match \/orgs\/\{orgId\}\/carState/g) || []).length > 0, true);
-  ck('규칙 줄 수(한 줄도 안 바꿨다 · 632줄)', RULES.split(String.fromCharCode(10)).length, 633);
+  ck('규칙 줄 수(한 줄도 안 바꿨다 · 632줄)', RULES_NO88.split(String.fromCharCode(10)).length, 633);
 }
 
 fs.writeFileSync('t77b_table.json', JSON.stringify(table, null, 1));

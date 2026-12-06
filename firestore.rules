@@ -498,6 +498,14 @@ service cloud.firestore {
       allow read, write: if false;                       // Admin SDK 전용
     }
 
+    // ── sysHealth/{id} — 운영 상태(88-A · 코스 AI 실패 알아차리기) ─────────────
+    // api/helper-chat(Admin SDK)만 쓴다 — 크레딧·키 실패 시각·종류·건수, 마지막 성공 시각(값·질문 0).
+    // **마스터만 읽는다**(운영자 화면 맨 위 빨간 줄) · 업체 관리자·기사·익명은 못 읽는다 · 쓰기는 아무도.
+    match /sysHealth/{id} {
+      allow read: if isAdmin();
+      allow write: if false;                              // Admin SDK 전용
+    }
+
     // ── 기사 로그인 (v255) — 다섯 컬렉션 **전부 서버 전용** ────────────────
     // 앱은 이 컬렉션들을 보지도 쓰지도 않는다. api/driver-auth.js 와
     // api/admin-account.js(Admin SDK)만 다룬다 — Admin SDK 는 이 규칙을 거치지 않는다.
