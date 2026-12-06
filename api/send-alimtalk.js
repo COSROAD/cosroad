@@ -80,12 +80,14 @@ async function departBulk(A, req, res, b) {
      꺼짐이면 `issueView` 가 `why:'off'` 라 **위치 없는 귀가 알림톡**(학원 UN_7423 · 공공 UN_7424) → 실패면 문자 ·
      켜짐이면 위치 판(UO_4332·UO_4333 · 77-D 그대로). 하원 단계는 학원·공공에만 있다(`legOk` 가 아래에서 업종을 본다).
      ★ 등원 픽업·물류·택배 출발은 **종전대로** 꺼짐이면 맨 앞에서 거절(Firestore 읽기 0). */
-  if (!LV.LIVE_ON && String(b.leg || '') !== 'drop') return res.status(403).json({ ok: false, result_code: -1, code: 'live_off', message: '출발 알림은 실시간 위치가 켜지면 열려요.' });
+  /* ★ 77-G·77-G2: 깃발은 기관 목록(`liveOnFor`) — 본문 기관으로 먼저(읽기 0) · 아래에서 **확인된 기관**으로 한 번 더 본다 */
+  if (!LV.liveOnFor(String(b.org || '')) && String(b.leg || '') !== 'drop') return res.status(403).json({ ok: false, result_code: -1, code: 'live_off', message: '출발 알림은 실시간 위치가 켜지면 열려요.' });
   const caller = await whoIsCalling(A, req);
   if (!caller) return fail(res, 401, '로그인이 필요해요. 다시 로그인한 뒤 보내 주세요.');
   const can = await canSendFor(A, caller, String(b.org || ''));
   if (!can.ok) return fail(res, can.code, can.message);
   const org = can.org;
+  if (!LV.liveOnFor(org) && String(b.leg || '') !== 'drop') return res.status(403).json({ ok: false, result_code: -1, code: 'live_off', message: '출발 알림은 실시간 위치가 켜지면 열려요.' });
   const scope = await callerCarScope(A, caller);
   if (!scope.ok) return fail(res, scope.code, scope.message);
   const now = Date.now();
@@ -134,10 +136,11 @@ async function departBulk(A, req, res, b) {
     if (!phones.length) { out.nophone++; continue; }
     const over = await rateHit(A, 'org.' + sha256(org), orgLimits(), phones.length);
     if (over) return res.status(200).json(Object.assign(out, { ok: false, message: over }));
-    const iv = await LV.issueView(A, org, m, leg, { now: now, info: info });
+    const iv = await LV.issueView(A, org, m, leg, { now: now, info: info, list: list });   /* ★ 77-G: 읽은 명단으로 지점 목록 */
     if (!iv.ok && !out.why) out.why = iv.why || 'error';
     const place = (leg === 'pick') ? String((DP.dayPlaceOf(m, day, 'pick', biz) || {}).loc || '') : '';
     let sentAny = false, liveAny = false;
+    const liveRcv = [];                                         /* ★ 77-G: 위치 링크가 나간 번호 — 제공사실 기록 */
     for (const rcv of phones) {
       let ok = false;
       if (iv.ok) {                                              /* 위치 판 */
@@ -145,7 +148,7 @@ async function departBulk(A, req, res, b) {
           message: buildLiveMessage(biz, leg, info.orgName, m.name, timeStr, place, m.invoice, m.courier),
           biz: biz, button: liveButton(iv.token) });
         try { ok = !!form && atOk(await postAlimtalk(form)); } catch (e) { ok = false; }
-        if (ok) liveAny = true;
+        if (ok) { liveAny = true; liveRcv.push(rcv); }
       }
       if (!ok && leg === 'drop' && tplLeaveCodeFor(biz)) {      /* 위치 없는 귀가 알림톡 */
         const form = alimtalkForm({ tplCode: tplLeaveCodeFor(biz), receiver: rcv, name: m.name,
@@ -160,6 +163,7 @@ async function departBulk(A, req, res, b) {
       }
       if (ok) sentAny = true;
     }
+    if (liveRcv.length) await LV.logProvide(A, { org: org, carId: carId, leg: leg, memberId: id, rcv: liveRcv, via: 'depart' }, now);
     if (sentAny) {
       out.sent++; if (liveAny) out.live++;
       try { if (leg === 'drop') await markLeaveSent(A, org, id); else await LV.markDepartSent(A, org, id, now); } catch (e) {}

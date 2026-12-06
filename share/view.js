@@ -288,7 +288,10 @@ async function load(){
      지도 SDK 는 **이 화면에서만** 부른다(공유 화면 넷은 0) · 못 띄우면 **글로만**(지점·도착 예정·전화).
      지도는 **한 번만** 만든다 — 15초마다 **차량 점만 옮긴다**(다시 만들기 0) · 보이는 것은 차량 점(live 때만) + 그 지점 하나. */
 const TRACK_API = 'https://cosroad.vercel.app/api/live';
+/* ★ 77-G2(사장님 12-04): 차가 보일 때(live) **5초**마다 묻는다 · 아직 안 보이거나 잠시 멈춤이면 15초 · 화면이 가려지면 멈춘다 */
 const TRACK_EVERY = 15000;
+const TRACK_LIVE_EVERY = 5000;
+const SNAP_M = 500;                                        /* 두 점이 500m 넘게 떨어지면 미끄러지지 않고 바로 옮긴다 */
 const KAKAO_MAP_KEY = '94961729e3fc7ed924bd6e41f03b2ee8';   /* = index.html KAKAO_JS_KEY (같은 값 한 벌) */
 const TRACK_TOKEN_OK = /^[A-Za-z0-9_-]{22}$/;
 /* ★★ 77-C2: 업종·다리별 낱말 — 응답의 `biz`(academy·public·logistics·delivery) + `leg`(pick·drop·depart) 로 고른다.
@@ -309,7 +312,28 @@ const LEG_WORD = {
   depart: { head: '납품·배송 차량', what: '도착', place: '받는 곳', done: '납품·배송을 마쳤어요', sfx: ' 님' }
 };
 function wordOf(j){ return BIZ_WORD[String(j.biz||'') + ':' + String(j.leg||'')] || LEG_WORD[j.leg] || LEG_WORD.pick; }
-let _tk = { token: '', timer: null, stopped: false, last: null, fails: 0, map: null, mapTried: false, carMk: null, placeMk: null };
+let _tk = { token: '', timer: null, stopped: false, last: null, fails: 0, map: null, mapTried: false, carMk: null, placeMk: null,
+            path: [], line: null, stopOv: [], route: null, carAt: null, anim: 0 };   /* ★ 77-G2: 노선 선 · 미끄러짐 */   /* ★ 77-G: 선(열려 있는 동안 받은 점만 · 서버·기기 저장 0) · 경유 번호 */
+/* ★★ 77-G: 경유 순서 — 「N곳 중 K번째 · 앞에 M곳 남음」 · 번호는 원 숫자 · 이름·주소 0 */
+const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+function circ(n){ return (n >= 1 && n <= 20) ? CIRC.charAt(n - 1) : String(n); }
+/* 선에 넣어도 되는 점인가 — 정확도 100m 넘음 · 앞 점과 속도 50m/s(시속 180km) 넘음이면 뺀다 */
+function pathOk(prev, c){
+  if(!c || !(c.at > 0)) return false;
+  if(c.acc != null && Number(c.acc) > 100) return false;
+  if(!prev) return true;
+  if(c.at <= prev.at) return false;
+  const R = 6371000, r = Math.PI / 180, dLa = (c.lat - prev.lat) * r, dLo = (c.lon - prev.lon) * r;
+  const x = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(prev.lat*r)*Math.cos(c.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  const m = 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  return m / ((c.at - prev.at) / 1000) <= 50;
+}
+function orderHtml(j, w){
+  if(!(j.myN > 0 && j.total > 0)) return '';
+  const word = w.what + ' 순서';   /* 업종 낱말(77-C2 표) — 픽업·귀가·납품·배송 순서 */
+  return '<div class="tk-line tk-order">우리 '+esc(j.name ? j.name + w.sfx : '')+' '+esc(word)+': <b>'+esc(String(j.total))+'곳 중 '+esc(String(j.myN))+'번째</b>'
+       + ' · 앞에 <b>'+esc(String(j.ahead || 0))+'곳</b> 남음</div>';
+}
 
 function hm(ms){ const d = new Date(Number(ms)||0); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function agoText(ms){
@@ -321,7 +345,7 @@ function trackNext(){
   if(_tk.stopped) return;
   if(_tk.timer) clearTimeout(_tk.timer);
   if(document.visibilityState === 'hidden'){ _tk.timer = null; return; }     /* 가려지면 멈춘다 */
-  _tk.timer = setTimeout(trackPoll, TRACK_EVERY);
+  _tk.timer = setTimeout(trackPoll, (_tk.last && _tk.last.state === 'live') ? TRACK_LIVE_EVERY : TRACK_EVERY);
 }
 async function trackPoll(){
   _tk.timer = null;
@@ -354,7 +378,7 @@ async function trackPoll(){
 }
 function telHtml(j){
   /* 사장님 12-01 18:17: 「📞 기사에게 전화」 — **wait·live 일 때만**(서버가 그때만 번호 칸을 준다) */
-  if(!(j.state === 'wait' || j.state === 'live')) return '';
+  if(!(j.state === 'wait' || j.state === 'live' || j.state === 'paused')) return '';
   const t = String(j.driverTel || '').replace(/[^0-9+-]/g, '');
   if(t.replace(/[^0-9]/g, '').length < 9) return '';
   return '<a class="tk-call" href="tel:'+esc(t)+'">📞 기사에게 전화</a>'
@@ -363,7 +387,7 @@ function telHtml(j){
 /* 화면 틀은 **한 번만** 만든다 — 지도 칸(#tk-map)이 다시 그리기에 지워지지 않게(지도는 하나 · 점만 옮긴다) */
 function trackShell(){
   if(document.getElementById('tk-map')) return;
-  _tk.map = null; _tk.carMk = null; _tk.placeMk = null;
+  _tk.map = null; _tk.carMk = null; _tk.placeMk = null; _tk.line = null; _tk.stopOv = []; _tk.route = null; _tk.carAt = null;
   root.innerHTML = '<div class="doc tk" role="status" aria-live="polite">'
     + '<div id="tk-top"></div><div id="tk-mid"></div>'
     + '<div class="tk-map" id="tk-map" role="img" aria-label="차량과 도착 지점 지도"></div>'
@@ -383,13 +407,18 @@ function renderTrack(j, offline){
         + '<div class="tk-small">위치 보기가 끝났어요.</div>';
   } else if(j.state === 'ended'){
     mid = '<div class="tk-big">위치 보기가 끝났어요</div><div class="tk-small">오늘 운행 안내는 여기까지예요.</div>';
+  } else if(j.state === 'paused'){
+    /* ★ 77-G2(위치정보법 제24조② 일시 중지): 기사가 잠시 멈췄다 — 위치 0 · 다시 켜지면 저절로 보인다 */
+    const eta2 = j.eta ? '<div class="tk-line">'+esc(w.what)+' 예정 <b>'+esc(j.eta)+'</b></div>' : '';
+    mid = '<div class="tk-big tk-paused">⏸ 잠시 위치를 볼 수 없어요</div>'
+        + '<div class="tk-small">기사님이 위치 공유를 잠시 멈췄어요 — 다시 켜지면 여기에 저절로 보여요.</div>' + eta2 + orderHtml(j, w);
   } else {
     const eta = j.eta ? '<div class="tk-big">'+esc(w.what)+' 예정 <b>'+esc(j.eta)+'</b></div>'
                       : '<div class="tk-small">도착 예정 정보가 아직 없어요</div>';
     const where = (j.state === 'live' && j.car)
       ? '<div class="tk-line">🚐 마지막 위치 <b>'+esc(agoText(j.car.at))+'</b></div>'
       : '<div class="tk-line">🚐 차량이 아직 위치를 보내지 않았어요</div>';
-    mid = eta + where;
+    mid = eta + where + orderHtml(j, w);
   }
   const place = j.place
     ? '<div class="tk-line">📍 '+esc(w.place)+': '+esc(j.place.label || '등록된 장소')+'</div>'
@@ -402,7 +431,7 @@ function renderTrack(j, offline){
   document.getElementById('tk-mid').innerHTML = mid;
   document.getElementById('tk-bot').innerHTML = place + telHtml(j);
   const box = document.getElementById('tk-map');
-  if(j.state === 'wait' || j.state === 'live') trackMap(j);
+  if(j.state === 'wait' || j.state === 'live' || j.state === 'paused') trackMap(j);
   else if(box) box.style.display = 'none';
 }
 /* 카카오 지도 — **이 화면에서만** SDK 를 부른다 · 지도는 하나 · 15초마다 차량 점만 옮긴다 ·
@@ -410,7 +439,8 @@ function renderTrack(j, offline){
 function trackMap(j){
   const box = document.getElementById('tk-map');
   if(!box) return;
-  if(!KAKAO_MAP_KEY || !(j.place || j.car) || _tk.mapFailed){ box.style.display = 'none'; return; }
+  const hasStops = Array.isArray(j.stops) && j.stops.length > 0;
+  if(!KAKAO_MAP_KEY || !(j.place || j.car || hasStops) || _tk.mapFailed){ box.style.display = 'none'; return; }
   box.style.display = '';
   const K = window.kakao && window.kakao.maps;
   if(!(K && K.Map)){
@@ -426,18 +456,88 @@ function trackMap(j){
   try{
     const pl = j.place ? new K.LatLng(j.place.lat, j.place.lon) : null;
     const cl = (j.state === 'live' && j.car) ? new K.LatLng(j.car.lat, j.car.lon) : null;
+    const first = hasStops ? j.stops[0] : null;
     if(!_tk.map){
-      _tk.map = new K.Map(box, { center: cl || pl, level: 5 });
+      _tk.map = new K.Map(box, { center: cl || pl || (first ? new K.LatLng(first.lat, first.lon) : null), level: 5 });
       _tk.fitted = false;
-      if(pl) _tk.placeMk = new K.Marker({ map: _tk.map, position: pl, title: '📍' });
+      /* 경유 번호가 있으면 우리 지점은 번호 원으로 보인다(📍 대신) · 없으면 종전 📍 */
+      if(pl && !hasStops) _tk.placeMk = new K.Marker({ map: _tk.map, position: pl, title: '📍' });
     }
+    /* ★ 77-G: 경유 번호 — 매번 새로(끝남·순서가 바뀐다) · 우리 지점은 색·크기 다르게 + 「우리」 · 끝난 곳은 흐리게 ✓ */
+    _tk.stopOv.forEach(function(o){ try{ o.setMap(null); }catch(e){} });
+    _tk.stopOv = [];
+    if(hasStops && K.CustomOverlay){
+      j.stops.forEach(function(st){
+        const el = document.createElement('div');
+        el.className = 'tk-stop' + (st.me ? ' tk-stop-me' : '') + (st.done ? ' tk-stop-done' : '');
+        el.textContent = circ(st.n) + (st.me ? ' 우리' : '') + (st.done ? ' ✓' : '');
+        _tk.stopOv.push(new K.CustomOverlay({ map: _tk.map, position: new K.LatLng(st.lat, st.lon), content: el, yAnchor: 0.5, zIndex: st.me ? 3 : 2 }));
+      });
+    }
+    /* ★★ 77-G2(사장님 12-04 ⑤): 그날 그 차 **전체 노선 선** — 들르는 곳을 번호 차례(①②③…)대로 잇는다 ·
+       점은 서버가 준 번호·좌표뿐(이름·주소 0) · 아래에 깔고(점선) 지나간 선·🚐 가 그 위 */
+    if(hasStops && K.Polyline){
+      const rp = j.stops.slice().sort(function(a, b){ return a.n - b.n; }).map(function(st){ return new K.LatLng(st.lat, st.lon); });
+      if(rp.length >= 2){
+        if(!_tk.route) _tk.route = new K.Polyline({ map: _tk.map, path: rp, strokeWeight: 4, strokeColor: '#7C3AED', strokeOpacity: 0.55, strokeStyle: 'shortdash', zIndex: 1 });
+        else _tk.route.setPath(rp);
+      }
+    }
+    /* ★ 77-G: 선 — 이 화면이 열려 있는 동안 받은 점만(서버·기기 저장 0 · 닫으면 사라짐) · 튀는 점은 뺀다 */
+    if(cl && j.car){
+      const prev = _tk.path.length ? _tk.path[_tk.path.length - 1] : null;
+      if(!prev || prev.at !== Number(j.car.at)){
+        const c = { lat: Number(j.car.lat), lon: Number(j.car.lon), at: Number(j.car.at), acc: j.car.acc };
+        if(pathOk(prev, c)) _tk.path.push(c);
+      }
+      if(_tk.path.length >= 2 && K.Polyline){
+        const pts = _tk.path.map(function(p){ return new K.LatLng(p.lat, p.lon); });
+        if(!_tk.line) _tk.line = new K.Polyline({ map: _tk.map, path: pts, strokeWeight: 5, strokeColor: '#1A6BFF', strokeOpacity: 0.75, strokeStyle: 'solid' });
+        else _tk.line.setPath(pts);
+      }
+    }
+    /* 🚐 — 선 끝(지금 위치) · ★ 77-G2: 앞 점에서 새 점까지 **미끄러지듯** 옮기고(다음 점이 올 때까지) 진행 방향으로 돌린다 ·
+       500m 넘게 뛰면 바로 옮긴다 · 동작 줄이기면 바로 옮긴다 · 지도 다시 만들기 0 */
     if(cl){
-      if(!_tk.carMk) _tk.carMk = new K.Marker({ map: _tk.map, position: cl, title: '🚐' });
-      else { _tk.carMk.setPosition(cl); _tk.carMk.setMap(_tk.map); }
+      const to = { lat: Number(j.car.lat), lon: Number(j.car.lon) };
+      if(!_tk.carMk){
+        if(K.CustomOverlay){ const ce = document.createElement('div'); ce.className = 'tk-car'; const ci = document.createElement('span'); ci.className = 'tk-car-i'; ci.textContent = '🚐'; ce.appendChild(ci);
+          _tk.carMk = new K.CustomOverlay({ map: _tk.map, position: cl, content: ce, yAnchor: 0.5, zIndex: 5 }); _tk.carEl = ci; }
+        else _tk.carMk = new K.Marker({ map: _tk.map, position: cl, title: '🚐' });
+        _tk.carAt = to;
+      } else {
+        _tk.carMk.setMap(_tk.map);
+        carGlide(K, _tk.carAt, to);
+      }
     } else if(_tk.carMk){ _tk.carMk.setMap(null); }
     /* 확대는 **둘을 함께 담게** — 차량 점이 처음 생길 때 한 번(15초마다 다시 맞추지 않는다) */
     if(cl && pl && !_tk.fitted){ const bd = new K.LatLngBounds(); bd.extend(pl); bd.extend(cl); _tk.map.setBounds(bd); _tk.fitted = true; }
   }catch(e){ _tk.mapFailed = true; box.style.display = 'none'; }
+}
+/* ★ 77-G2: 두 점 사이 거리(m) · 방향(도 · 북 0 · 동 90) */
+function geoM(a, b){ const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
+  const x = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2); return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); }
+function geoDeg(a, b){ const r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r),
+  x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return (Math.atan2(y, x) / r + 360) % 360; }
+/* 🚐 그림은 왼쪽(서쪽)을 본다 — 동쪽으로 가면 좌우만 뒤집고, 기울기는 ±90° 안에서만(위아래가 뒤집히지 않게) */
+function carTurn(deg){ if(!_tk.carEl) return; const east = deg > 0 && deg < 180; const tilt = east ? deg - 90 : deg - 270;
+  _tk.carEl.style.transform = (east ? 'scaleX(-1) rotate(' + (-tilt) + 'deg)' : 'rotate(' + tilt + 'deg)'); _tk.carDeg = deg; }
+function carGlide(K, from, to){
+  if(_tk.anim){ cancelAnimationFrame(_tk.anim); _tk.anim = 0; }
+  const end = new K.LatLng(to.lat, to.lon);
+  if(!from){ _tk.carMk.setPosition(end); _tk.carAt = to; return; }
+  const d = geoM(from, to);
+  if(d >= 3) carTurn(geoDeg(from, to));                     /* 3m 안 흔들림은 방향을 안 바꾼다 */
+  let reduce = false; try{ reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){}
+  if(d > SNAP_M || d < 1 || reduce){ _tk.carMk.setPosition(end); _tk.carAt = to; return; }
+  const dur = Math.max(800, TRACK_LIVE_EVERY - 600), t0 = performance.now();
+  const step = function(now){
+    const k = Math.min(1, (now - t0) / dur);
+    const cur = { lat: from.lat + (to.lat - from.lat) * k, lon: from.lon + (to.lon - from.lon) * k };
+    _tk.carMk.setPosition(new K.LatLng(cur.lat, cur.lon)); _tk.carAt = cur;
+    _tk.anim = (k < 1) ? requestAnimationFrame(step) : 0;
+  };
+  _tk.anim = requestAnimationFrame(step);
 }
 function trackMain(){
   let t = '';

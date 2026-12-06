@@ -336,7 +336,7 @@ const idsOf = (json) => { try { return JSON.parse(json).map((x) => String(x.id))
     ck('  (업체 분리) 문서 자리는 `getFbOrgId()`',
       /writeListPatch\(getFbOrgId\(\), key, patch\)/.test(NEW_SRC), true);
     ck('  새 `setInterval`·리스너 0',
-      (NEW_SRC.match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length
+      (String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(315), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)).match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length   /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length, true);
     const appV = Number((NEW_SRC.match(/const APP_VERSION = (\d+);/) || [])[1] || 0);
     ck('  버전 315 이상', appV >= 315 ? 'OK(' + appV + ')' : 'NG(' + appV + ')', 'OK(' + appV + ')');

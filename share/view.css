@@ -70,6 +70,16 @@
   .tk-warn{font-size:.85rem;font-weight:700;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:6px 10px;margin:6px 0;}
   .tk-map{width:100%;height:56vh;max-height:420px;min-height:220px;border-radius:12px;border:1px solid #EAECF0;margin:8px 0;background:#F9FAFB;}
   .tk-call{display:block;text-align:center;margin:14px 0 2px;padding:13px;border-radius:12px;background:#12B76A;color:#fff;font-size:1rem;font-weight:800;text-decoration:none;}
+  /* ★ 77-G: 경유 순서 번호 · 우리 지점 · 끝난 지점 · 🚐(지도 위 · 이름·주소 글 0) */
+  .tk-order{font-weight:700;}
+  .tk-stop{background:#fff;color:#344054;border:2px solid #98A2B3;border-radius:14px;padding:1px 7px;font-size:14px;font-weight:800;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2);}
+  .tk-stop-me{background:#7C3AED;color:#fff;border-color:#5B21B6;font-size:16px;padding:3px 9px;}
+  .tk-stop-done{opacity:.45;}
+  .tk-car{font-size:30px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
+  /* ★ 77-G2: 진행 방향으로 돌린다(그림은 그대로 · 위아래가 뒤집히지 않게 좌우만 뒤집음) */
+  .tk-car-i{display:inline-block;transition:transform .4s ease;}
+  @media (prefers-reduced-motion: reduce){.tk-car-i{transition:none;}}
+  .tk-paused{color:#B54708;}
   @media (prefers-color-scheme: dark){
     body[data-kind="track"]{background:#101828;color:#F2F4F7;}
     body[data-kind="track"] .doc, body[data-kind="track"] .msg{background:#1D2939;color:#F2F4F7;}

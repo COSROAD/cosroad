@@ -7,8 +7,10 @@
 //   eta   — 열쇠로 그 운행의 도착 예정(`{회원id:'HH:MM'}`)을 갈아 끼운다
 //   stop  — 열쇠 또는 그 차량 로그인으로 운행을 닫는다(좌표를 지운다 · 멱등)
 //   view  — 보호자(로그인 없음)가 **토큰**으로 그 아이 몫만 본다(B-2 칸 전수 · 이 밖의 칸 0)
+//   pause — ★ 77-G2: 열쇠로 「잠시 멈춤 / 다시 켜기」(위치정보법 제24조② 일시 중지 · 안드로이드 알림줄 단추·기사 설정이 부른다)
+//   consent — ★ 77-G2: 기사·도우미 로그인으로 동의 상태 보기(get) · 철회(revoke) · 다시 동의(grant) — 기록은 서버(`liveConsentLog`)
 //
-// ★★ 깃발 `LIVE_ON`(lib/live-core.js)이 거짓이면 **다섯 동작 모두** `why:'off'` 로 끝난다 —
+// ★★ 깃발 `LIVE_ORGS`(lib/live-core.js · 기관 목록)에 없는 기관이면 **다섯 동작 모두** `why:'off'` 로 끝난다 —
 //   Firestore·빈도 기록도 안 건드린다(그래서 올려도 바깥 동작 변화 0).
 // ★★ 자리는 전부 **서버만** 쓴다(`carLive`·`liveView`·`departSent`) — 규칙 파일에 글자 0회.
 // ★ 업체·차량은 **토큰 claim / 배정 문서**에서만 온다(본문 불신) — 도우미는 `callerCarScope` 한 벌.
@@ -37,7 +39,7 @@ function gate(req, res, action) {
   if (req.method === 'OPTIONS') { res.status(200).end(); return true; }
   if (req.method !== 'POST') { no(res, 405, 'method', 'POST만 허용됩니다.'); return true; }
   if (origin && !ALLOWED.includes(origin)) { no(res, 403, 'origin', '허용되지 않은 출처입니다.'); return true; }
-  if (!origin && action !== 'push' && action !== 'stop') { no(res, 403, 'origin', '허용되지 않은 출처입니다.'); return true; }
+  if (!origin && action !== 'push' && action !== 'stop' && action !== 'pause') { no(res, 403, 'origin', '허용되지 않은 출처입니다.'); return true; }
   return false;
 }
 
@@ -45,10 +47,13 @@ export default async function handler(req, res) {
   const b = (req.body && typeof req.body === 'object') ? req.body : {};
   const action = String(b.action || '');
   if (gate(req, res, action)) return;
-  if (['start', 'push', 'eta', 'stop', 'view'].indexOf(action) < 0) return no(res, 400, 'action', '알 수 없는 요청이에요.');
+  if (['start', 'push', 'eta', 'stop', 'view', 'provided', 'pause', 'consent'].indexOf(action) < 0) return no(res, 400, 'action', '알 수 없는 요청이에요.');
 
-  /* ★★ 깃발 — 다섯 동작 모두 여기서 끝난다(읽기·쓰기·빈도 기록 0) */
-  if (!LV.LIVE_ON) return send(res, 200, { ok: false, why: 'off', message: OFF_MSG });
+  /* ★★ 깃발 — 켜진 기관이 하나도 없으면 다섯 동작 모두 여기서 끝난다(읽기·쓰기·빈도 기록 0).
+     ★ 77-G: 기관 목록이 되었다 — 본문에 기관이 있는 셋(push·eta·stop)은 **여기서** 그 기관으로 본다(읽기 0) ·
+       start 는 토큰의 기관이 정해진 뒤 · view 는 보기 문서의 기관으로(`viewOf`). */
+  if (!LV.liveAny()) return send(res, 200, { ok: false, why: 'off', message: OFF_MSG });
+  if ((action === 'push' || action === 'eta' || action === 'stop' || action === 'pause') && !LV.liveOnFor(String(b.org || ''))) return send(res, 200, { ok: false, why: 'off', message: OFF_MSG });
 
   /* 빈도 — IP 별(lib/rate-limit.js 한 벌). push 는 세지 않는다(아래 push 쪽지). */
   if (action !== 'push') {
@@ -64,13 +69,33 @@ export default async function handler(req, res) {
   try {
     if (action === 'view') return send(res, 200, await LV.viewOf(A, b.t, now));
     if (action === 'start') return await doStart(A, req, res, b, now);
+    if (action === 'provided') return await doProvided(A, req, res, now);
     if (action === 'push') return await doPush(A, res, b, now);
     if (action === 'eta') return await doEta(A, res, b, now);
+    if (action === 'pause') return await doPause(A, res, b, now);
+    if (action === 'consent') return await doConsent(A, req, res, b, now);
     return await doStop(A, req, res, b, now);
   } catch (e) {
     console.log('[live] 처리 실패 ' + action);
     return no(res, 500, 'server', '잠시 뒤 다시 시도해 주세요.');
   }
+}
+
+/* ── provided (77-G) ─────────────────────────────────────────────────────
+   위치정보법 제19조③ — 개인위치정보를 제3자에게 줄 때마다 **그 주체(기사)에게** 「제공받는 자·제공일시·제공목적」을 알린다.
+   기사·도우미 화면이 운행 중에 이것을 불러 머리줄에 보여 준다(새 단추 0).
+   문지기: 로그인(기사·도우미만) → 그 업체 켜짐(목록) → 그 사람 차량(`callerCarScope`) · 돌려주는 것: 오늘 그 차량 내역
+   (시각·«회원» 아이디·받는 번호 끝 4자리·목적) — 좌표 0 · 이름은 앱이 자기 명단으로 붙인다. */
+async function doProvided(A, req, res, now) {
+  const caller = await whoIsCalling(A, req);
+  if (!caller || !(caller.driver || caller.helper)) return no(res, 401, 'login', '다시 로그인해 주세요.');
+  const org = String(caller.org || '');
+  if (!LV.liveOnFor(org)) return send(res, 200, { ok: false, why: 'off', message: OFF_MSG });
+  const scope = await callerCarScope(A, caller);
+  if (!scope.ok || !scope.carId) return no(res, scope.code || 403, 'nocar', scope.message || '차량이 없어요.');
+  const items = await LV.providedToday(A, org, scope.carId, now);
+  if (items === null) return no(res, 500, 'server', '잠시 뒤 다시 시도해 주세요.');
+  return send(res, 200, { ok: true, count: items.length, items: items });
 }
 
 /* ── start ───────────────────────────────────────────────────────────────
@@ -85,6 +110,7 @@ async function doStart(A, req, res, b, now) {
   const staffSide = caller.driver || caller.helper;
   const org = staffSide ? caller.org : String(b.org || '');
   if (!org) return no(res, 400, 'org', '업체 정보가 빠졌어요.');
+  if (!LV.liveOnFor(org)) return send(res, 200, { ok: false, why: 'off', message: OFF_MSG });   /* ★ 77-G: 그 기관이 꺼져 있으면 */
   const can = await canSendFor(A, caller, org);
   if (!can.ok) return no(res, can.code || 403, 'denied', '이용 기간이 끝났거나 권한이 없어 위치를 공유할 수 없어요.');
 
@@ -108,6 +134,7 @@ async function doStart(A, req, res, b, now) {
     if (!had) {
       if (b.consent !== true) return send(res, 200, { ok: false, why: 'consent', message: '위치 공유 동의가 필요해요.' });
       await dref.set({ liveConsentAt: now }, { merge: true });
+      await LV.logConsent(A, org, caller.uid, 'grant', now);      /* ★ 77-G2: 동의 기록 */
     }
   }
 
@@ -147,12 +174,73 @@ async function doPush(A, res, b, now) {
   const out = await A.db.runTransaction(async (tx) => {
     const r = checkRun(await tx.get(ref), b.key, now);
     if (!r.c) return r;
+    if (r.c.paused) return { ok: true, paused: true };       /* ★ 77-G2: 잠시 멈춤 — 받되 **적지 않는다**(쓰기 0 · 좌표 0) */
     if (now - Number(r.c.at || 0) < LV.PUSH_MIN_MS) return { code: 429, why: 'soon', message: '너무 자주 올리고 있어요.' };
     tx.set(ref, Object.assign({}, r.c, { lat: Number(b.lat), lon: Number(b.lon), acc: accV, at: now }));
     return { ok: true };
   });
   if (!out.ok) return no(res, out.code, out.why, out.message);
+  if (out.paused) return send(res, 200, { ok: true, paused: true });
   return send(res, 200, { ok: true, at: now });
+}
+
+/* ── pause (77-G2) ───────────────────────────────────────────────────────
+   위치정보법 제24조② — 개인위치정보주체(기사)는 **언제든 일시 중지를 요구**할 수 있고 사업자는 거절하지 못한다.
+   열쇠(push 와 같은 문지기 · 안드로이드 알림줄 단추는 Origin 없이 온다)로 `paused` 를 켜고 끈다.
+   ★ 멈추면 **좌표를 지운다**(보호자 화면은 `paused` · 「잠시 위치를 볼 수 없어요」) · 다시 켜면 다음 점부터 보인다. */
+async function doPause(A, res, b, now) {
+  if (!idOk(b.org) || !idOk(b.carId) || !LV.isKey(b.key)) return no(res, 400, 'bad', '요청이 올바르지 않아요.');
+  const on = b.paused === true;
+  const ref = runRef(A, b);
+  const out = await A.db.runTransaction(async (tx) => {
+    const r = checkRun(await tx.get(ref), b.key, now);
+    if (!r.c) return r;
+    const nx = Object.assign({}, r.c, { paused: on, pausedAt: on ? now : 0 });
+    if (on) { nx.lat = null; nx.lon = null; nx.acc = null; nx.at = 0; }
+    tx.set(ref, nx);
+    return { ok: true };
+  });
+  if (!out.ok) return no(res, out.code, out.why, out.message);
+  return send(res, 200, { ok: true, paused: on });
+}
+
+/* ── consent (77-G2) ─────────────────────────────────────────────────────
+   위치정보법 제24조① — 동의를 **언제든 거둘 수** 있다. 기사·도우미 **본인 로그인**만(업체·차량은 토큰·배정 문서에서).
+   op: get(지금 상태) · revoke(철회 — 동의 칸을 비우고 그 차량 운행을 닫는다 · 기록) · grant(다시 동의 · 기록).
+   ★ 철회 뒤 그 차량 알림은 **위치 없는 판**(issueView `why:'consent'` → UN·문자 · 77-D 그대로). */
+async function doConsent(A, req, res, b, now) {
+  const caller = await whoIsCalling(A, req);
+  if (!caller || !(caller.driver || caller.helper)) return no(res, 401, 'login', '다시 로그인해 주세요.');
+  const org = String(caller.org || '');
+  if (!LV.liveOnFor(org)) return send(res, 200, { ok: false, why: 'off', message: OFF_MSG });
+  const op = String(b.op || 'get');
+  const dref = A.db.collection('orgs').doc(org).collection('drivers').doc(caller.uid);
+  let cur = 0;
+  try { const d = await dref.get(); cur = Number(((d.exists && d.data()) || {}).liveConsentAt) || 0; } catch (e) {}
+  if (op === 'get') return send(res, 200, { ok: true, consent: cur > 0 });
+  if (op === 'grant') {
+    await dref.set({ liveConsentAt: now }, { merge: true });
+    await LV.logConsent(A, org, caller.uid, 'grant', now);
+    return send(res, 200, { ok: true, consent: true });
+  }
+  if (op !== 'revoke') return no(res, 400, 'op', '알 수 없는 요청이에요.');
+  await dref.set({ liveConsentAt: 0, liveConsentOffAt: now }, { merge: true });
+  await LV.logConsent(A, org, caller.uid, 'revoke', now);
+  /* 지금 운행 중이면 닫는다(좌표 지움) — 그 사람 차량만 */
+  const scope = await callerCarScope(A, caller);
+  if (scope.ok && scope.carId) {
+    const ref = runRef(A, { org: org, carId: scope.carId });
+    await A.db.runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) return;
+      const c = s.data() || {};
+      if (c.ended) return;
+      tx.set(ref, { org: c.org, carId: c.carId, runId: c.runId, leg: c.leg, day: c.day,
+                    keyHash: '', lat: null, lon: null, acc: null, at: 0, eta: {},
+                    ended: true, endedAt: now, startedAt: c.startedAt, expiresAt: c.expiresAt });
+    });
+  }
+  return send(res, 200, { ok: true, consent: false });
 }
 
 /* ── eta ─────────────────────────────────────────────────────────────── */

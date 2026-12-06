@@ -182,7 +182,7 @@ const checkinBody = (p) => {
     const panels = (s) => (s.match(/BACK_PANEL_IDS\s*=\s*\[[\s\S]*?\]/) || [''])[0];
     ck('  새 창(덮개) 0', panels(String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(312), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))) === panels(OLD_SRC) /* ★ 85-B: 그 회차의 약속 — 그 커밋의 글로 잰다(85-B 가 덮개 'drop-pend-modal' 을 더했다) */ ? '그대로' : '바뀜', '그대로');
     ck('  (로그아웃 짝) 새 `setInterval`·리스너 0',
-      (NEW_SRC.match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length
+      (String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(312), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)).match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length   /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length, true);
     ck('  (업체 분리) `ORG_KEYS` 그대로',
       ((String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(312), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10))).match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0] === (OLD_SRC.match(/ORG_KEYS = \[[^\]]*\]/) || [''])[0], true);   /* ★ 84-A: 이 칸은 **그 회차의 약속** — 그 커밋의 글로 잰다(84-A 가 업체 칸 `tkd_tax_sched`·map 키 `taxSched` 를 더했다) */

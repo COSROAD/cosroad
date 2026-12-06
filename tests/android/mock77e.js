@@ -26,6 +26,8 @@ const SCENES = {
   /* ★ 크롬은 「사용자가 누르지 않고」 쌓은 기록을 뒤로 때 건너뛴다(history intervention) — 웹앱처럼 **누를 때** 쌓는다 */
   back: page('<button id="b" style="position:fixed;inset:0;width:100%;height:100%;font-size:30px" onclick="history.pushState({p:1},\'\',\'#panel\');fetch(\'/ev?e=pushed\')">창 열기</button><script>window.addEventListener("popstate", function(){ fetch("/ev?e=popstate"); });</script>'),
   share: page('<script>setTimeout(function(){ fetch("/ev?e=share-"+(typeof navigator.share)).then(function(){ navigator.share({title:"t",text:"x",url:"https://cosroad.com/"}); }); }, 1500);</script>'),
+  /* ★ 77-G2: 웹 ⚙ 설정처럼 — 시작 20초 뒤 다리로 잠시 멈춤 · 45초 뒤 다시 켜기 */
+  webpause: page('<script>if(!sessionStorage.s){ sessionStorage.s=1; setTimeout(start, 1500); setTimeout(function(){ fetch("/ev?e=wp-"+CosroadNative.pauseLive(true)); }, 20000); setTimeout(function(){ fetch("/ev?e=wr-"+CosroadNative.pauseLive(false)); }, 45000); }</script>'),
   outsidebridge: page('<script>setTimeout(function(){ fetch("/ev?e=bridge-"+(typeof window.CosroadNative)); }, 800);</script>')
 };
 
@@ -38,7 +40,8 @@ http.createServer((req, res) => {
     req.on('end', () => {
       let j = {}; try { j = JSON.parse(b); } catch (e) {}
       LOG.live.push({ t: Date.now(), action: j.action, org: j.org, carId: j.carId, keyLen: String(j.key || '').length,
-        hasLat: typeof j.lat === 'number', hasLon: typeof j.lon === 'number', keys: Object.keys(j).sort().join(',') });
+        hasLat: typeof j.lat === 'number', hasLon: typeof j.lon === 'number', keys: Object.keys(j).sort().join(','),
+        paused: (typeof j.paused === 'boolean') ? j.paused : null });   /* ★ 77-G2: 잠시 멈춤 */
       res.writeHead(liveReply, { 'Content-Type': 'application/json' }); res.end('{"ok":true}');
     });
     return;

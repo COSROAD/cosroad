@@ -303,7 +303,7 @@ console.log(NL + '════ ⑤ 앱 — 카드 단추 · 출발 알림 단추
   ck('★ 문답 「하원(귀가) 알림 켜기·끄기」 — 타는/안 타는 차이', /차량을 안 타는 «회원»/.test(qa('하원(귀가) 알림 켜기·끄기')) && /그날 차량을 타는 «회원»/.test(qa('하원(귀가) 알림 켜기·끄기')), true);
   ck('  문답 「출발 알림 보내기」 — 하원 귀가 출발 알림 지금부터', /하원 단계의 「🏠 귀가 출발 알림」은 지금부터 열려요/.test(qa('출발 알림 보내기 (옛 「📍 공유」)')), true);
   ck('  문답 「운행 중 완료·알림」 — 학원·공공 곧도착·하원 💬 없앰', /「곧도착」·「곧 도착\+문자」와 하원 카드의 💬 는 없앴어요/.test(qa('운행 중 완료·알림')), true);
-  ck('  문답 수 그대로(88 → 88)', (APP.match(/\{role:'(?:admin|driver|all)', keys:\[/g) || []).length,
+  ck('  문답 수 그대로(88 → 88)', (LF(T.srcAt(THIS) || APP).match(/\{role:'(?:admin|driver|all)', keys:\[/g) || []).length,
     (LF(T.srcAt(OLD_REF)).match(/\{role:'(?:admin|driver|all)', keys:\[/g) || []).length);
   const ver = (/const APP_VERSION = (\d+);/.exec(LF(T.srcAt(THIS) || APP)) || [])[1];
   ck('`APP_VERSION` 347 = version.json', ver + '=' + JSON.parse(T.srcAt(THIS, 'version.json') || fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version, '347=347');

@@ -382,7 +382,7 @@ const savedVal = (p, k) => (p.L.saved.filter((x) => x.k === k)[0] || {}).v || ''
     ck('  (61-2) 카톡 변수 둘 그대로', (NEW_SRC.match(/--kakao[a-z-]*:/g) || []).length, 2);
     /* 로그아웃 짝 · 업체 분리 */
     ck('  (로그아웃 짝) 새 `setInterval`·리스너 0',
-      (NEW_SRC.match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length
+      (String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(306), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)).match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length   /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length,
       true);
     ck('  (업체 분리) `ORG_KEYS` 그대로',

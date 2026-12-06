@@ -96,7 +96,7 @@ const TMP = fs.mkdtempSync(join(os.tmpdir(), 'live77c-'));
 const U = (p) => pathToFileURL(COS_ROOT + '/' + p).href;
 const CORE_SRC = LF(fs.readFileSync(COS_ROOT + '/lib/live-core.js', 'utf8'));
 const API_SRC = LF(fs.readFileSync(COS_ROOT + '/api/live.js', 'utf8'));
-const coreOn = CORE_SRC.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;')
+const coreOn = CORE_SRC.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;').replace("export const LIVE_ORGS = ['_test'];", "export const LIVE_ORGS = ['*'];")   /* ★ 77-G: 기관 목록 — 켠 판 = 전체 */
   .replace("from './period.js'", "from '" + U('lib/period.js') + "'")
   .replace("from './day-plan.js'", "from '" + U('lib/day-plan.js') + "'");
 fs.writeFileSync(join(TMP, 'core.mjs'), coreOn);
@@ -183,7 +183,8 @@ import vm from 'vm';
 const KEYS_BASE = 'car,doneAt,eta,leg,name,ok,orgName,carName,place,state';
 const keysOf = (o) => Object.keys(o || {}).sort().join(',');
 /* ★ 77-C2: B-2 에 `biz` 한 칸 — wait·live·done·ended 에 있고 **expired 에는 없다** */
-const withTel = KEYS_BASE.split(',').concat(['driverTel', 'biz']).sort().join(',');
+/* ★ 77-G: wait·live 에는 경유 지점 칸 넷(stops·myN·total·ahead)이 더 붙는다 — 이름·주소·아이디 0 은 live77g 가 잰다 */
+const withTel = KEYS_BASE.split(',').concat(['driverTel', 'biz', 'stops', 'myN', 'total', 'ahead']).sort().join(',');
 const noTel = KEYS_BASE.split(',').concat(['biz']).sort().join(',');
 const expKeys = KEYS_BASE.split(',').sort().join(',');
 function seedTel(carPhone, orgTel) {
@@ -370,10 +371,12 @@ console.log(NL + '════ ④ rc-quick optimize — 지점별 시간 · 로
 console.log(NL + '════ ⑤ 깃발 두 개가 같다(꺼짐)');
 {
   const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
-  ck('서버 LIVE_ON', OFF_CORE.LIVE_ON, false);
-  ck('앱 LIVE_APP_ON (소스 글자 그대로)', /^var LIVE_APP_ON = false;$/m.test(APP), true);
-  ck('★ 둘이 같다', String(OFF_CORE.LIVE_ON) === ((APP.match(/^var LIVE_APP_ON = (true|false);$/m) || [])[1]), true);
-  ck('저장소 api/live.js — 꺼짐이면 view 도 off', (await call({ action: 'view', t: 'A'.repeat(22) }, null, undefined, OFF_API)).body.why, 'off');
+  /* ★ 77-G: 깃발이 **기관 목록**이 되었다 — 저장소 판은 `['_test']`(1단계) · 둘이 같은지는 글자 그대로 맞댄다 */
+  ck('서버 LIVE_ORGS', JSON.stringify(OFF_CORE.LIVE_ORGS), '["_test"]');
+  ck('앱 LIVE_APP_ORGS (소스 글자 그대로)', /^var LIVE_APP_ORGS = \['_test'\];$/m.test(APP), true);
+  ck('★ 둘이 같다', JSON.stringify(OFF_CORE.LIVE_ORGS) === JSON.stringify(((APP.match(/^var LIVE_APP_ORGS = (\[[^\]]*\]);$/m) || [])[1] || '').replace(/'/g, '"') ? JSON.parse(((APP.match(/^var LIVE_APP_ORGS = (\[[^\]]*\]);$/m) || [])[1] || '[]').replace(/'/g, '"')) : null), true);
+  /* ★ 77-G: 기관 목록 — view 는 보기 문서를 읽어야 기관을 안다 · 없는 토큰은 「만료」(있는데 그 기관이 꺼졌으면 off — live77g) */
+  ck('저장소 api/live.js — 없는 토큰 view 는 만료', (await call({ action: 'view', t: 'A'.repeat(22) }, null, undefined, OFF_API)).body.state, 'expired');
   const files = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js'); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
   ck('api/ 함수 수 12 그대로', files.length, 12);
   const rules = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));

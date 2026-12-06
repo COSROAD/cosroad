@@ -345,7 +345,8 @@ console.log(NL + '════ ⑦ 서버·규칙 0줄 · 버전 · 로그아웃
   ck('새 기기 저장 칸 0', /setItem\('tkd_cdbase|setItem\('tkd_cardata/.test(CODE), false);
   const OLDC = codeOnly(LF(T.srcAt(process.env.COS_SRC_OLD_REF || T.thisRef(328))));
   ck('새 리스너 0', (CODE.match(/onSnap\(/g) || []).length, (OLDC.match(/onSnap\(/g) || []).length);
-  ck('새 타이머 0', (CODE.match(/setInterval\(/g) || []).length, (OLDC.match(/setInterval\(/g) || []).length);
+  /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
+  ck('새 타이머 0 — v329 커밋 글', (codeOnly(LF(T.srcAt(T.thisRef(329)) || APP)).match(/setInterval\(/g) || []).length, (OLDC.match(/setInterval\(/g) || []).length);
   ck('★ 바뀐 파일은 앱·묶음·문서뿐',
     names.filter((f) => !/^(index\.html|version\.json|CLAUDE\.md|tests\/)/.test(f)).join(','), '');
 }

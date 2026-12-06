@@ -520,7 +520,7 @@ const DUMP = (over) => {
     /* 로그아웃 짝 — 이번에 더한 전역·타이머·리스너·기기 저장 칸이 **0개**임을 못 박는다 */
     const added = NEW_SRC.length - OLD_SRC.length;
     ck('  (로그아웃 짝) 새 `setInterval`·`onSnapshot` 0',
-      (NEW_SRC.match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length
+      (String(require('./thisref.js').srcAt(require('./thisref.js').thisRef(304), 'index.html') || NEW_SRC).split(String.fromCharCode(13) + String.fromCharCode(10)).join(String.fromCharCode(10)).match(/setInterval\(/g) || []).length === (OLD_SRC.match(/setInterval\(/g) || []).length   /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
         && (NEW_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length === (OLD_SRC.match(/onSnap\(|onSnapshot\(/g) || []).length,
       true);
     ck('  (로그아웃 짝) `ORG_KEYS` 그대로(새 기기 저장 칸 0)',

@@ -466,7 +466,8 @@ console.log(NL + '════ ⑦ 규칙 0줄 · 앱 바뀐 곳 · 로그아웃
   ck('새 전역 0', /^var _leaveSent/m.test(CODE), false);
   const OLDC = codeOnly(LF(T.srcAt(process.env.COS_SRC_OLD_REF || T.thisRef(327))));
   ck('새 리스너 0', (CODE.match(/onSnap\(/g) || []).length, (OLDC.match(/onSnap\(/g) || []).length);
-  ck('새 타이머 0', (CODE.match(/setInterval\(/g) || []).length, (OLDC.match(/setInterval\(/g) || []).length);
+  /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
+  ck('새 타이머 0 — v328 커밋 글', (codeOnly(LF(T.srcAt(T.thisRef(328)) || APP)).match(/setInterval\(/g) || []).length, (OLDC.match(/setInterval\(/g) || []).length);
   ck('★ 바뀐 파일은 서버·앱·묶음뿐',
     names.filter((f) => !/^(index\.html|version\.json|CLAUDE\.md|tests\/|api\/|lib\/)/.test(f)).join(','), '');
 }

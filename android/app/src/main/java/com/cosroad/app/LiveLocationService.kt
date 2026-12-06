@@ -25,8 +25,9 @@ import java.util.concurrent.Executors
 
 /**
  * 운행 중 위치 올리기 — 구글 Fused Location Provider · 포그라운드 서비스(type=location).
- *  · 15초마다(위치 화면 「보기 15초」와 같게) · 정확도 높음
- *  · 같은 자리(20m 안)면 덜 자주 — 60초에 한 번은 보낸다(웹 77-C 와 같은 셈)
+ *  · ★ 77-G2: 움직일 때 5초 · 같은 자리(20m 안)면 30초에 한 번(웹 77-C·서버 PUSH_EVERY/PUSH_STILL_MS 와 같은 셈) · 정확도 높음
+ *  · ★ 77-G2: 알림줄 작업 단추 「잠시 멈춤 / 다시 켜기」(위치정보법 제24조② 일시 중지) — 멈추면 위치를 **모으지도 보내지도 않는다**
+ *    (Fused 요청을 떼고 서버에 pause → 보호자 화면 「잠시 위치를 볼 수 없어요」) · 웹 ⚙ 설정도 같은 길(pauseLive 다리)
  *  · 망이 끊기면 **마지막 점만** 다음에 보낸다(쌓아 두지 않는다 · 이력 0)
  *  · 끝: 웹 stopLive(여섯 갈래) → stopLive 다리 · 서버가 403/404/410 · 만료(최대 2시간) · 권한 회수
  */
@@ -64,23 +65,52 @@ class LiveLocationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val s = LiveState.session
         if (s == null) { stopSelf(); return START_NOT_STICKY }
+        when (intent?.action) {
+            ACT_PAUSE -> { setPaused(true, fromWeb = intent.getBooleanExtra("web", false)); return START_NOT_STICKY }
+            ACT_RESUME -> { setPaused(false, fromWeb = intent.getBooleanExtra("web", false)); return START_NOT_STICKY }
+        }
         startAsForeground()
         if (!started) {
             started = true
-            val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, PUSH_MS)
-                .setMinUpdateIntervalMillis(PUSH_MS)
-                .build()
-            try {
-                fused.requestLocationUpdates(req, callback, Looper.getMainLooper())
-            } catch (e: SecurityException) {
-                endBy("denied"); return START_NOT_STICKY
-            }
+            if (!requestUpdates()) { endBy("denied"); return START_NOT_STICKY }
             /* 끝 시각 — 서버가 준 만료와 2시간 가운데 이른 것 */
             val now = System.currentTimeMillis()
             val until = minOf(if (s.expiresAt > now) s.expiresAt else now + MAX_MS, now + MAX_MS)
             main.postDelayed({ endBy("stopped") }, until - now)
         }
         return START_NOT_STICKY        // 프로세스가 죽으면 되살리지 않는다(열쇠가 메모리에만 있다)
+    }
+
+    private fun requestUpdates(): Boolean {
+        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, PUSH_MS)
+            .setMinUpdateIntervalMillis(PUSH_MS)
+            .build()
+        return try { fused.requestLocationUpdates(req, callback, Looper.getMainLooper()); true } catch (e: SecurityException) { false }
+    }
+
+    /** ★ 77-G2: 잠시 멈춤 / 다시 켜기 — 위치 요청을 떼고(붙이고) 서버에 알린 뒤 알림줄·웹을 바꾼다 */
+    private fun setPaused(on: Boolean, fromWeb: Boolean) {
+        val s = LiveState.session ?: return
+        if (LiveState.paused == on) { startAsForeground(); return }
+        LiveState.paused = on
+        if (on) {
+            try { fused.removeLocationUpdates(callback) } catch (_: Exception) {}
+            pending = null; lastSent = null; lastSentAt = 0L
+        } else if (!requestUpdates()) { endBy("denied"); return }
+        startAsForeground()
+        /* 웹이 부른 것이면 웹이 이미 서버에 알렸다 — 알림줄 단추로 바꾼 것만 여기서 서버에 알린다 */
+        if (!fromWeb) net.execute {
+            try {
+                val c = URL(s.apiUrl).openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true
+                c.connectTimeout = 8000; c.readTimeout = 8000
+                c.setRequestProperty("Content-Type", "application/json")
+                val b = JSONObject().put("action", "pause").put("org", s.org).put("carId", s.carId).put("key", s.key).put("paused", on).toString()
+                c.outputStream.use { it.write(b.toByteArray(Charsets.UTF_8)) }
+                c.responseCode; c.disconnect()
+            } catch (_: Exception) {}
+        }
+        LiveState.onPause?.invoke(on)
     }
 
     private fun startAsForeground() {
@@ -92,12 +122,19 @@ class LiveLocationService : Service() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        /* ★ 77-G2: 작업 단추 하나 — 멈춤 중이면 「다시 켜기」, 아니면 「잠시 멈춤」 */
+        val paused = LiveState.paused
+        val act = PendingIntent.getService(
+            this, 1, Intent(this, LiveLocationService::class.java).setAction(if (paused) ACT_RESUME else ACT_PAUSE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val n: Notification = Notification.Builder(this, CH)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.live_notice))
+            .setContentText(getString(if (paused) R.string.live_paused else R.string.live_notice))
             .setOngoing(true)
             .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, getString(if (paused) R.string.live_act_resume else R.string.live_act_pause), act).build())
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTI_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
@@ -178,8 +215,10 @@ class LiveLocationService : Service() {
     companion object {
         const val CH = "live"
         const val NOTI_ID = 77
-        const val PUSH_MS = 15_000L
-        const val FORCE_MS = 60_000L
+        const val PUSH_MS = 5_000L        // ★ 77-G2: 움직일 때 5초
+        const val FORCE_MS = 30_000L      // ★ 77-G2: 멈춰 있을 때(20m 안) 30초
+        const val ACT_PAUSE = "com.cosroad.app.LIVE_PAUSE"
+        const val ACT_RESUME = "com.cosroad.app.LIVE_RESUME"
         const val STILL_M = 20f
         const val MAX_MS = 2 * 3600 * 1000L
     }

@@ -264,6 +264,47 @@
     · ★ 배경 위치 권한 **없음**(합친 매니페스트로 확인) · 권한을 묻기 **전에** 눈에 띄는 공개 창.
     · 시험판만 인텐트 값 `startUrl`·`liveApi`(`http://10.0.2.2:`)를 받는다 — 에뮬레이터 측정 도구 `tests/android/device77e.sh` + `mock77e.js`(돌림판 밖).
     · 서명 열쇠는 사장님만(`android/KEYS.md`) · `.gitignore` 가 `*.jks`·`*.keystore`·`keystore.properties`·`*.apk` 를 막는다.
+  - **77-G(v342) 실시간 위치 켜기 — `_test` 먼저** (사장님 12-02 18:39 · 위치기반서비스 신고 「신청 진행 중」에서 진행)
+    · 깃발 = **기관 목록**: 서버 `lib/live-core.js LIVE_ORGS = ['_test']`(+ `liveOnFor(org)`·`liveAny()`) =
+      앱 `index.html LIVE_APP_ORGS = ['_test']`(+ `liveAppOn()` — 지금 업체 `getFbOrgId()` 로 판정) · `'*'` = 전체(2단계 한 줄).
+      ★ 앱의 `LIVE_APP_ON` 은 **읽으면 그 판정**이 되는 접근자다(종전 코드·묶음이 그대로 읽는다 · 묶음이 `= true` 로 쓰면 목록을 `['*']`로).
+      ★ 서버: 본문에 기관이 있는 push·eta·stop 은 **읽기 0** 으로 off · start 는 토큰 기관 확인 뒤 · view 는 보기 문서의 기관 ·
+        `issueView`·`departBulk`(본문 기관 + 확인된 기관 두 번) 도 같은 판정.
+    · 차량 연락처 = **기사 휴대폰 필수**: `carPhoneOk`·`carInUse`·`carPhoneMissing` 한 벌 · 막는 곳은 사람이 차량을 저장할 때(`saveCarsAndMembers`) ·
+      ★ 쓰지 않는 빈 차량(기사명·차량번호·배정·도우미 없음 — 새 업체 기본 1~5호차)은 안 막는다 · 옛 차량은 옮기지 않고 ⚠ 표시만(호차·카드·운행 관리자·대시보드).
+    · 위치 화면 경유 번호: 발급 때 그날 그 차·그 다리 지점(**아이디·좌표만**)을 토큰 문서 `stops` 에 둔다(보기마다 명단 읽기 0) ·
+      view 가 `stops[{n,lat,lon,done,me}]`·`myN`·`total`·`ahead` 를 더한다(이름·주소·아이디 0 · 순서 = 운행 문서 도착 예정 차례 → 없으면 명단 차례) ·
+      `car.acc` 더함 · 화면(`share/view.js`)은 번호 원·「우리」·✓·🚐(CustomOverlay)·선(열려 있는 동안만 · 정확도 100m·속도 50m/s 넘는 점 뺌 · 저장 0).
+    · ★★ 위치정보법(2025.10.1판 · 시행령 2026.2.10판 — 원문 대조는 결과_77G):
+      ① **이용·제공사실 확인자료**(제16조② — 자동 기록) `liveProvideLog`(서버만 · 규칙 글자 0 · `t77g.mjs`) =
+         기관·차량·다리·«회원» 아이디·받는 번호 **끝 4자리**·경로·목적·시각·보존 끝(**6개월** `PROVIDE_KEEP_MS` · 판단 대기) · **좌표 0** ·
+         위치 링크가 **실제로 나간** 번호만(일괄 발송 `departBulk` · 하원 PIN `leaveNotify`) · 지난 것은 `cleanOrg` 가 지움.
+      ② **기사에게 제공 알림**(제19조③) — `api/live action:'provided'`(기사·도우미 · 자기 차량 · 오늘) → 운행 머리줄 `#live-prov`(60초 · `stopLive` 가 거둠 · 새 단추 0).
+      ③ 동의 문구(`LIVE_CONSENT_MSG`)·안드로이드 공개 창 — 목적·제공받는 분·보유·확인자료 6개월·철회를 담았다(같은 뜻).
+    · ★★ 로그인·출퇴근 **좌표 없앰**(사장님 12-02 20:02): `writeLogin(org,carId,ok,why,deviceId)` — 좌표 인자·칸 0 · 앱 `driverGetLoc` 지움 ·
+      관리자 「최근 로그인」 「📍 위치 보기」 지움 · 옛 좌표는 `admin-account action:'purgeLoginLoc'`(마스터 · **기본 세기만** · `run:true` 일 때 lat·lng·acc 칸만) —
+      ★ **이 회차에 실행하지 않았다**(올린 뒤 dry-run → 승인 → 한 번 → 동작 지움).
+  - ★★ **77-G 는 보류 가지(`hold/77g` · 13f8a4e · v342 바탕)였고 77-G2(v355)에 main 위로 옮겨 얹었다** — main 의 `(v342)` 커밋은 **82-A** 다.
+    그래서 77-G 를 그 회차 커밋에 고정하는 묶음(`pw262/run77g.js`)은 **`thisRef(355)`** 를 본다(342 를 보면 82-A 판을 읽어 깨진다).
+    충돌은 main 뜻 우선: 85-A 「하원 단계는 위치 꺼짐에도 출발 알림」 + 77-G 기관 목록 → `departBulk` 는 `!liveOnFor(org) && leg !== 'drop'` 일 때만 끊는다(두 번 다).
+  - **77-G2(v355 · 사장님 12-06 18:37 「권고대로」 · 위치정보 관리책임자 문준식 · 010-3660-3911)** — 켜는 범위는 그대로 `['_test']`.
+    · ★★ **잠시 멈춤**(제24조② 일시 중지) = `api/live action:'pause'`(열쇠 · Origin 없이도 — 안드로이드 알림줄) → 서버가 **좌표를 지우고** `paused` ·
+      멈춘 동안 push 는 **받되 적지 않는다**(쓰기 0) · 보호자 view 는 **`state:'paused'`**(차 위치 0 · 번호·전화는 있음 · 「⏸ 잠시 위치를 볼 수 없어요」).
+      누르는 곳 = **안드로이드 알림줄 작업 단추**(「잠시 멈춤 / 다시 켜기」 · 서비스가 Fused 요청을 떼고 서버에 알림 · 웹에 `paused|resumed`)
+      + **기사 ⚙ 설정**(머리줄 ⚙ — **위치 켜진 업체만** · 다른 업체 머리줄 바이트 그대로 · 창 `drv-set-modal`). **운행 화면 단추 0**(사장님 원칙).
+    · ★★ **동의 철회·다시 동의**(제24조①) = `api/live action:'consent'`(op get|revoke|grant · 기사·도우미 본인 로그인) — 철회 = 동의 칸 0 + `liveConsentOffAt` +
+      **그 차량 운행 닫음** · 기록은 서버 전용 **`liveConsentLog`**(규칙 글자 0 · `t77g2.mjs` 여섯 역할 거부 · 6개월 · `cleanOrg` 청소) ·
+      철회 뒤 발급은 `why:'consent'` → 위치 없는 판(77-D 그대로) · 처음 동의(start consent:true)도 grant 기록.
+    · ★ 주기: 움직일 때 **5초** · 20m 안에 멈춰 있으면 **30초**(앱 `LIVE_PUSH_MS`·`LIVE_FORCE_MS` = 안드로이드 `PUSH_MS`·`FORCE_MS` = 서버 `PUSH_EVERY`·`PUSH_STILL_MS`) ·
+      서버 문지기 `PUSH_MIN_MS` **4초**(5초 주기 ±1초) · 보호자 화면은 **차 보일 때 5초 · 아니면 15초** · 가려지면 멈춤.
+    · 보호자 지도: **전체 노선 선**(서버 stops 를 번호 차례로 · 점선 · 이름·주소 0) + 🚐 **미끄러짐**(다음 점까지 · 500m 넘으면 바로 · 동작 줄이기면 바로) ·
+      **방향**(그림은 서쪽을 봄 — 동쪽이면 좌우만 뒤집고 기울기 ±90° · 위아래 안 뒤집힘).
+    · 머리줄 「📍 위치 공유 중」은 **운행 화면 맨 위**(단추 아님) · 멈춤이면 「⏸ 위치 공유 잠시 멈춤」 · 안드로이드 알림줄 「📍 위치 공유 중 — 코스로드」.
+    · 마지막 지점 완료 = 공유 끝(「🎉 모든 지점 완료」 그 자리 `stopLive('done')` 한 벌 · 77-C 그대로) · 물류·택배 카드는 켜진 업체에서 완료만(77-D 그대로).
+    · 처리방침 8번에 「위치정보 관리책임자」 줄 · 위치 약관 초안 빈칸은 드라이브 `코스로드77G2_…_초안.md`(게시는 사장님 확인 뒤).
+    · 3D 차량 아이콘은 **시안만**(드라이브 `77G2_아이콘시안/`) — 지도는 아직 🚐.
+    · 묶음: 스텁 `live77g2.mjs` · 크롬 `pw262/run77g2.js` · 에뮬레이터 `rulestest/t77g2.mjs` · 측정 도구(돌림판 밖) `tests/android/device77g2.sh`(+`expand77g2.js` — 조용한 알림은 접혀 있어 펼쳐 누른다).
+    · ★ 안드로이드 0.3(versionCode 3) · 알림줄 단추 `ACT_PAUSE`/`ACT_RESUME` · 다리 `pauseLive(on)` · `LiveState.paused`.
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
     바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
     Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
@@ -1115,7 +1156,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **122** · 에뮬레이터 **30** · 크롬 **79**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **124** · 에뮬레이터 **32** · 크롬 **81**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

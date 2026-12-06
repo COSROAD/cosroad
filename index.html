@@ -731,7 +731,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 354;
+const APP_VERSION = 355;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -2584,6 +2584,19 @@ function loadCars(){
   ];
 }
 function saveCars(c){localStorage.setItem('tkd_cars',JSON.stringify(c));saveListKey('cars');rebuildCarData();}   /* v315: 바뀐 레코드만 */
+/* ★★ 77-G(사장님 12-02 18:51 「기본 사항」): 차량 연락처 = **기사 휴대폰 · 필수** — 위치 화면 📞 가 그 번호로 간다.
+   · 판정 한 벌: `carPhoneOk`(휴대폰 꼴 01X) · `carInUse`(쓰는 차량 — 기사명·차량번호·배정 «회원»·동승 도우미 중 하나라도)
+   · 막는 곳은 **사람이 차량을 저장할 때**(`saveCarsAndMembers`) — 쓰는 차량인데 번호가 없거나 꼴이 아니면 저장을 멈춘다.
+     ★ 쓰지 않는 빈 차량(새 업체 기본 1~5호차 등)은 막지 않는다 — 그대로 막으면 새 업체가 첫 저장을 못 한다.
+   · 옛 차량은 **옮기지 않는다** — 차량 칩·차량 카드·운행 화면(관리자)·대시보드 할 일에 「⚠ 기사 휴대폰 없음」만. */
+function carPhoneOk(c){ return /^01[016789][0-9]{7,8}$/.test(phoneDigits(vs(c && c.phone))); }
+function carInUse(c){
+  if(!c) return false;
+  if(vs(c.driver).trim() || vs(c.plate).trim() || vs(c.helperStaffId)) return true;
+  try{ return members.some(function(m){ return inCarEitherLeg(m, c.id); }); }catch(e){ return false; }
+}
+function carPhoneMissing(c){ return carInUse(c) && !carPhoneOk(c); }
+var CAR_PHONE_MSG = '기사 휴대폰 번호를 넣어 주세요 — 위치 화면 📞 로 연결돼요';
 
 // ══════════ 직원(기사 외) — 근태·급여 (v241, 4업종 공통) ══════════
 // 저장 구조: tkd_staff = [{ id:'st'+Date.now(), name, phone, pin,
@@ -4582,24 +4595,8 @@ async function renderDevIdLine(failed){
   ids.forEach(function(id){ var el=document.getElementById(id); if(el) el.innerHTML=txt; });
 }
 
-/* 위치 한 번 받기 — **로그인을 막지 않는다.**
-   거부·무응답·5초 초과면 null 을 돌려주고 서버는 「위치 없음」으로 적는다.
-   (iOS 카톡 인앱 브라우저에서 응답이 없는 경우가 잦아 시간 제한을 둔다) */
-function driverGetLoc(){
-  return new Promise(function(done){
-    var finished=false;
-    var give=function(v){ if(!finished){ finished=true; done(v); } };
-    try{
-      if(!navigator.geolocation){ give(null); return; }
-      setTimeout(function(){ give(null); }, 5200);
-      navigator.geolocation.getCurrentPosition(function(p){
-        try{ give({ lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy }); }
-        catch(e){ give(null); }
-      }, function(){ give(null); },
-      { enableHighAccuracy:false, timeout:5000, maximumAge:60000 });
-    }catch(e){ give(null); }
-  });
-}
+/* ★★ 77-G(사장님 12-02 20:02): 로그인·출퇴근에 **위치를 묻지도 보내지도 않는다** — 전에 있던 `driverGetLoc()`(위치 한 번 받기)를 지웠다.
+   서버도 더는 좌표를 안 적는다(위치 신고 「최신 1건만 · 이력 미저장」) · 위치는 운행 중 실시간 공유(77) 하나뿐이다. */
 
 /* ★★ 77-E: **코스로드 안드로이드 앱 안**인가 — 한 벌.
    앱은 다리(`window.CosroadNative`)를 늘 붙이고 첫 주소에 `?app=android` 를 단다.
@@ -4630,11 +4627,10 @@ async function loginDriverPin(){
   if(btn){ btn.disabled=true; btn.style.opacity='0.5'; btn.textContent='확인하는 중…'; }
   var reset=function(){ if(btn){ btn.disabled=false; btn.style.opacity='1'; btn.textContent='🚐 기사로 시작'; } };
   try{
-    var loc=await driverGetLoc();          /* 거부해도 그냥 간다 */
     var r=await fetch('https://cosroad.vercel.app/api/driver-auth',{
       method:'POST', headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ action:'login', orgCode:code, pin:pin,
-                             deviceId:dev, loc:loc })
+                             deviceId:dev })   /* ★ 77-G: 위치(좌표)를 보내지 않는다 */
     });
     var j=await r.json();
     if(!j || !j.ok){
@@ -4685,11 +4681,10 @@ async function loginKiosk(){
   if(btn){ btn.disabled=true; btn.style.opacity='0.5'; btn.textContent='확인하는 중…'; }
   var reset=function(){ if(btn){ btn.disabled=false; btn.style.opacity='1'; btn.textContent='🎫 출석 기기로 시작'; } };
   try{
-    var loc=await driverGetLoc();          /* 거부해도 그냥 간다 */
     var r=await fetch('https://cosroad.vercel.app/api/driver-auth',{
       method:'POST', headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ action:'kioskLogin', orgCode:code, kioskCode:kcode,
-                             deviceId:kdev, loc:loc })
+                             deviceId:kdev })   /* ★ 77-G: 위치(좌표)를 보내지 않는다 */
     });
     var j=await r.json();
     if(!j || !j.ok){ reset(); driverLoginErr((j&&j.message)||'로그인하지 못했어요.'); return; }
@@ -7434,7 +7429,7 @@ var HELP_QA=[
   {role:'all', keys:['티맵','tmap','5곳','출발','내비'], t:'T맵 5곳씩 이어가기',
    a:'1. 「T맵 출발 →」을 누르면 남은 순서의 앞 5곳만 안내돼요 (티맵 앱 제한)\n2. 도착할 때마다 완료 체크\n3. 다시 「T맵 출발」을 누르면 다음 5곳이 이어져요\n💡 경유지에 못 갔으면 "아리아, 경유지 취소"라고 말하면 다음 지점으로 넘어가요'},
   {role:'all', keys:['공유','위치공유','카톡공유','출발알림','픽업출발','귀가출발','납품출발','배송출발'], t:'출발 알림 보내기 (옛 「📍 공유」)',
-   a:'1. 운행 화면 아래 줄 맨 왼쪽 단추 — 이름이 <b>업종·단계에 따라</b> 달라요: 픽업 「🚐 픽업 출발 알림」 · 하원 「🏠 귀가 출발 알림」 · 물류 「📦 납품 출발 알림」 · 택배 「🚚 배송 출발 알림」 (폰이 좁으면 「알림」이 빠져요). 누르면 지금은 <b>「🚐 운행 안내」</b> 창이 열려요 (실시간 위치가 켜지면 그 이름의 「… 보내기」 창이 되고, 단추가 <b>카톡 노란색</b>으로 바뀌어요 — 노란색은 누르면 카톡이 실제로 나갈 때만이에요)\n1-1. <b>학원·공공 하원 단계의 「🏠 귀가 출발 알림」은 지금부터 열려요</b> (85-A) — 카톡 노란색이고, 창 안 「📩 귀가 출발 알림 보내기 (○명)」를 누르면 그날 <b>차량을 타는 «회원»</b> «학부모»께 귀가 알림톡이 한 번에 가요(위치 링크는 실시간 위치가 켜지면 붙어요)\n2. 차량·요일·반·출발 시각·도착 예정이 보이고, 오늘 그 차 «회원» 수가 함께 나와요\n3. <b>«회원» 이름·주소는 «학부모»에게 보이지 않아요</b> — 전에는 오늘 타는 아이 <b>전원의 이름과 집 주소</b>가 글에 들어가 있었어요 (받는 분이 남의 집 주소를 보게 돼서 없앴어요)\n4. 전에 있던 「📋 복사」·「📱 문자 보내기」는 없앴어요 — 문자는 <b>첫 «학부모» 한 명에게만</b> 그 목록을 보내는 것이어서요\n5. 창 안의 <b>「📩 … 출발 알림 보내기」</b>는 <b>실시간 위치가 켜지면</b> 열려요 — 그때는 「○명에게 보낼까요?」를 확인하면 오늘 그 차 «학부모»께 <b>한 번에</b> 나가고, <b>한 분에게 하루 한 번만</b> 가요 (받는 번호·횟수는 서버가 정해요)\n5-1. 위치가 켜진 뒤 보내면 「보냄 · 이미 받음 · 번호 없음 · 실패」 수가 떠요 — <b>이미 받음</b>은 오늘 벌써 보낸 분이에요(하원 단계라면 하원 PIN 귀가 알림을 받은 분도 포함)\n5-2. 지금은 실시간 위치가 <b>준비 중</b>이라 <b>픽업·납품·배송 출발</b> 단추는 <b>없어요</b> — 하원 「🏠 귀가 출발 알림」(1-1)·하원 PIN 귀가 알림(차량 안 타는 분)·출석 알림·하차 알림은 지금도 나가요\n6. 「🗺 네이버지도」·「🗺 T맵으로 경로 확인」은 그대로예요 — <b>기사님 길찾기</b>용이에요 (아래 「T맵 출발 →」는 경유지까지 넣어 띄우는 다른 단추예요)\n7. 실시간 위치 보기는 준비 중이에요 (77 회차) — 켜지면 <b>기사·동승 도우미 폰</b>의 위치만 올라가요. 관리자 화면에서 운행해도 위치는 올리지 않아요(관리자 기기가 차에 없을 수 있어서요)'},
+   a:'1. 운행 화면 아래 줄 맨 왼쪽 단추 — 이름이 <b>업종·단계에 따라</b> 달라요: 픽업 「🚐 픽업 출발 알림」 · 하원 「🏠 귀가 출발 알림」 · 물류 「📦 납품 출발 알림」 · 택배 「🚚 배송 출발 알림」 (폰이 좁으면 「알림」이 빠져요). 누르면 지금은 <b>「🚐 운행 안내」</b> 창이 열려요 (실시간 위치가 켜지면 그 이름의 「… 보내기」 창이 되고, 단추가 <b>카톡 노란색</b>으로 바뀌어요 — 노란색은 누르면 카톡이 실제로 나갈 때만이에요)\n1-1. <b>학원·공공 하원 단계의 「🏠 귀가 출발 알림」은 지금부터 열려요</b> (85-A) — 카톡 노란색이고, 창 안 「📩 귀가 출발 알림 보내기 (○명)」를 누르면 그날 <b>차량을 타는 «회원»</b> «학부모»께 귀가 알림톡이 한 번에 가요(위치 링크는 실시간 위치가 켜지면 붙어요)\n2. 차량·요일·반·출발 시각·도착 예정이 보이고, 오늘 그 차 «회원» 수가 함께 나와요\n3. <b>«회원» 이름·주소는 «학부모»에게 보이지 않아요</b> — 전에는 오늘 타는 아이 <b>전원의 이름과 집 주소</b>가 글에 들어가 있었어요 (받는 분이 남의 집 주소를 보게 돼서 없앴어요)\n4. 전에 있던 「📋 복사」·「📱 문자 보내기」는 없앴어요 — 문자는 <b>첫 «학부모» 한 명에게만</b> 그 목록을 보내는 것이어서요\n5. 창 안의 <b>「📩 … 출발 알림 보내기」</b>는 <b>실시간 위치가 켜지면</b> 열려요 — 그때는 「○명에게 보낼까요?」를 확인하면 오늘 그 차 «학부모»께 <b>한 번에</b> 나가고, <b>한 분에게 하루 한 번만</b> 가요 (받는 번호·횟수는 서버가 정해요)\n5-1. 위치가 켜진 뒤 보내면 「보냄 · 이미 받음 · 번호 없음 · 실패」 수가 떠요 — <b>이미 받음</b>은 오늘 벌써 보낸 분이에요(하원 단계라면 하원 PIN 귀가 알림을 받은 분도 포함)\n5-2. 실시간 위치는 <b>업체별로 차례로</b> 켜요 (77-G) — 아직 안 켜진 업체에는 <b>픽업·납품·배송 출발</b> 단추가 <b>없어요</b> — 하원 「🏠 귀가 출발 알림」(1-1)·하원 PIN 귀가 알림(차량 안 타는 분)·출석 알림·하차 알림은 그대로 나가요\n5-3. 켜진 업체에서 보내면 보호자 화면에 <b>지도·🚐·그날 노선 선·들르는 곳 번호(N곳 중 K번째 · 앞에 M곳)</b>가 보여요 — 다른 집은 <b>번호만</b>(이름·주소 0)이에요\n6. 「🗺 네이버지도」·「🗺 T맵으로 경로 확인」은 그대로예요 — <b>기사님 길찾기</b>용이에요 (아래 「T맵 출발 →」는 경유지까지 넣어 띄우는 다른 단추예요)\n7. 실시간 위치는 업체별로 차례로 켜요 (77-G) — 켜지면 <b>기사·동승 도우미 폰</b>의 위치만 올라가고, 보호자에게 위치가 갈 때마다 기사 운행 화면 위에 <b>「보호자 ○건에 위치 제공 · 최근 시각·누구·목적」</b>이 떠요(법에 따른 알림). 관리자 화면에서 운행해도 위치는 올리지 않아요(관리자 기기가 차에 없을 수 있어서요)'},
   {role:'admin', keys:['명세서','거래명세','명세서수정'], t:'거래명세서 작성',
    a:'1. 물류 → 거래명세서 탭\n2. 날짜·거래처 선택 → 품목 선택(또는 바코드 스캔)\n2-1. 거래처·품목 칸은 <b>글자를 치면 걸러져요</b> (86-A) — 거래처는 이름·전화·사업자번호, 품목은 이름·규격·바코드로 찾고, 첫 글자 자음(ㄱㄴㄷ)만 쳐도 돼요. 칸을 누르면 전체 목록이 펼쳐지고, 「찾는 항목이 없어요」가 뜨면 글자를 지워 보세요\n3. 품목을 고르면 명세서 종류에 맞는 단가만 자동으로 들어와요 — 매입은 「입고가」, 매출은 「출고가」 (0원이면 단가는 비어 있어요)\n4. 「💾 저장」 → 목록에서 「📄 보기 · 인쇄 · 💬 카톡」(매출)과 「🧾 영수증」\n5. 저장 목록 위 「날짜로 보기」 달력을 열면 날짜마다 거래처·매출/매입·금액이 색으로 표시되고, 날짜를 누르면 그날 명세서만 모아 볼 수 있어요.\n6. 품목이 많으면 인쇄·PDF가 자동으로 여러 장으로 나뉘어요 (합계는 마지막 장에).\n7. 고치려면 목록의 「✏ 날짜·품목 수정」 — 위 작성 칸으로 불러와 맨 위에 「✏ 수정 중」 띠가 떠요. <b>거래일자·거래처·구분·품목 모두</b> 고칠 수 있고, 다 고친 뒤 「✏ 수정 저장」(그만두려면 띠의 「수정 취소」). «알림장»·차계부 기록 「수정」도 같은 띠가 떠요.'},
   {role:'admin', keys:['영수증','감열','프린터','rawbt','구매'], t:'영수증 인쇄 (감열 프린터)',
@@ -7494,8 +7489,10 @@ var HELP_QA=[
    a:'1. 2026년 10월 하순 이전에는 앱이 오늘 날짜를 세계표준시로 만들어서, 한국 아침 9시 전에 넣은 기록이 「전날 날짜」로 들어갔을 수 있어요\n2. 설정 탭 → 데이터 → 「🗓 날짜 점검」 → 「점검」을 누르면 의심 건만 모아 보여줘요\n3. «출결»은 이렇게 찾아요 — 그날이 그 «회원»의 수업 요일이 아니고, 바로 다음 날이 수업 요일이며, 다음 날엔 기록이 없는 경우\n4. 거래명세서는 이렇게 찾아요 (거래명세서가 있는 업종만) — 만든 시각이 0~8시인데 적힌 날짜가 만든 날의 하루 전인 경우\n5. 「하루 뒤로」를 누르면 한 번 더 물어본 뒤 다음 날짜로 옮겨요 (결석 같은 다른 표시도 그대로 옮겨져요)\n6. 거래명세서는 「열기」를 누르면 그 명세서가 수정 화면으로 열려요 — 날짜만 고쳐 저장하시면 수납·세무도 같이 맞춰져요\n7. 일부러 그 날짜로 넣으신 것이면 「그대로」를 누르세요 — 그 기기에서 다시 안 보여요\n8. 세무 입력은 시각 기록이 없어서 찾을 수 없어요 — 직접 확인해 주세요'},
   {role:'driver', keys:['출근','퇴근','출퇴근','계기판','근태','출근단추','퇴근단추','둘러보기출퇴근','날씨'], t:'출근·퇴근 기록하기',
    a:'1. 운행 화면 맨 위의 「🌅 출근」·「🌆 퇴근」 단추를 쓰세요 (PIN 을 다시 넣지 않아요 — 기사 화면에는 PIN 판이 아예 없어요)\n2. 로그인과 출근은 따로예요 — 로그인만 해 두면 출근으로 세지 않아요. 일을 시작할 때 「출근」을 눌러 주세요\n3. 시각은 서버가 한국시간으로 찍어요 — 폰 시계를 바꿔도 기록은 바뀌지 않아요\n4. 눌러서 기록되면 단추에 시각이 함께 보여요 (출근 08:30 ✓). 하루에 출근 한 번, 퇴근 한 번이에요\n5. 출근·퇴근 바로 뒤에 「계기판 km」 칸이 떠요 (선택 — 안 넣어도 출퇴근 기록은 그대로 남아요). 칸은 「저장」을 누를 때까지 그대로 있어요 — 화면이 새로 그려져도 넣던 숫자가 남아요. 비운 채 「저장」을 누르면 닫혀요\n6. 출근 때 넣은 값이 운행기록부의 「주행 전」으로 실측 기록돼요 (안 넣으면 전날 마지막 값을 자동으로 써요)\n7. 퇴근 때 넣은 값은 「주행 후」가 돼요\n8. 「지금은 들어갈 수 없어요」가 뜨면 업체 이용 기간이 끝났거나 내 PIN 이 지워진 거예요 — 관리자에게 말씀해 주세요\n9. 출근 전(·퇴근 뒤) 화면 맨 위에 오늘 날씨 카드가 떠요(기상청 제공 · 업체 주소 기준) — 출근하면 사라지고, ✕ 로 닫으면 그날은 다시 안 떠요'},
+  {role:'driver', keys:['잠시멈춤','위치멈춤','위치끄기','멈춤','동의철회','위치철회','위치동의','위치공유중','알림줄'], t:'위치 공유 잠시 멈춤 · 동의 철회',
+   a:'1. 실시간 위치가 켜진 업체에서는 운행 화면 맨 위에 <b>「📍 위치 공유 중」</b> 한 줄이 떠요(단추 아님) — 안드로이드 앱은 알림줄에 「📍 위치 공유 중 — 코스로드」가 떠 있어요\n2. <b>잠시 멈추려면</b> 머리줄 <b>⚙</b> → 「⏸ 위치 잠시 멈춤」(앱은 알림줄의 「잠시 멈춤」도 돼요) — 멈춘 동안은 위치를 모으지도 보내지도 않고, 보호자 화면에는 「잠시 위치를 볼 수 없어요」가 보여요\n3. 다시 켜려면 ⚙ → 「▶ 위치 다시 켜기」(앱은 알림줄 「다시 켜기」)\n4. <b>동의를 거두려면</b> ⚙ → 「위치 동의 철회」 — 지금 운행 중이면 위치 공유가 바로 끝나고, 앞으로 출발 알림은 위치 없이 가요. 언제든 ⚙ 에서 다시 동의할 수 있어요(기록은 서버에 남아요)\n5. 위치 공유는 <b>마지막 지점을 마치면 저절로 끝나요</b>(퇴근·2시간도 같아요) — 차고지로 돌아가는 길은 보이지 않아요\n6. 위치정보 관리책임자: 문준식 · 010-3660-3911'},
   {role:'driver', keys:['기사로그인','업체번호','내pin','pin','로그인','기기','번호','비밀번호','탭','운전자'], t:'기사 로그인 (업체 번호 + PIN)',
-   a:'1. 첫 화면에서 <b>「🚐 기사 로그인」</b> 탭을 고르세요 (옆은 관리자용이에요)\n2. 관리자에게 받은 <b>업체 번호 6자리</b>와 <b>내 PIN 4자리</b>를 넣고 「🚐 기사로 시작」\n3. 업체 번호는 같은 업체 기사가 모두 같고, PIN 은 사람마다 달라요. 기사는 비밀번호가 없어요\n4. 번호·PIN 을 모르면 관리자에게 물어보세요 — 기사는 스스로 가입하지 않아요. PIN 을 잊었어도 관리자가 바로 다시 정해 줘요\n5. 「로그인 상태 유지」를 켜 두면 다음부터 바로 들어가요\n6. 처음 로그인한 <b>기기·브라우저</b>에 묶여요 (v322) — <b>크롬·엣지·삼성인터넷은 서로 다른 브라우저로 셉니다</b> (같은 폰이어도 다른 브라우저로 열면 막혀요). 기기나 브라우저를 바꿨으면 관리자에게 「📱 기기 풀기」를 요청한 뒤 다시 로그인하세요\n6-1. <b>「이 브라우저가 기기 정보를 저장하지 못해…」</b> 가 뜨면 <b>시크릿(비공개) 창</b>이거나 사이트 데이터(쿠키)가 막힌 거예요 — <b>일반 창</b>에서 열고 쿠키 저장을 허용해 주세요 (v322)\n7. 로그인할 때 <b>시각과 위치</b>가 기록돼요 (거부해도 로그인은 돼요 — 「위치 없음」으로 남아요)\n8. 여러 번 틀리면 10분 동안 잠겨요. 10분 뒤에 다시 해 주세요\n9. 들어가면 바로 운행 화면이에요 — 운행과 «회원» 목록만 보여요 (관리·수납·세무·급여는 안 보여요)\n10. 로그인은 출근이 아니에요 — 출근은 운행 화면의 「🌅 출근」 단추로 해요'},
+   a:'1. 첫 화면에서 <b>「🚐 기사 로그인」</b> 탭을 고르세요 (옆은 관리자용이에요)\n2. 관리자에게 받은 <b>업체 번호 6자리</b>와 <b>내 PIN 4자리</b>를 넣고 「🚐 기사로 시작」\n3. 업체 번호는 같은 업체 기사가 모두 같고, PIN 은 사람마다 달라요. 기사는 비밀번호가 없어요\n4. 번호·PIN 을 모르면 관리자에게 물어보세요 — 기사는 스스로 가입하지 않아요. PIN 을 잊었어도 관리자가 바로 다시 정해 줘요\n5. 「로그인 상태 유지」를 켜 두면 다음부터 바로 들어가요\n6. 처음 로그인한 <b>기기·브라우저</b>에 묶여요 (v322) — <b>크롬·엣지·삼성인터넷은 서로 다른 브라우저로 셉니다</b> (같은 폰이어도 다른 브라우저로 열면 막혀요). 기기나 브라우저를 바꿨으면 관리자에게 「📱 기기 풀기」를 요청한 뒤 다시 로그인하세요\n6-1. <b>「이 브라우저가 기기 정보를 저장하지 못해…」</b> 가 뜨면 <b>시크릿(비공개) 창</b>이거나 사이트 데이터(쿠키)가 막힌 거예요 — <b>일반 창</b>에서 열고 쿠키 저장을 허용해 주세요 (v322)\n7. 로그인할 때 <b>시각</b>만 기록돼요 — 위치는 묻지도 남기지도 않아요 (실시간 위치는 운행 중에만 보이고 끝나면 지워져요)\n8. 여러 번 틀리면 10분 동안 잠겨요. 10분 뒤에 다시 해 주세요\n9. 들어가면 바로 운행 화면이에요 — 운행과 «회원» 목록만 보여요 (관리·수납·세무·급여는 안 보여요)\n10. 로그인은 출근이 아니에요 — 출근은 운행 화면의 「🌅 출근」 단추로 해요'},
   {role:'driver', keys:['곧도착','문자','납품완료','배송완료','완료','전화'], t:'운행 중 완료·알림',
    a:'1. 지점 카드 단추 — <b>학원·공공</b>은 이름 옆 📞(비상연락처 📞²)와 <b>완료</b>(하원 「🏠 하차완료」 · 등원은 오른쪽 탑승 단추)만 있어요. 「곧도착」·「곧 도착+문자」와 하원 카드의 💬 는 없앴어요 (하차 알림톡은 「🏠 하차완료」를 누르면 그대로 가요) — 하원 «학부모» 알림은 아래 줄 「🏠 귀가 출발 알림」 한 번으로 가요 (85-A)\n1-1. <b>물류·택배</b>는 그대로 지점 카드의 「🚐 곧도착」으로 문자를 보낼 수 있어요\n1-2. <b>하차완료를 잊지 않게</b> (85-B · 학원·공공 하원) — ① 퇴근·「🚐 픽업」으로 바꾸기·「나가기」를 누를 때 하차완료 안 한 «회원» 이 있으면 「⚠ 하차완료 안 한 «회원» N명」 창이 떠요(「돌아가기」를 누르면 그 카드로 가요) ② 「🏠 귀가 출발 알림」을 보내고 30분(안 보냈으면 첫 하차완료 뒤 30분)이 지나도 남아 있으면 운행 화면 맨 위에 빨간 띠가 떠요(누르면 그 카드로) ③ 관리자 대시보드에도 「🚐 오늘 하차완료 안 된 «회원»」이 나와요\n2. 도착하면 「🚚 납품완료(배송완료)」 또는 하차완료 체크\n3. 완료하면 목록에서 ✓ 처리되고, T맵 출발을 다시 누르면 다음 5곳이 이어져요\n4. <b>오늘이 아닌 요일을 보고 있으면 이 단추들이 꺼져요</b> (v326) — 위에 「⚠ 오늘(○요일)이 아니어서 보내기·완료는 꺼져 있어요」가 떠요. 요일 단추를 오늘로 되돌리면 다시 돼요 (자세한 건 「다른 요일을 보면 보내기·완료가 꺼져요」 참고)'},
   /* ── v212에서 추가: 앱 전 기능 기준 확장 (각 항목 실코드 대조 완료) ── */
@@ -7511,8 +7508,8 @@ var HELP_QA=[
    a:'1. 업종에 따라 탭 구성이 달라요\n2. 학원·공공: 현황 · «회원»관리 · «출결»관리 · 차량/근태관리 · 스케줄 · 수납관리 · 세무관리 · «알림장» · 파트너 · 이용안내 · 설정\n3. 물류: 여기에 「거래명세서」가 더 있고, 스케줄은 「배송현황」, «출결»관리는 「근태관리」로 보여요\n4. 택배: 수납관리 · 세무관리 · «알림장» 탭이 아예 없어요\n5. 탭이 많으면 탭 줄의 토글 버튼으로 아이콘 격자 보기와 가로 스크롤 보기를 바꿀 수 있어요'},
   {role:'admin', keys:['현황','대시보드','통계','날씨','일기예보'], t:'현황(대시보드) 보는 법',
    a:'1. 관리자 → 「📊 현황」 탭\n2. 위 카드: 전체 «회원» · 오늘 «출석» · 차량별 오늘 인원 — 카드를 누르면 명단이 아래에 펼쳐져요\n3. 「오늘 «출석률»」 막대와 차량별 진행 막대로 한눈에 확인해요\n3-1. 물류·택배의 「오늘 납품완료(배송완료)」는 <b>그날 기사가 누른 완료 수</b>예요 — 아직 안 간 곳은 「미완료」로 세요 (v335)\n4. 「💰 정부 지원사업」 카드를 누르면 공고 목록이 열려요\n5. 「📑 서류·인증 도움」에는 자주 쓰는 정부 사이트 바로가기가 있어요\n6. 맨 위 날씨 줄은 <b>업체 주소</b> 기준 오늘 날씨예요(기상청 제공) — 누르면 며칠 날씨(단기예보 · 보통 4~5일)가 펼쳐져요. 설정의 「도착지 주소」를 「📍 검색」으로 넣어야 보이고, 비·눈 오는 날은 그 줄 안에 비·눈이 내려요. 기사는 로그인 뒤 출근 전(·퇴근 뒤) 첫 화면에 오늘 날씨 카드가 떠요 — 운행 중에는 안 보여요'},
-  {role:'admin', keys:['차량','호차','기사','배정','차량번호','차종'], t:'차량 등록·기사 배정',
-   a:'1. 관리자 → 차량관리 탭 → 「＋ 차량 추가」 (지울 땐 「🗑 현재 차량 삭제」)\n2. 위쪽 호차 단추로 차량을 바꿔 가며 관리해요 — 단추의 <b>( )</b> 안 숫자는 <b>아래 「배정된 «회원»」 수와 같아요</b> (v329). 등원·하원·요일별 가운데 <b>어느 쪽이든</b> 이 차량인 분을 세요 (전에는 등원 차량만 세어 아래 목록과 숫자가 달랐어요)\n3. 차량 카드에 기사명 · 연락처 · 차량번호 · 차종 · 출퇴근 거리(km/일) · 시급 · 식대 · 공제방식을 넣어요\n4. 차종·출퇴근 거리는 운행기록부에, 시급·식대·공제는 급여 계산에 쓰여요\n5. 기사 PIN 은 그 아래 「🔢 기사 로그인 (PIN)」 칸에서 정해요 — PIN 은 서버에만 보관돼서 화면에 값이 보이지 않아요 (「PIN 설정됨 ✓」로만 나와요)\n6. 아래 「배정된 «회원»」에서 이 차량이 도는 «회원»을 넣고 뺄 수 있어요\n7. <b>학원·공공은 등원·하원을 따로 배정해요</b> — 「추가」 위의 「넣을 때: 둘 다 / 등원만 / 하원만」을 고른 뒤 이름을 누르세요 (기본은 「둘 다」)\n8. 하원만 이 차량인 «회원»은 초록 <b>「하원」</b> 띠와 등원 차량 이름이 함께 보여요 — 「하원 해제」로 되돌려요\n9. 등원·하원이 둘 다 이 차량이면 「등원 해제」(하원은 이 차량에 남겨요) · 「전체 해제」를 고를 수 있어요\n9-1. <b>동승 도우미</b>(학원·공공) — 차량 카드 아래 「🧑‍🤝‍🧑 동승 도우미」에서 그 차에 함께 타는 <b>직원</b>을 고를 수 있어요. 한 차량에 한 명이고, PIN 이 있는 직원만 고를 수 있어요\n9-2. 고른 도우미는 <b>자기 직원 PIN</b> 으로 「🚐 기사 로그인」에 들어와 그 차량 운행 화면을 봐요 — 배정을 바꾸면 도우미 화면도 <b>바로</b> 따라가고, 떼면 그 자리에서 자료가 막혀요\n10. 배정은 <b>관리자만</b> 바꿔요 — 기사 화면에는 바꾸는 길이 없어요. 운행 중에 바꾸면 기사 화면에 바로 반영돼요\n11. 기사 PIN은 차량마다 달라야 해요 — 겹치면 서버가 알려 줘요\n12. <b>차량을 지울 때는 서버에서 먼저 정리해요</b> (v303) — 그 차량의 <b>기사 PIN·묶인 기기·동승 도우미 배정</b>을 서버에서 지운 뒤에 차량이 사라져요. 그래야 지운 차량의 기사가 그 PIN 으로 더는 로그인할 수 없어요\n12-1. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 알려 드려요 — 차량은 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요 (이용 기간이 끝난 업체도 막혀요)\n12-2. <b>연결된 것이 있으면 먼저 해제해 달라고 알려 드려요</b> (v304) — ① 이 차량에 배정된 «회원» 이 있으면 「배정된 «회원» N명의 차량을 먼저 바꿔 주세요」 ② 동승 도우미가 있으면 「동승 도우미 ○○ 배정을 먼저 해제해 주세요」. 전에는 말없이 비웠는데, 어디를 고쳐야 하는지 보이도록 바꿨어요\n12-3. <b>지나간 기록은 막지 않아요</b> — «출결»·수납·급여·차계부·운행기록은 그대로 남고 삭제를 막지 않아요\n12-4. <b>요일별로만 이 차를 쓰는 분은 막지 않고</b>, 지울 때 그 <b>요일별 칸만 비워</b> 기본으로 돌려요 (v326) — 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요\n13. 배정 목록에 <b>「📅 요일별」 띠</b>로 보이는 분은 그 차를 <b>그 요일에만</b> 타요 — 그 줄에는 해제 단추가 없어요 (요일별은 «회원» 수정 창에서만 고쳐요)'},
+  {role:'admin', keys:['차량','호차','기사','배정','차량번호','차종','기사휴대폰','기사번호','차량연락처'], t:'차량 등록·기사 배정',
+   a:'1. 관리자 → 차량관리 탭 → 「＋ 차량 추가」 (지울 땐 「🗑 현재 차량 삭제」)\n2. 위쪽 호차 단추로 차량을 바꿔 가며 관리해요 — 단추의 <b>( )</b> 안 숫자는 <b>아래 「배정된 «회원»」 수와 같아요</b> (v329). 등원·하원·요일별 가운데 <b>어느 쪽이든</b> 이 차량인 분을 세요 (전에는 등원 차량만 세어 아래 목록과 숫자가 달랐어요)\n3. 차량 카드에 기사명 · <b>기사 휴대폰</b> · 차량번호 · 차종 · 출퇴근 거리(km/일) · 시급 · 식대 · 공제방식을 넣어요\n3-1. <b>기사 휴대폰은 꼭 넣어 주세요</b> (77-G) — 보호자가 보는 위치 화면의 「📞 기사에게 전화」가 이 번호로 걸려요. 쓰는 차량(기사명·차량번호·배정 «회원»이 있는 차량)에 번호가 없거나 휴대폰 번호(010…)가 아니면 「저장」이 멈춰요. 번호가 없는 차량은 호차 단추에 ⚠ · 대시보드 위에 「기사 휴대폰 없는 차량」이 떠요\n4. 차종·출퇴근 거리는 운행기록부에, 시급·식대·공제는 급여 계산에 쓰여요\n5. 기사 PIN 은 그 아래 「🔢 기사 로그인 (PIN)」 칸에서 정해요 — PIN 은 서버에만 보관돼서 화면에 값이 보이지 않아요 (「PIN 설정됨 ✓」로만 나와요)\n6. 아래 「배정된 «회원»」에서 이 차량이 도는 «회원»을 넣고 뺄 수 있어요\n7. <b>학원·공공은 등원·하원을 따로 배정해요</b> — 「추가」 위의 「넣을 때: 둘 다 / 등원만 / 하원만」을 고른 뒤 이름을 누르세요 (기본은 「둘 다」)\n8. 하원만 이 차량인 «회원»은 초록 <b>「하원」</b> 띠와 등원 차량 이름이 함께 보여요 — 「하원 해제」로 되돌려요\n9. 등원·하원이 둘 다 이 차량이면 「등원 해제」(하원은 이 차량에 남겨요) · 「전체 해제」를 고를 수 있어요\n9-1. <b>동승 도우미</b>(학원·공공) — 차량 카드 아래 「🧑‍🤝‍🧑 동승 도우미」에서 그 차에 함께 타는 <b>직원</b>을 고를 수 있어요. 한 차량에 한 명이고, PIN 이 있는 직원만 고를 수 있어요\n9-2. 고른 도우미는 <b>자기 직원 PIN</b> 으로 「🚐 기사 로그인」에 들어와 그 차량 운행 화면을 봐요 — 배정을 바꾸면 도우미 화면도 <b>바로</b> 따라가고, 떼면 그 자리에서 자료가 막혀요\n10. 배정은 <b>관리자만</b> 바꿔요 — 기사 화면에는 바꾸는 길이 없어요. 운행 중에 바꾸면 기사 화면에 바로 반영돼요\n11. 기사 PIN은 차량마다 달라야 해요 — 겹치면 서버가 알려 줘요\n12. <b>차량을 지울 때는 서버에서 먼저 정리해요</b> (v303) — 그 차량의 <b>기사 PIN·묶인 기기·동승 도우미 배정</b>을 서버에서 지운 뒤에 차량이 사라져요. 그래야 지운 차량의 기사가 그 PIN 으로 더는 로그인할 수 없어요\n12-1. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 알려 드려요 — 차량은 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요 (이용 기간이 끝난 업체도 막혀요)\n12-2. <b>연결된 것이 있으면 먼저 해제해 달라고 알려 드려요</b> (v304) — ① 이 차량에 배정된 «회원» 이 있으면 「배정된 «회원» N명의 차량을 먼저 바꿔 주세요」 ② 동승 도우미가 있으면 「동승 도우미 ○○ 배정을 먼저 해제해 주세요」. 전에는 말없이 비웠는데, 어디를 고쳐야 하는지 보이도록 바꿨어요\n12-3. <b>지나간 기록은 막지 않아요</b> — «출결»·수납·급여·차계부·운행기록은 그대로 남고 삭제를 막지 않아요\n12-4. <b>요일별로만 이 차를 쓰는 분은 막지 않고</b>, 지울 때 그 <b>요일별 칸만 비워</b> 기본으로 돌려요 (v326) — 확인 창에 「요일별 설정 N곳도 함께 비워져요」라고 적혀 있어요\n13. 배정 목록에 <b>「📅 요일별」 띠</b>로 보이는 분은 그 차를 <b>그 요일에만</b> 타요 — 그 줄에는 해제 단추가 없어요 (요일별은 «회원» 수정 창에서만 고쳐요)'},
   /* v273 — 두 차량 칸. 학원·공공만 쓰는 기능이라 그 점을 먼저 적는다. */
   {role:'admin', keys:['하원알림','귀가','귀가알림','하원문자','귀가문자','하원알림보내기','차량하원','타는'], t:'하원(귀가) 알림 켜기·끄기',
    a:'1. 설정 탭 → 「사용자 정보」 → <b>「하원 알림 보내기」</b>를 켜 주세요 — <b>기본은 꺼져 있어요</b> (학원·공공만 보여요)\n2. 켜면 «출결» PIN 판·출석 전용 기기에서 <b>같은 날 두 번째 PIN</b> 을 누를 때 «학부모»에게 <b>귀가 알림톡</b>이 나가요 — <b>차량을 안 타는 «회원»</b>(그날 하원 차량이 없거나 오늘 하원을 뺀 분)만이에요\n2-1. <b>그날 차량을 타는 «회원»</b>은 PIN 을 눌러도 알림이 <b>안 가요</b> — 기사님이 운행 화면 아래 「🏠 귀가 출발 알림」을 누를 때 한 번에 가요 (85-A · 화면에 「🚐 차량 하원 — 귀가 알림은 기사님 출발 때 가요」가 떠요). 기사님이 출발 알림을 안 누르고 「하차 완료」만 누르면 <b>하차 알림</b>이 가요\n2-2. <b>둘 다 안 누르면 보호자가 소식을 못 받아요</b> — 그래서 대시보드 맨 위에 <b>「🚐 오늘 하차완료 안 된 «회원» N명」</b>이 떠요(하원이 시작된 차 · 하원 PIN 을 누른 «회원» 만). 펼쳐서 이름 옆 「🏠 하차완료」를 누르면 기사 단추와 똑같이 기록하고 하차 알림을 보내요 (85-B · 기사 화면에도 끝낼 때 확인 창·30분 뒤 빨간 띠가 있어요)\n3. <b>알림톡이 승인됐어요</b> (v321) — <b>알림톡으로 먼저</b> 가고, 알림톡이 안 되면 <b>문자로 다시</b> 보내요. 둘 다 안 되면 하원 시각은 그대로 기록되고 알림만 안 가요 (알림톡이 문자보다 건당 요금이 싸요)\n4. 출석하고 <b>30분</b>은 지나야 하원으로 쳐요 (실수로 두 번 누른 것이 하원이 되지 않게요)\n5. 기사 「하차 완료」와 <b>겹치면 하루 한 번</b>만 나가요 — 먼저 간 쪽이 그날의 알림이에요\n5-1. <b>이 설정을 꺼 두셨으면 하차 알림은 그대로 나가요</b> (v328) — 귀가 알림이 <b>실제로 나간 날</b>에만 하차 알림을 생략해요. (v327 까지는 PIN 을 누른 것만 보고 생략해서, 이 설정을 끈 업체에서는 <b>보호자가 아무 소식도 못 받았어요</b> — 고쳤어요)\n5-2. <b>🚶 혼자 하차</b>인 분과 <b>그날 다른 곳에 하차</b>하는 분은 귀가 알림이 갔어도 <b>하차 알림을 또</b> 보내요 (마중이 없을 수 있으니까요)\n6. 꺼 두면 <b>하원 시각은 그대로 기록</b>되고 알림톡·문자만 안 나가요 («출결» 화면·엑셀에서 보실 수 있어요)\n7. 받는 번호는 출석 알림과 같아요 — «회원» 등록 화면의 연락처·비상연락처, <b>명부에 있는 번호만</b>으로 나가요'},
@@ -8133,7 +8130,7 @@ function initApp(){
   const btns=document.getElementById('header-btns');
   if(currentMode==='driver'){
     btns.innerHTML=`<button class="hbtn active" id="tab-drive" onclick="switchTab('drive')">🚐 운행</button>
-      <button class="hbtn" id="tab-member" onclick="switchTab('member')">👥 ${T('회원')}</button>
+      <button class="hbtn" id="tab-member" onclick="switchTab('member')">👥 ${T('회원')}</button>${LIVE_APP_ON&&!(typeof isDemoMode==='function'&&isDemoMode())?'\n      <button class="hbtn" id="tab-drvset" onclick="openDrvSet()" aria-label="설정">⚙</button>':''}
       <button class="logout-btn" onclick="logoutAsk()">나가기</button>`;
   } else {
     btns.innerHTML=`<button class="hbtn admin-active" id="tab-drive" onclick="switchTab('drive')">🚐 운행</button>
@@ -9206,6 +9203,7 @@ function renderDrive(){
             : (_drop ? clsSt.filter(function(s){ return isDropoffDoneToday(s.id); }).length : 0);
   var _sum1 = _logiDrive ? [_doneN, '완료'] : (_drop ? [activeSt.length, '하차 예정'] : [activeSt.length, '탑승 예정']);
   var _sum2 = _logiDrive ? [activeSt.length, '미완료'] : (_drop ? [_doneN, '하차 완료'] : [clsSt.length-activeSt.length, '태움·뺌']);
+  if(currentMode==='driver') html+=liveHeadHtml();      /* ★ 77-C · 77-G2: 「📍 위치 공유 중」 한 줄 — 운행 화면 **맨 위**(단추 아님 · 꺼진 채면 빈 글) */
   if(currentMode==='driver') html+=wxDrvCardHtml();   /* ★ 86-C2: 운행 전(출근 전·퇴근 뒤)에만 날씨 카드 · 운행 중엔 빈 글 */
   html+=dropPendBandHtml(car?String(car.id):'');   /* ★ 85-B: 하차완료 잊음 띠(하원 · 오늘 · 30분 뒤) */
   /* ── v255: 기사 화면 출퇴근 ──────────────────────────────────────────────
@@ -9232,7 +9230,6 @@ function renderDrive(){
       html+=driverPunchBarHtml();
     }
   }
-  if(currentMode==='driver') html+=liveHeadHtml();      /* ★ 77-C: 「📍 위치 공유 중」 한 줄(단추 아님 · 꺼진 채면 빈 글) */
   if(currentMode==='driver'){
     html+=`<div style="padding:8px 16px 0;"><button onclick="openDriverCarlog()" style="width:100%;padding:12px;background:#0E7090;color:white;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;">⛽ 차계부 (주유·정비 기록)${carlogBadgeHtml(currentCarId)}</button></div>`;
   }
@@ -9260,6 +9257,8 @@ function renderDrive(){
   </div>`;
 
   if(vs(car.driver)) html+=`<div class="info-box">🚐 ${escapeMasterHtml(car.name)} · 기사: ${escapeMasterHtml(car.driver)}${car.licenseVerified?' <span style="background:#ECFDF3;color:#027A48;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;">✓ 면허확인</span>':''}${car.phone?' · 📞 '+car.phone:''}</div>`;
+  /* ★ 77-G: 관리자 화면 — 이 차량 기사 휴대폰이 없으면 한 줄(기사 화면에는 안 띄운다) */
+  if(currentMode!=='driver' && carPhoneMissing(car)) html+='<div class="info-box" style="background:#FFFAEB;border-color:#FEC84B;color:#B54708;">⚠ '+escapeMasterHtml(car.name)+' 기사 휴대폰 없음 — 관리 → 차량관리에서 넣어 주세요(위치 화면 📞 로 연결돼요)</div>';
 
   if(activeSt.length>0){
     html+=`<div class="route-preview"><div class="route-header">📍 ${_logiDrive?'납품 순서':(_drop?'하차 순서':'픽업 순서')} ${optimizedOrder?'<span style="color:var(--success)">✅ 최적화됨</span>':''}${Object.keys(etaMap||{}).length?'':'<span style="font-size:11px;font-weight:600;color:#98A2B3;margin-left:6px;">도착 예정 정보 없음</span>'}</div>`;
@@ -9743,9 +9742,31 @@ function etaRecalc(){
    ★ 로그아웃 짝: `watchPosition` id · Wake Lock · `visibilitychange` 리스너 · 2시간 타이머 · `_live` 전역 —
      모두 `stopLive()` 가 거둔다 · 부르는 곳은 `csQueueReset()`(로그아웃·도우미 차량 바뀜) 외 넷.
      기기 저장 칸 **0** · 좌표는 기록(console)에 안 남긴다. */
-var LIVE_APP_ON = false;
-var LIVE_PUSH_MS = 10000, LIVE_STILL_M = 20, LIVE_FORCE_MS = 60000;
-var LIVE_CONSENT_MSG = '운행하는 동안 이 차의 위치가 '+'보호자(거래처·받는 분)에게 보입니다.\n운행이 끝나면 지워지고 남지 않습니다.\n\n위치 공유에 동의할까요?';
+/* ★★ 77-G: 깃발이 **기관 목록**이 되었다 — 서버 `lib/live-core.js LIVE_ORGS` 와 **같은 값**(묶음이 맞댄다).
+   목록에 있는 기관(지금 로그인한 업체 = `getFbOrgId()`)만 켜진다 · `'*'` = 전체.
+   `LIVE_APP_ON` 은 **읽으면 지금 업체가 켜졌는가**를 돌려준다(종전 코드·묶음이 그대로 읽는다) ·
+   묶음이 `LIVE_APP_ON = true/false` 로 쓰면 목록을 `['*']`/`[]` 로 바꾼다(시험용 흉내). */
+var LIVE_APP_ORGS = ['_test'];
+function liveAppOn(){
+  if(LIVE_APP_ORGS.indexOf('*')>=0) return true;
+  var o=''; try{ o=String(getFbOrgId()||''); }catch(e){}
+  return !!o && LIVE_APP_ORGS.indexOf(o)>=0;
+}
+Object.defineProperty(globalThis, 'LIVE_APP_ON', { configurable:true,
+  get: function(){ return liveAppOn(); },
+  set: function(v){ LIVE_APP_ORGS = v ? ['*'] : []; } });
+/* ★ 77-G2(사장님 12-04): 움직일 때 **5초** · 20m 안에 멈춰 있으면 **30초**에 한 번 — 안드로이드 `PUSH_MS`·`FORCE_MS` 와 같은 셈 ·
+   서버 `lib/live-core.js PUSH_EVERY`·`PUSH_STILL_MS` 와 같은 값(묶음이 맞댄다) */
+var LIVE_PUSH_MS = 5000, LIVE_STILL_M = 20, LIVE_FORCE_MS = 30000;
+/* ★ 77-G: 동의 문구 — 위치정보법 제18·19조가 고지를 요구하는 것(목적·제공받는 자·보유·확인자료·철회)을 담았다 ·
+   안드로이드 공개 창(`android … disclosure_body`)과 **같은 뜻**이다(묶음이 맞댄다) */
+var LIVE_CONSENT_MSG = '[위치 공유 동의]\n'
+  + '· 목적: 운행 중 이 차의 위치와 도착 예정을 보호자(거래처·받는 분)에게 보여 드려요\n'
+  + '· 제공받는 분: 그날 이 차를 타는(받는) 분의 보호자·거래처·받는 분 — 알림톡 링크를 받은 분만\n'
+  + '· 보유: 운행 중 마지막 위치 1건만 · 운행이 끝나면(퇴근·모든 곳 완료·2시간) 바로 지워요 · 위치 기록(이력)은 남기지 않아요\n'
+  + '· 제공 사실(언제·누구에게·목적)은 법에 따라 위치 없이 6개월 보관해요 · 제공될 때마다 이 화면 위에 알려 드려요\n'
+  + '· 운행 중 언제든 「잠시 멈춤」할 수 있어요(⚙ 설정 · 앱은 알림줄) · 동의는 언제든 거둘 수 있어요(⚙ 설정 → 위치 동의 철회)\n'
+  + '· 위치정보 관리책임자: 문준식 · 010-3660-3911\n\n위치 공유에 동의할까요?';
 var _live = null;   /* { org, carId, leg, key, runId, expiresAt, startedAt, watch, wake, timer, last:{lat,lon,t}, onVis } */
 function liveLeg(){ var b=getBizType(); if(b==='logistics'||b==='delivery') return 'depart'; return isDropLeg() ? 'drop' : 'pick'; }
 function liveCan(){
@@ -9761,6 +9782,8 @@ function liveNative(){ try{ return !!(window.CosroadNative && typeof window.Cosr
 /* 앱이 알려 오는 끝 — 'denied'(공개 창·권한 거절) · 'stopped'(앱이 스스로 끝냄: 2시간·권한 회수·새로고침) · 'server'(서버가 거절) */
 window.__cosNativeEvent = function(ev){
   var L = _live; if(!L || !L.native) return;
+  /* ★ 77-G2: 알림줄 「잠시 멈춤 / 다시 켜기」 — 앱이 서버에 알린 뒤 웹에 상태만 전한다(끝이 아니다) */
+  if(ev==='paused' || ev==='resumed'){ L.paused = (ev==='paused'); liveHeadSync(); drvSetSync(); return; }
   stopLive(ev==='server' ? 'server' : 'native');
 };
 async function liveApi(body, auth){
@@ -9798,6 +9821,8 @@ async function liveStart(leg){
   }
   var left = (L.expiresAt ? L.expiresAt - Date.now() : 2*3600*1000);
   L.timer = setTimeout(function(){ if(_live===L) stopLive('time'); }, Math.max(1000, left));
+  setTimeout(function(){ liveProvided(L); }, 5000);                     /* ★ 77-G: 제공 알림 */
+  L.provTimer = setInterval(function(){ liveProvided(L); }, 60000);
   try{ renderDrive(); }catch(e){}
   return true;
 }
@@ -9811,6 +9836,7 @@ function liveDistM(a, b){
 }
 function livePos(pos){
   var L = _live; if(!L || !pos || !pos.coords) return;
+  if(L.paused) return;                                   /* ★ 77-G2: 잠시 멈춤 — 모으지도 보내지도 않는다 */
   var now = Date.now(), c = { lat: pos.coords.latitude, lon: pos.coords.longitude };
   if(L.last){
     if(now - L.last.t < LIVE_PUSH_MS) return;
@@ -9831,16 +9857,101 @@ function stopLive(why){
   if(L.native){ try{ window.CosroadNative.stopLive(); }catch(e){} }   /* ★ 77-E: 앱 서비스 멈춤 · 열쇠 지움 */
   try{ if(L.watch!=null && navigator.geolocation) navigator.geolocation.clearWatch(L.watch); }catch(e){}
   try{ if(L.timer) clearTimeout(L.timer); }catch(e){}
+  try{ if(L.provTimer) clearInterval(L.provTimer); }catch(e){}   /* ★ 77-G */
   try{ if(L.wake) L.wake.release(); }catch(e){}
   try{ if(L.onVis) document.removeEventListener('visibilitychange', L.onVis); }catch(e){}
   if(why!=='server') liveApi({ action:'stop', org: L.org, carId: L.carId, key: L.key }, false);
   if(why!=='logout'){ try{ if(currentMode==='driver') renderDrive(); }catch(e){} }
 }
+/* ══ ★★ 77-G2(사장님 12-06 18:37 판단 4·5): 기사 ⚙ 설정 — 위치 **잠시 멈춤 / 다시 켜기**(위치정보법 제24조② 일시 중지) ·
+   **위치 동의 철회 / 다시 동의**(제24조① · 기록은 서버 `liveConsentLog`) — 운행 화면에 단추를 더하지 않는다(사장님 원칙) ·
+   ⚙ 는 **위치가 켜진 업체**의 기사·도우미 머리줄에만(다른 업체는 머리줄 바이트 그대로) · 안드로이드는 알림줄 단추로도 멈춘다.
+   ★ 로그아웃 짝: 창(`drv-set-modal`)은 닫으면 지운다 · `_drvSet` 메모리 한 칸(받은 동의 상태) — 로그아웃은 화면을 새로 받는다 · 기기 칸 0 · 타이머 0 */
+var _drvSet = { consent: null, busy: false };
+function openDrvSet(){
+  var old=document.getElementById('drv-set-modal'); if(old) old.remove();
+  var w=document.createElement('div'); w.id='drv-set-modal';
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto;';
+  w.innerHTML='<div style="margin:auto;background:#fff;border-radius:16px;padding:20px 18px;width:100%;max-width:340px;box-shadow:0 8px 32px rgba(0,0,0,0.2);"><div id="drv-set-body"></div>'
+    +'<button onclick="closeDrvSet()" style="margin-top:14px;width:100%;padding:12px;background:#F2F4F7;color:#475467;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">닫기</button></div>';
+  w.addEventListener('click', function(e){ if(e.target===w) closeDrvSet(); });
+  document.body.appendChild(w);
+  drvSetSync();
+  liveApi({ action:'consent', op:'get' }, true).then(function(r){ if(r.body && r.body.ok) _drvSet.consent = !!r.body.consent; drvSetSync(); });
+}
+function closeDrvSet(){ var w=document.getElementById('drv-set-modal'); if(w) w.remove(); }
+function drvSetSync(){
+  var b=document.getElementById('drv-set-body'); if(!b) return;
+  var L=_live, btn=function(label, fn, bg, fg){ return '<button onclick="'+fn+'" '+(_drvSet.busy?'disabled ':'')+'style="width:100%;margin-top:8px;padding:12px;background:'+bg+';color:'+fg+';border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">'+label+'</button>'; };
+  var h='<div style="font-size:16px;font-weight:800;color:#101828;margin-bottom:10px;">⚙ 설정 — 📍 위치 공유</div>';
+  h+='<div style="font-size:13px;color:#344054;line-height:1.6;">'
+    +(L ? (L.paused ? '지금: <b style="color:#B54708;">⏸ 잠시 멈춤</b> — 보호자 화면에 위치가 안 보여요' : '지금: <b style="color:#067647;">📍 위치 공유 중</b>')
+        : '지금: 운행 중이 아니에요 — 위치를 보내지 않아요')+'</div>';
+  if(L) h+= L.paused ? btn('▶ 위치 다시 켜기','livePause(false)','#12B76A','#fff') : btn('⏸ 위치 잠시 멈춤','livePause(true)','#F79009','#fff');
+  var c=_drvSet.consent;
+  h+='<div style="margin-top:14px;padding-top:12px;border-top:1px solid #EAECF0;font-size:13px;color:#344054;line-height:1.6;">위치 공유 동의: '
+    +(c===null ? '확인하는 중…' : (c ? '<b>동의함</b>' : '<b style="color:#B42318;">철회함</b> — 출발 알림은 위치 없이 가요'))+'</div>';
+  if(c===true) h+=btn('위치 동의 철회','liveConsentOp(\'revoke\')','#FEF3F2','#B42318');
+  if(c===false) h+=btn('위치 공유에 다시 동의','liveConsentOp(\'grant\')','#ECFDF3','#067647');
+  h+='<div style="margin-top:12px;font-size:11.5px;color:#667085;line-height:1.6;">잠시 멈춤·철회는 언제든 할 수 있어요(위치정보법 제24조) · 위치정보 관리책임자 문준식 · 010-3660-3911</div>';
+  b.innerHTML=h;
+}
+/* 잠시 멈춤 / 다시 켜기 — 서버가 먼저(좌표를 지우고 보기를 `paused` 로) → 기기(웹은 위치 보기 끄기 · 앱은 다리) */
+async function livePause(on){
+  var L=_live; if(!L || _drvSet.busy) return;
+  _drvSet.busy=true; drvSetSync();
+  var r=await liveApi({ action:'pause', org:L.org, carId:L.carId, key:L.key, paused:!!on }, false);
+  _drvSet.busy=false;
+  if(_live!==L){ drvSetSync(); return; }
+  if(!r.body || !r.body.ok){ showToast('잠시 뒤 다시 눌러 주세요'); drvSetSync(); return; }
+  L.paused=!!on;
+  if(L.native){ try{ if(window.CosroadNative.pauseLive) window.CosroadNative.pauseLive(!!on); }catch(e){} }
+  else if(on){ try{ if(L.watch!=null && navigator.geolocation) navigator.geolocation.clearWatch(L.watch); }catch(e){} L.watch=null; L.last=null; }
+  else { try{ L.watch = navigator.geolocation.watchPosition(livePos, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:20000 }); }catch(e){} }
+  showToast(on ? '⏸ 위치 공유를 잠시 멈췄어요' : '▶ 위치 공유를 다시 켰어요');
+  liveHeadSync(); drvSetSync();
+}
+/* 동의 철회 / 다시 동의 — 서버가 기록 · 철회면 지금 운행도 닫힌다(좌표 지움) */
+async function liveConsentOp(op){
+  if(_drvSet.busy) return;
+  if(op==='revoke' && !confirm('위치 공유 동의를 거둘까요?\n\n· 지금 운행 중이면 위치 공유가 바로 끝나요\n· 앞으로 출발 알림은 위치 없이 가요\n· 언제든 다시 동의할 수 있어요')) return;
+  if(op==='grant' && !confirm(LIVE_CONSENT_MSG)) return;
+  _drvSet.busy=true; drvSetSync();
+  var r=await liveApi({ action:'consent', op:op }, true);
+  _drvSet.busy=false;
+  if(!r.body || !r.body.ok){ showToast('잠시 뒤 다시 눌러 주세요'); drvSetSync(); return; }
+  _drvSet.consent=!!r.body.consent;
+  if(op==='revoke' && _live) stopLive('server');          /* 서버가 이미 닫았다 — 기기만 거둔다 */
+  showToast(op==='revoke' ? '위치 공유 동의를 거뒀어요' : '위치 공유에 동의했어요');
+  drvSetSync();
+}
+function liveHeadSync(){ var e=document.getElementById('live-head'); if(!e) return; var t=document.createElement('div'); t.innerHTML=liveHeadHtml(); var n=t.firstChild; if(n) e.replaceWith(n); else e.remove(); }
 function liveHeadHtml(){
   if(!_live) return '';
   var d = new Date(_live.startedAt);
-  return '<div style="margin:8px 16px 0;padding:8px 12px;background:#ECFDF3;border:1px solid #ABEFC6;border-radius:12px;font-size:12.5px;font-weight:700;color:#067647;">📍 위치 공유 중 · '
-       + String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0') + '</div>';
+  /* ★ 77-G2: 잠시 멈춤이면 그 글 — 단추 아님(다시 켜기는 ⚙ 설정 · 앱은 알림줄) */
+  if(_live.paused) return '<div id="live-head" style="margin:8px 16px 0;padding:8px 12px;background:#FFFAEB;border:1px solid #FEC84B;border-radius:12px;font-size:12.5px;font-weight:700;color:#B54708;">⏸ 위치 공유 잠시 멈춤 — 보호자 화면에 위치가 안 보여요<div style="font-size:11.5px;font-weight:600;margin-top:3px;">다시 켜기: ⚙ 설정'+(_live.native?' 또는 알림줄':'')+'</div></div>';
+  return '<div id="live-head" style="margin:8px 16px 0;padding:8px 12px;background:#ECFDF3;border:1px solid #ABEFC6;border-radius:12px;font-size:12.5px;font-weight:700;color:#067647;">📍 위치 공유 중 · '
+       + String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')
+       + '<div id="live-prov" style="font-size:11.5px;font-weight:600;color:#067647;margin-top:3px;">'+liveProvText()+'</div></div>';
+}
+/* ★★ 77-G: 위치 제공 알림(위치정보법 제19조③ — 제공받는 자·제공일시·제공목적) — 운행 중 머리줄 한 칸에 보여 준다.
+   서버 `api/live provided`(그 차량 · 오늘 · 좌표 0)를 시작 직후와 60초마다 읽는다 · 이름은 내 명단으로 붙인다 · 새 단추 0.
+   ★ 로그아웃 짝: 타이머(`_live.provTimer`)는 `stopLive()` 가 거둔다. */
+function liveProvText(){
+  var L=_live; if(!L || !L.prov) return '보호자에게 보이는 중 — 제공 내역은 곧 여기 보여요';
+  var it=L.prov.items||[];
+  if(!it.length) return '아직 위치를 받은 분이 없어요';
+  var nm=function(id){ var m=(members||[]).find(function(x){ return String(x.id)===String(id); }); return m ? vs(m.name) : ''; };
+  var last=it[0];
+  return '보호자 '+fmtNum(L.prov.count)+'건에 위치 제공 · 최근 '+escapeMasterHtml(last.hm)+' '+escapeMasterHtml(nm(last.memberId))+' 보호자('+escapeMasterHtml((last.rcv||[]).join('·'))+') · '+escapeMasterHtml(last.purpose||'');
+}
+async function liveProvided(L){
+  if(!L || _live!==L) return;
+  var r=await liveApi({ action:'provided' }, true);
+  if(_live!==L || !r.body || !r.body.ok) return;
+  L.prov={ count:Number(r.body.count)||0, items:Array.isArray(r.body.items)?r.body.items:[] };
+  var e=document.getElementById('live-prov'); if(e) e.textContent=liveProvText();
 }
 
 /* 77-D 에서 켜질 자리 — 지금은 **단추가 꺼져 있어 불릴 일이 없다**.
@@ -9882,6 +9993,8 @@ function sendDepartNotify(_okd){
     var line = '보냄 '+fmtNum(sum.sent)+' · 이미 받음 '+fmtNum(sum.already)+' · 번호 없음 '+fmtNum(sum.nophone)+' · 실패 '+fmtNum(sum.failed);
     /* ★ 77-D2: 위치가 꺼져 있으면 이 함수에 오지 않는다 — 여기서 「위치 없이」는 기사 동의 없음 등 그때의 까닭이다 */
     var note = (LIVE_APP_ON && sum.sent > sum.live) ? '\n(위치를 붙이지 못한 분에게는 위치 없이 보냈어요)' : '';   /* ★ 85-A: 위치가 꺼져 있으면 늘 위치 없는 판이라 안 적는다 */
+    /* ★ 77-G: 제공 알림(제19조③) — 위치 링크가 나간 수 · 목적 */
+    if(sum.live > 0) note += '\n📍 보호자 '+fmtNum(sum.live)+'명에게 이 차 위치를 보여 드려요 (목적: 출발·도착 안내 · 운행이 끝나면 꺼져요)';
     alert('📩 출발 알림\n'+line+note+(err ? '\n⚠ '+err : ''));
     try{ closeModal('share-modal'); }catch(e){}
   })();
@@ -10786,6 +10899,11 @@ function renderDashboard(){
   }).join('');
   /* 계정 안내 — 비밀번호 변경 (코스로드7 · 2026-09-29 인증 제거로 확인 메일 줄은 뺐다) */
   var _acctBox = '';
+  /* ★ 77-G: 할 일 — 기사 휴대폰 없는 차량(쓰는 차량만) · 없으면 빈 글(화면 바이트 그대로) */
+  var _carPhoneTodo = '';
+  try{ var _npc = cars.filter(function(c){ return carPhoneMissing(c); });
+    if(_npc.length) _carPhoneTodo = '<div onclick="currentAdminTab=\'cars\';switchTab(\'admin\');" style="margin:0 16px 10px;padding:9px 12px;background:#FFFAEB;border:1px solid #FEC84B;border-radius:10px;font-size:12.5px;font-weight:700;color:#B54708;cursor:pointer;">⚠ 기사 휴대폰 없는 차량 '+fmtNum(_npc.length)+'대 ('+_npc.map(function(c){ return escapeMasterHtml(c.name); }).join(' · ')+') — 차량관리에서 넣어 주세요 ↗</div>';
+  }catch(e){}
   try{
     var _cu = window._auth && window._auth.currentUser;
     if(_cu && _cu.email){
@@ -10794,7 +10912,7 @@ function renderDashboard(){
     }
   }catch(e){}
   return `
-  ${_acctBox}${dropPendDashHtml()}${wxDashHtml()}
+  ${_acctBox}${_carPhoneTodo}${dropPendDashHtml()}${wxDashHtml()}
   <div class="stat-grid">
     <div class="stat-card" onclick="showDashDetail('all')" style="cursor:pointer;"><div class="stat-num">${total}</div><div class="stat-label">전체 ${T('회원')}</div><div class="stat-sub">${_subInfo}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
     <div class="stat-card" onclick="showDashDetail('today')" style="cursor:pointer;"><div class="stat-num">${todayOn.length}</div><div class="stat-label">오늘(${currentDay}) ${_onWord}</div><div class="stat-sub">${_offWord} ${todayAll.length-todayOn.length}${_unit}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
@@ -13457,13 +13575,12 @@ async function driverPunch(which, _pendOk){
     var u = window._auth && window._auth.currentUser;
     if(!u){ say('로그인이 풀렸어요. 다시 로그인해 주세요.','#B42318'); return; }
     var tok = await u.getIdToken();
-    var loc = await driverGetLoc();          /* 거부해도 그냥 간다 — 「위치 없음」으로 남는다 */
     var r = await fetch('https://cosroad.vercel.app/api/driver-auth', {
       method:'POST',
       headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+tok },
       /* ★ v322(78-A2): 출퇴근은 **막지 않는다** — 기기 번호는 기록용일 뿐이고(묶기를 안 본다)
          저장이 안 되는 기기에서도 출근·퇴근은 찍혀야 한다 → 없으면 **빈 값**으로 보낸다. */
-      body: JSON.stringify({ action:which, deviceId:(driverDeviceId()||''), loc:loc })
+      body: JSON.stringify({ action:which, deviceId:(driverDeviceId()||'') })   /* ★ 77-G: 출퇴근에 좌표 0 */
     });
     var j = await r.json();
     if(!j || !j.ok){
@@ -21290,6 +21407,13 @@ function saveCarsAndMembers(){
   /* v255: 기사 PIN 중복 검사를 여기서 없앴다 — 이 화면에 PIN 칸이 더 이상 없다.
      기사끼리 겹치는지는 서버가 본다(api setDriverPin → 409),
      회원·직원과 겹치는지는 PIN 을 정할 때(setDriverPinAsk) 본다. */
+  /* ★★ 77-G: 쓰는 차량은 기사 휴대폰이 **필수** — 없거나 휴대폰 꼴이 아니면 저장을 멈추고 그 차량 칸에 초점 */
+  var _np = cars.findIndex(function(c){ return carPhoneMissing(c); });
+  if(_np>=0){
+    alert(CAR_PHONE_MSG+'\n('+vs(cars[_np].name)+')');
+    try{ currentCarTab=_np; renderAdminTab('cars'); setTimeout(function(){ var e=document.getElementById('car-phone-'+_np); if(e) e.focus(); }, 50); }catch(e){}
+    return;
+  }
   flushDriverPay();          /* 시급·식대·공제·출퇴근거리를 driverPay 로 올린다 */
   cars.forEach(cleanRecStr);   /* ★ 81-A: 사람이 「저장」할 때만 — "undefined"·"null" 글자 칸은 빈 값으로 */
   saveCars(cars); saveMembers();
@@ -21687,17 +21811,13 @@ function driverPinCardHtml(car){
     h += '<div style="font-size:11px;color:#98A2B3;">아직 로그인 기록이 없어요.</div>';
   } else {
     ls.forEach(function(g){
-      var hasLoc = (g.lat!==null && g.lat!==undefined && g.lng!==null && g.lng!==undefined);
       h += '<div style="font-size:11px;color:#475467;line-height:1.9;">'
         + (g.ok?'✅':'❌')+' '+escapeMasterHtml(g.atKst||fmtDrvAt(g.at))
         /* ★★ v322(78-A2): 그 로그인이 **어느 기기**였나 — 4자리.
            줄마다 **다른 4자리**가 보이면 그 브라우저가 기기 번호를 저장하지 못하는 것이다(78-A). */
         + (g.dev?(' · 기기 <b>'+escapeMasterHtml(g.dev)+'</b>'):'')
         + ' · '+escapeMasterHtml(drvWhyText(g.why, g.ok))
-        + ' · '+(hasLoc
-            ? ('<a href="https://map.kakao.com/link/map/기사 위치,'+Number(g.lat)+','+Number(g.lng)+'" target="_blank" rel="noopener" style="color:#1A6BFF;font-weight:700;text-decoration:none;">📍 위치 보기</a>'
-               +(g.acc?(' <span style="color:#98A2B3;">±'+Number(g.acc)+'m</span>'):''))
-            : '<span style="color:#98A2B3;">위치 없음</span>')
+        /* ★ 77-G: 「📍 위치 보기」 칸을 지웠다 — 로그인 기록에 좌표를 안 남긴다 */
         + '</div>';
     });
   }
@@ -22052,7 +22172,8 @@ function renderCars(){
        (v273 하원 차량부터 있던 불일치이고, 79-C 가 합집합으로 넓혀 차이가 더 커졌다). */
     var cnt=members.filter(function(m){return inCarEitherLeg(m, c.id);}).length;
     var isActive=idx===currentCarTab;
-    html+='<button onclick="setCarTab('+idx+')" style="flex-shrink:0;padding:8px 16px;font-size:12px;font-weight:700;border:none;cursor:pointer;white-space:nowrap;border-radius:20px;margin:6px 4px;background:'+(isActive?'#ABEFC6':'#F2F4F7')+';color:'+(isActive?'#067647':'#475467')+';">'+escapeMasterHtml(c.name)+carlogBadgeHtml(c.id)+' <span style="font-size:10px;">('+cnt+')</span></button>';
+    var _warn=carPhoneMissing(c)?' ⚠':'';   /* ★ 77-G: 기사 휴대폰 없음 */
+    html+='<button onclick="setCarTab('+idx+')" style="flex-shrink:0;padding:8px 16px;font-size:12px;font-weight:700;border:none;cursor:pointer;white-space:nowrap;border-radius:20px;margin:6px 4px;background:'+(isActive?'#ABEFC6':'#F2F4F7')+';color:'+(isActive?'#067647':'#475467')+';">'+escapeMasterHtml(c.name)+carlogBadgeHtml(c.id)+' <span style="font-size:10px;">('+cnt+')</span>'+_warn+'</button>';
   });
   html+='</div>';
   html+='</div>';
@@ -22068,9 +22189,10 @@ function renderCars(){
   html+=drvMigrateCardHtml();
   html+='<div class="status-card" style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;"><div class="status-card-title">🚐 '+escapeMasterHtml(car.name)+' 정보'+carlogBadgeHtml(car.id)+'</div>'
     +'<button onclick="carlogSelCar=\''+car.id+'\';openCarlog();" style="font-size:11px;color:#0E7090;background:#E0F2FE;border:1px solid #B9E6FE;border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:700;">📒 차계부</button></div>';
+  if(carPhoneMissing(car)) html+='<div style="font-size:11.5px;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:6px 10px;margin:6px 0;">⚠ 기사 휴대폰 없음 — 위치 화면 📞 로 연결되는 번호예요. 아래 칸에 넣고 「저장」해 주세요</div>';   /* ★ 77-G */
   html+='<div style="display:flex;gap:6px;flex-wrap:wrap;">';
   html+='<input class="setting-input" style="flex:1;min-width:80px;" placeholder="기사명" value="'+escapeMasterHtml(car.driver)+'" oninput="cars['+i+'].driver=this.value"/>';
-  html+='<input class="setting-input" style="flex:1;min-width:100px;" placeholder="연락처" value="'+escapeMasterHtml(fmtPhone(car.phone))+'" oninput="cars['+i+'].phone=this.value" type="tel" data-phone="1"/>';
+  html+='<input class="setting-input" id="car-phone-'+i+'" title="기사 휴대폰" aria-label="기사 휴대폰" style="flex:1;min-width:100px;'+(carPhoneMissing(car)?'border-color:#F79009;':'')+'" placeholder="기사 휴대폰 010-0000-0000" value="'+escapeMasterHtml(fmtPhone(car.phone))+'" oninput="cars['+i+'].phone=this.value" type="tel" data-phone="1"/>';   /* ★ 77-G: 「연락처」→「기사 휴대폰」 */
   html+='<input class="setting-input" style="flex:1;min-width:90px;" placeholder="차량번호" value="'+escapeMasterHtml(car.plate)+'" oninput="cars['+i+'].plate=this.value"/>';
   /* v309: 차종 보기도 업종에 맞게 (학원·공공은 승합차 · 물류·택배는 화물차) — 한 벌 `bizPlaceholders` */
   html+='<input class="setting-input" style="flex:1;min-width:90px;" placeholder="'+escapeMasterHtml(bizPlaceholders().car)+'" value="'+escapeMasterHtml(car.model||'')+'" oninput="cars['+i+'].model=this.value"/>';
@@ -24509,7 +24631,8 @@ function showAddrResults(results, targetInput, targetResult, addrOnly){
     'cert-modal', 'cert-preview', 'enroll-modal', 'payreport-modal',
     'carlog-modal', 'dcarlog-modal', 'bc-modal',
     'signup-modal', 'pwr-modal', 'pwchg-modal', 'wd-modal', 'mcp-modal',
-    'install-guide-modal', 'helper-modal', 'drop-pend-modal', 'att-time-modal'
+    'install-guide-modal', 'helper-modal', 'drop-pend-modal', 'att-time-modal',
+    'drv-set-modal'   /* ★ 77-G2: 기사 ⚙ 설정(위치 잠시 멈춤·동의 철회) */
   ];
   /* 일부러 뺀 것 — **닫는 단추가 없는 막음 화면**이다. 여기에 뒤로가기를 걸면
      「눌렀는데 아무 일도 안 남」이 되어 오히려 앱에서 못 빠져나간다. */

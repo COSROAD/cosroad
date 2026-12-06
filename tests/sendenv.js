@@ -217,7 +217,8 @@ function makeHandler(src, S) {
   const LV_IMP = /^import \* as LV from '\.\.\/lib\/live-core\.js';$/m;
   if (LV_IMP.test(src)) {
     let lvRaw = read('lib/live-core.js');
-    if (S.liveOn) lvRaw = lvRaw.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;');
+    /* ★ 77-G: 깃발이 기관 목록이 되었다 — 켠 판 = 전체(`['*']`) · 끈 판 = 저장소 그대로(`['_test']` · 시험 기관은 다른 이름이라 꺼짐) */
+    if (S.liveOn) lvRaw = lvRaw.replace("export const LIVE_ORGS = ['_test'];", "export const LIVE_ORGS = ['*'];").replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;');
     const lvNames = [];
     lvRaw.replace(/^export (?:async )?function ([A-Za-z0-9_]+)/mg, (m, n) => { lvNames.push(n); return m; });
     lvRaw.replace(/^export const ([A-Za-z0-9_]+)/mg, (m, n) => { lvNames.push(n); return m; });

@@ -128,7 +128,8 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
     ck('★ [' + biz + ' · ' + leg + '] 위치 꺼짐 → 403 live_off · 발송 0 · 새 문서 0',
       r.code + '/' + r.body.code + '/' + S.aligo.length + '/' + (before === after), '403/live_off/0/true');
   }
-  ck('  서버 맨 앞에서 끊는다(로그인 확인보다 앞)', /async function departBulk[^{]*\{[\s\S]{0,1400}?if \(!LV\.LIVE_ON(?: && String\(b\.leg \|\| ''\) !== 'drop')?\)[\s\S]{0,300}?whoIsCalling/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
+  /* ★ 77-G: 기관 목록 — 본문 기관으로 맨 앞에서 끊고(읽기 0), 확인된 기관으로 한 번 더 본다 */
+  ck('  서버 맨 앞에서 끊는다(로그인 확인보다 앞)', /async function departBulk[^{]*\{[\s\S]{0,1800}?if \(!LV\.liveOnFor\(String\(b\.org[\s\S]{0,300}?whoIsCalling/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
   const flow = [];
   for (const [biz, leg] of [['academy', 'pick'], ['academy', 'drop'], ['public', 'pick'], ['public', 'drop'], ['logistics', 'depart'], ['delivery', 'depart']]) {
     const S = seedS(biz);
@@ -224,7 +225,7 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   {
     const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'alim77d-'));
     const U = (p) => pathToFileURL(COS_ROOT + '/' + p).href;
-    const core = LF(fs.readFileSync(COS_ROOT + '/lib/live-core.js', 'utf8')).replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;')
+    const core = LF(fs.readFileSync(COS_ROOT + '/lib/live-core.js', 'utf8')).replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;').replace("export const LIVE_ORGS = ['_test'];", "export const LIVE_ORGS = ['*'];")   /* ★ 77-G: 기관 목록 — 켠 판 = 전체 */
       .replace("from './period.js'", "from '" + U('lib/period.js') + "'").replace("from './day-plan.js'", "from '" + U('lib/day-plan.js') + "'");
     fs.writeFileSync(path.join(tmp, 'core.mjs'), core);
     const LVc = await import(pathToFileURL(path.join(tmp, 'core.mjs')).href);
@@ -254,8 +255,9 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   /* ═══ ⑦ 깃발 ═══ */
   console.log(NL + '════ ⑦ 깃발');
   const LVo = await import(pathToFileURL(COS_ROOT + '/lib/live-core.js').href);
-  ck('서버 LIVE_ON = false', LVo.LIVE_ON, false);
-  ck('앱 LIVE_APP_ON = false', /^var LIVE_APP_ON = false;$/m.test(APP), true);
+  /* ★ 77-G: 깃발이 기관 목록 — 저장소 판 1단계 `['_test']` (서버·앱 같은 값) */
+  ck('서버 LIVE_ORGS = ["_test"]', JSON.stringify(LVo.LIVE_ORGS), '["_test"]');
+  ck('앱 LIVE_APP_ORGS = [\'_test\']', /^var LIVE_APP_ORGS = \['_test'\];$/m.test(APP), true);
   ck('api/ 12개', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js').length, 12); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
 
   console.log(NL + '■ 발송 흐름 표(위치 켜짐 흉내 · 동의 없음 = 위치 없는 판)');

@@ -269,7 +269,8 @@ console.log(NL + '════ ⑥ 데모 가드 · 버전 · 서버·규칙 0�
   ck('새 전역 0', /^var _demoByDay|^var _demoAlone/m.test(CODE), false);
   const OLDC = codeOnly(LF(T.srcAt(process.env.COS_SRC_OLD_REF || T.thisRef(326))));
   ck('새 리스너 0', (CODE.match(/onSnap\(/g) || []).length, (OLDC.match(/onSnap\(/g) || []).length);
-  ck('새 타이머 0', (CODE.match(/setInterval\(/g) || []).length, (OLDC.match(/setInterval\(/g) || []).length);
+  /* ★ 77-G: 이 칸은 **그 회차의 약속**(그 회차에 새 타이머 0) — 그 커밋의 글로 잰다(77-G 가 위치 제공 알림 60초 타이머를 더했다 · stopLive 가 거둔다) */
+  ck('새 타이머 0 — v327 커밋 글', (codeOnly(LF(T.srcAt(T.thisRef(327)) || APP)).match(/setInterval\(/g) || []).length, (OLDC.match(/setInterval\(/g) || []).length);
   /* 샘플 밖은 글자까지 같다 — `getDemoSample` 과 HELP_QA·투어 한 줄만 바뀌었다 */
   const cut = (s) => {
     let t = s;

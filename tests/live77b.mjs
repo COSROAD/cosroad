@@ -103,7 +103,7 @@ const B_REF = process.env.COS_SRC_NEW_REF || '9af9a21';
 const atRef = (f) => LF(cp.execSync('git -C ' + COS_ROOT + ' show ' + B_REF + ':' + f, { maxBuffer: 1 << 26 }).toString());
 const CORE_SRC = atRef('lib/live-core.js');
 const API_SRC = atRef('api/live.js');
-const coreOn = CORE_SRC.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;')
+const coreOn = CORE_SRC.replace('export const LIVE_ON = false;', 'export const LIVE_ON = true;').replace("export const LIVE_ORGS = ['_test'];", "export const LIVE_ORGS = ['*'];")   /* ★ 77-G: 기관 목록 — 켠 판 = 전체 */
   .replace("from './period.js'", "from '" + U('lib/period.js') + "'")
   .replace("from './day-plan.js'", "from '" + U('lib/day-plan.js') + "'");
 fs.writeFileSync(join(TMP, 'core.mjs'), coreOn);
@@ -188,15 +188,22 @@ const runDoc = (org, car) => S.docs['carLive/' + org + '_' + car];
 /* ════════════════════════════════════════════════════════════════════ */
 console.log(NL + '════ ⓞ 깃발 꺼짐 — 실제 `api/live.js` 그대로 (저장소 판)');
 {
-  ck('저장소 `LIVE_ON` 은 거짓', OFF_CORE.LIVE_ON, false);
-  ck('  소스 글자 그대로 `export const LIVE_ON = false;`', /^export const LIVE_ON = false;$/m.test(CORE_SRC), true);
+  /* ★ 77-G: 깃발이 **기관 목록**(`LIVE_ORGS = ['_test']`)이 되었다 — 이 묶음의 ORG 는 목록 밖이라 **꺼짐**이다.
+     · 본문에 기관이 있는 셋(push·eta·stop)은 **읽기 0** 으로 off · start 는 로그인 확인 뒤(기관을 토큰에서 알아야 한다) off ·
+       view 는 토큰 꼴이 틀리면 읽기 없이 「만료」(꼴이 맞으면 보기 문서 하나를 읽고 그 기관이 꺼졌으면 off — ⑤ 아래) */
+  ck('저장소 `LIVE_ORGS` = ["_test"] (77-G 1단계)', JSON.stringify(OFF_CORE.LIVE_ORGS), '["_test"]');
   seed();
   const r0 = S.reads + S.writes + S.deletes;
-  for (const a of ['start', 'push', 'eta', 'stop', 'view']) {
+  for (const a of ['push', 'eta', 'stop']) {
     const r = await call({ action: a, t: 'x', org: ORG, carId: 'car1', key: 'k' }, 'DRV1', undefined, OFF_API);
     ck('[' + a + '] → 200 · why:off', r.code + '/' + (r.body && r.body.why), '200/off');
   }
-  ck('★ 다섯 번 불러도 Firestore 읽기·쓰기·지우기 0', S.reads + S.writes + S.deletes - r0, 0);
+  ck('★ 목록 밖 기관 push·eta·stop — Firestore 읽기·쓰기·지우기 0', S.reads + S.writes + S.deletes - r0, 0);
+  const rs = await call({ action: 'start', org: ORG, carId: 'car1', leg: 'drop' }, 'DRV1', undefined, OFF_API);
+  ck('[start] → 200 · why:off (로그인 확인 뒤)', rs.code + '/' + (rs.body && rs.body.why), '200/off');
+  const r1 = S.writes + S.deletes;
+  const rv = await call({ action: 'view', t: 'x' }, null, undefined, OFF_API);
+  ck('[view] 꼴 틀린 토큰 → 만료 · 쓰기는 빈도 기록 1뿐', (rv.body && rv.body.state) + '/' + (S.writes + S.deletes - r1), 'expired/1');
   const iv = await OFF_CORE.issueView(FB, ORG, M[0], 'drop');
   ck('★ 발급(issueView)도 꺼짐 까닭을 돌려준다', iv.ok + '/' + iv.why, 'false/off');
 }

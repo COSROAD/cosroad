@@ -495,10 +495,8 @@ export default async function handler(req, res) {
           out[c] = out[c] || {};
           out[c].logins = out[c].logins || [];
           if (out[c].logins.length < 5) {
+            /* ★ 77-G: 좌표는 내려보내지 않는다(서버도 더는 안 적는다 · 옛 기록의 좌표도 화면에 안 보낸다) */
             out[c].logins.push({ at: v.at || 0, atKst: v.atKst || '', ok: !!v.ok, why: v.why || '',
-                                 lat: (v.lat === undefined ? null : v.lat),
-                                 lng: (v.lng === undefined ? null : v.lng),
-                                 acc: (v.acc === undefined ? null : v.acc),
                                  /* ★★ v322(78-A2): 기기 4자리 — `driverLogins.deviceId` 는 **이미**
                                     `sha256(원문).slice(0,12)` 로 저장돼 있다(원문은 안 남긴다) →
                                     그 앞 **4자리만** 자른다(새 자료 0 · 새 계산 0).
@@ -803,6 +801,38 @@ export default async function handler(req, res) {
     /* ── e-0) 이 사업자가 첫 결제 할인을 이미 받았나 (v264) ─────────────────
        승인 창을 열 때 묻는다. **사업자번호 원문은 응답에 넣지 않는다**
        (해시만 서버가 쓰고, 화면에는 「받을 수 있음 / 이미 받음(날짜)」만 보낸다). */
+    /* ── 77-G: 옛 로그인 기록의 좌표 지우기 — **마스터만** · 기본은 **세기만(dry-run)** ──────────────
+       `driverLogins` 문서의 `lat`·`lng`·`acc` **칸만** 지운다(문서·다른 칸 그대로 · 그 칸이 null 이어도 칸째 지운다).
+       `{ run:true }` 일 때만 지운다 — ★ 이 회차에서는 **실행하지 않는다**(올린 뒤 dry-run 결과 확인 → 사장님 승인 → 한 번 → 동작 지움).
+       FieldValue 없이 **그 문서를 칸 뺀 값으로 다시 쓴다**(다른 칸은 그대로 옮겨 적는다). 400건씩 · 최대 200쪽. */
+    if (action === 'purgeLoginLoc') {
+      if (!isMaster) return fail(res, 403, '마스터만 쓸 수 있어요.');
+      const run = (b.run === true);
+      const LOC = ['lat', 'lng', 'acc'];
+      let scanned = 0, found = 0, cleared = 0, last = null;
+      for (let page = 0; page < 200; page++) {
+        let q = A.db.collection('driverLogins').orderBy('at').limit(400);
+        if (last) q = q.startAfter(last);
+        const snap = await q.get();
+        if (snap.empty) break;
+        for (const d of snap.docs) {
+          scanned++;
+          const v = d.data() || {};
+          if (!LOC.some((k) => Object.prototype.hasOwnProperty.call(v, k))) continue;
+          found++;
+          if (run) {
+            const nv = Object.assign({}, v);
+            LOC.forEach((k) => { delete nv[k]; });
+            await d.ref.set(nv);
+            cleared++;
+          }
+        }
+        last = snap.docs[snap.docs.length - 1];
+        if (snap.docs.length < 400) break;
+      }
+      return res.status(200).json({ ok: true, dryRun: !run, scanned: scanned, found: found, cleared: cleared });
+    }
+
     if (action === 'bizPromoStatus') {
       if (!isMaster) return fail(res, 403, '마스터만 쓸 수 있어요.');
       const targetUid = String(b.uid || b.targetUid || '').trim();

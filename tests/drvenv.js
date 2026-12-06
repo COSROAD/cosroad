@@ -291,7 +291,8 @@ function makeHandler(src, S) {
   const LV_IMP = /^import \* as LV from '\.\.\/lib\/live-core\.js';$/m;
   if (LV_IMP.test(src)) {
     let lvNs = nsOf('lib/live-core.js', 'LV');
-    if (S.liveOn) lvNs = lvNs.replace('const LIVE_ON = false;', 'const LIVE_ON = true;');
+    /* ★ 77-G: 기관 목록 — 켠 판 = `['*']` */
+    if (S.liveOn) lvNs = lvNs.replace("const LIVE_ORGS = ['_test'];", "const LIVE_ORGS = ['*'];").replace('const LIVE_ON = false;', 'const LIVE_ON = true;');
     nsPre += "const randomBytes = require('crypto').randomBytes;" + String.fromCharCode(10) + lvNs;
   }
   const code = perPre + prcPre + nsPre + src

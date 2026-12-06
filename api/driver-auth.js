@@ -150,8 +150,11 @@ export default async function handler(req, res) {
      (구분해 주면 업체번호만 바꿔 가며 「있는 업체」를 찾아낼 수 있다) */
   const SAME = '업체 번호 또는 PIN 이 맞지 않아요.';
 
-  /* 로그인 기록 — 성공·실패 모두 남긴다. 실패해도 로그인 흐름을 막지 않는다. */
-  async function writeLogin(org, carId, ok, why, deviceId, loc) {
+  /* 로그인 기록 — 성공·실패 모두 남긴다. 실패해도 로그인 흐름을 막지 않는다.
+     ★★ 77-G(사장님 12-02 20:02): **좌표(lat·lng·acc)를 받지도 적지도 않는다** — 전에는 로그인(성공·실패)·출근·퇴근마다
+       정밀 좌표를 기한 없이 남겼다(위치 신고 「최신 1건만 · 이력 미저장」과 어긋남 · 실패한 사람 위치도 남음).
+       남는 것: 시각·성공/실패·까닭·기기 해시·IP 해시. 이미 쌓인 좌표는 `admin-account purgeLoginLoc`(마스터 · 기본 세기만). */
+  async function writeLogin(org, carId, ok, why, deviceId) {
     try {
       const now = Date.now();
       const rec = {
@@ -160,12 +163,6 @@ export default async function handler(req, res) {
         deviceId: deviceId ? sha256(deviceId).slice(0, 12) : '',   // 기기 id 원문은 안 남긴다
         ip: sha256(ip).slice(0, 12)                                 // IP 원문도 안 남긴다
       };
-      if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
-        rec.lat = Number(loc.lat); rec.lng = Number(loc.lng);
-        rec.acc = (typeof loc.acc === 'number') ? Math.round(loc.acc) : null;
-      } else {
-        rec.lat = null; rec.lng = null; rec.acc = null;   // 「위치 없음」
-      }
       await A.db.collection('driverLogins').add(rec);
     } catch (e) { console.log('[driver-auth] 로그인 기록 실패'); }
   }
@@ -753,12 +750,13 @@ export default async function handler(req, res) {
     const atMsg = AT.buildLeaveMessage(biz, orgName, mr.name, mr.outTime);
     const smsMsg = AT.buildLeaveSmsText(biz, orgName, mr.name, mr.outTime);
     /* ★★ 77-D: 위치 판(UO_4332·UO_4333 · 단추 「실시간 위치 보기」)을 **먼저** — 토큰을 못 붙이면
-       (`LIVE_ON=false` · 동의 없음 · 그날 차량 없음 …) 종전 귀가(UN_7423·UN_7424 · 단추 없음) → 문자. */
+       (그 기관 꺼짐(77-G 목록) · 동의 없음 · 그날 차량 없음 …) 종전 귀가(UN_7423·UN_7424 · 단추 없음) → 문자. */
     let iv = { ok: false };
     try { iv = await LV.issueView(A, org, mr._m || { id: mr._id, name: mr.name }, 'drop'); } catch (e) { iv = { ok: false }; }
     const liveTpl = iv.ok ? AT.tplLiveFor(biz, 'drop') : '';
     const liveMsg = iv.ok ? AT.buildLiveMessage(biz, 'drop', orgName, mr.name, mr.outTime) : '';
     let sent = 0;
+    const liveRcv = [];                                 /* ★ 77-G: 위치 링크가 나간 번호 — 제공사실 기록 */
     for (const raw of phones) {
       const rcv = SG.phoneDigits(raw);
       if (!/^0\d{8,10}$/.test(rcv)) continue;
@@ -771,6 +769,7 @@ export default async function handler(req, res) {
           const lf = AT.alimtalkForm({ tplCode: liveTpl, receiver: rcv, name: mr.name, message: liveMsg,
                                        biz: biz, button: AT.liveButton(iv.token) });
           if (lf) okSent = AT.atOk(await AT.postAlimtalk(lf));
+          if (okSent) liveRcv.push(rcv);
         } catch (e) { okSent = false; }
       }
       if (!okSent && tpl) {                            /* 승인 코드가 들어온 뒤 — 알림톡 먼저 */
@@ -807,6 +806,8 @@ export default async function handler(req, res) {
        ★ 「정말 썼을 때만 표시를 찍는다」 — v275 보정1 교훈과 같은 자리다
          (한 명이라도 나갔으면 그 «회원» 에게는 알린 것이다). */
     if (sent > 0) { try { await SG.markLeaveSent(A, org, mr._id); } catch (e) {} }
+    /* ★ 77-G: 위치 링크가 나갔으면 제공사실 한 건(위치정보법 제16조② · 좌표 0) */
+    if (liveRcv.length) { try { await LV.logProvide(A, { org: org, carId: iv.carId || mr._dropCar || '', leg: 'drop', memberId: mr._id, rcv: liveRcv, via: 'leave' }); } catch (e) {} }
     return sent;
   }
 
@@ -921,7 +922,6 @@ export default async function handler(req, res) {
       const code = String(b.orgCode || '').replace(/[^0-9]/g, '');
       const pin = String(b.pin || '').replace(/[^0-9]/g, '');
       const deviceId = String(b.deviceId || '').slice(0, 64);
-      const loc = b.loc && typeof b.loc === 'object' ? b.loc : null;
 
       if (!/^\d{6}$/.test(code) || !/^\d{4}$/.test(pin)) {
         return fail(res, 400, '업체 번호 6자리와 PIN 4자리를 넣어 주세요.');
@@ -931,7 +931,7 @@ export default async function handler(req, res) {
       /* 잠금·IP 상한을 **먼저** 센다 */
       const blocked = await rateLimited(code, deviceId);
       if (blocked) {
-        await writeLogin('', '', false, 'locked', deviceId, loc);
+        await writeLogin('', '', false, 'locked', deviceId);
         return fail(res, 429, blocked, 'locked');
       }
 
@@ -946,7 +946,7 @@ export default async function handler(req, res) {
            없는 번호로 미리 카운트를 쌓아 「앞으로 만들 번호」를 막는 길도 막는다.
            번호 찍어보기는 기기 10분 5회·IP 1시간 60회가 이미 누른다. 문구·상태코드도 같다. */
         await bumpFail(code, deviceId);
-        await writeLogin('', '', false, 'nocode', deviceId, loc);
+        await writeLogin('', '', false, 'nocode', deviceId);
         return fail(res, 401, SAME);     // 없는 번호도 **같은 문구**
       }
 
@@ -954,7 +954,7 @@ export default async function handler(req, res) {
          이미 묶인 기기는 건너뛴다(평소 쓰는 기사 폰은 공격 중에도 그대로 들어온다). */
       const bound = await deviceBoundToOrg(org, deviceId);
       if (!bound && await orgOverLimit(org)) {
-        await writeLogin(org, '', false, 'orglock', deviceId, loc);
+        await writeLogin(org, '', false, 'orglock', deviceId);
         /* 기존 잠금과 **같은 꼴**로 답한다 — 업체가 있는지 없는지 새지 않게 */
         return fail(res, 429, '잠시 뒤 다시 시도해 주세요.', 'locked');
       }
@@ -989,7 +989,7 @@ export default async function handler(req, res) {
         await bumpFail(code, deviceId);
         /* v260: 묶이지 않은 기기의 실패만 업체 단위로 센다 */
         if (!bound) await bumpOrgFail(org);
-        await writeLogin(org, '', false, 'badpin', deviceId, loc);
+        await writeLogin(org, '', false, 'badpin', deviceId);
         return fail(res, 401, SAME);     // 틀린 PIN 도 **같은 문구**
       }
 
@@ -1017,13 +1017,13 @@ export default async function handler(req, res) {
         /* 업체가 살아 있나 — 기사와 **같은 함수·같은 문구** */
         const ownerUid2 = await resolveOwnerUid(org);
         if (!(await ownerAlive(ownerUid2))) {
-          await writeLogin(org, hcar, false, 'expired', deviceId, loc);
+          await writeLogin(org, hcar, false, 'expired', deviceId);
           return fail(res, 403, '업체 이용 기간이 끝났거나 계정이 멈췄어요. 관리자에게 문의해 주세요.', 'expired');
         }
         try {
           const why = await bindDevice(org + '_hlp_' + staffId, org, deviceId, { helper: true, staffId: staffId });
           if (why) {
-            await writeLogin(org, hcar, false, 'device', deviceId, loc);
+            await writeLogin(org, hcar, false, 'device', deviceId);
             return fail(res, 403, DEVICE_MSG_HELPER, 'device');
           }
         } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
@@ -1055,7 +1055,7 @@ export default async function handler(req, res) {
           return fail(res, 500, '로그인 토큰을 만들지 못했어요. 관리자에게 알려 주세요.');
         }
         await clearFail(code, deviceId);
-        await writeLogin(org, hcar, true, 'helper', deviceId, loc);
+        await writeLogin(org, hcar, true, 'helper', deviceId);
         return res.status(200).json({ ok: true, token: htoken, org: org, carId: hcar,
                                       helper: true, staffId: staffId });
       }
@@ -1063,14 +1063,14 @@ export default async function handler(req, res) {
       /* 업체가 살아 있나 (만료·탈퇴면 기사도 잠김 — 사장님 결정) */
       const ownerUid = await resolveOwnerUid(org);
       if (!(await ownerAlive(ownerUid))) {
-        await writeLogin(org, carId, false, 'expired', deviceId, loc);
+        await writeLogin(org, carId, false, 'expired', deviceId);
         return fail(res, 403, '업체 이용 기간이 끝났거나 계정이 멈췄어요. 관리자에게 문의해 주세요.', 'expired');
       }
 
       try {
         const why = await bindDevice(org + '_' + carId, org, deviceId, { carId: carId });
         if (why) {
-          await writeLogin(org, carId, false, 'device', deviceId, loc);
+          await writeLogin(org, carId, false, 'device', deviceId);
           return fail(res, 403, DEVICE_MSG_DRIVER, 'device');
         }
       } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
@@ -1103,7 +1103,7 @@ export default async function handler(req, res) {
       }
 
       await clearFail(code, deviceId);
-      await writeLogin(org, carId, true, '', deviceId, loc);
+      await writeLogin(org, carId, true, '', deviceId);
       /* 응답에 PIN·해시·업체번호를 담지 않는다 */
       return res.status(200).json({ ok: true, token: token, org: org, carId: carId });
     }
@@ -1121,8 +1121,7 @@ export default async function handler(req, res) {
       if (r.error) return fail(res, 500, r.error);
       await writeLogin(who.org, who.carId || '', true,
                        (who.helper ? 'punch:helper:' : 'punch:') + r.kind,
-                       String(b.deviceId || ''),
-                       b.loc && typeof b.loc === 'object' ? b.loc : null);
+                       String(b.deviceId || ''));
       const out = { ok: true, kind: r.kind, time: r.time, date: kstDateStr() };
       /* 앱이 **같은 키**(`st…_날짜`)로 폰에도 적을 수 있게 알려 준다 */
       if (who.helper) out.staffId = who.staffId;
@@ -1140,14 +1139,13 @@ export default async function handler(req, res) {
       const code = String(b.orgCode || '').replace(/[^0-9]/g, '');
       const kcode = String(b.kioskCode || '').replace(/[^0-9]/g, '');
       const deviceId = String(b.deviceId || '').slice(0, 64);
-      const loc = b.loc && typeof b.loc === 'object' ? b.loc : null;
       if (!/^\d{6}$/.test(code) || !/^\d{6}$/.test(kcode)) {
         return fail(res, 400, '업체 번호 6자리와 출석기기 코드 6자리를 넣어 주세요.');
       }
       if (!deviceId) return fail(res, 400, '기기를 확인하지 못했어요. 브라우저를 새로 고쳐 주세요.');
       const blocked = await rateLimited(code, deviceId);
       if (blocked) {
-        await writeLogin('', '', false, 'locked', deviceId, loc);
+        await writeLogin('', '', false, 'locked', deviceId);
         return fail(res, 429, blocked, 'locked');
       }
       let org = null;
@@ -1157,12 +1155,12 @@ export default async function handler(req, res) {
       } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
       if (!org) {
         await bumpFail(code, deviceId);
-        await writeLogin('', '', false, 'nocode', deviceId, loc);
+        await writeLogin('', '', false, 'nocode', deviceId);
         return fail(res, 401, SAME);                 /* 없는 번호도 **같은 문구** */
       }
       const bound = await deviceBoundToOrg(org, deviceId);
       if (!bound && await orgOverLimit(org)) {
-        await writeLogin(org, '', false, 'orglock', deviceId, loc);
+        await writeLogin(org, '', false, 'orglock', deviceId);
         return fail(res, 429, '잠시 뒤 다시 시도해 주세요.', 'locked');
       }
       /* 출석기기 코드 대조 — 해시로(기사 PIN 과 **같은 재료**) */
@@ -1175,20 +1173,20 @@ export default async function handler(req, res) {
       if (!okCode) {
         await bumpFail(code, deviceId);
         if (!bound) await bumpOrgFail(org);
-        await writeLogin(org, '', false, 'badpin', deviceId, loc);
+        await writeLogin(org, '', false, 'badpin', deviceId);
         return fail(res, 401, SAME);                 /* 틀린 코드도 **같은 문구** */
       }
       /* 업체가 살아 있나 — 기사·도우미와 **같은 함수·같은 문구** */
       const ownerK = await resolveOwnerUid(org);
       if (!(await ownerAlive(ownerK))) {
-        await writeLogin(org, '', false, 'expired', deviceId, loc);
+        await writeLogin(org, '', false, 'expired', deviceId);
         return fail(res, 403, '업체 이용 기간이 끝났거나 계정이 멈췄어요. 관리자에게 문의해 주세요.', 'expired');
       }
       /* 기기 묶기 — **기기 하나**(`<org>_kiosk`) · 기사·도우미와 같은 함수 */
       try {
         const why = await bindDevice(org + '_kiosk', org, deviceId, { kiosk: true });
         if (why) {
-          await writeLogin(org, '', false, 'device', deviceId, loc);
+          await writeLogin(org, '', false, 'device', deviceId);
           return fail(res, 403, DEVICE_MSG_KIOSK, 'device');
         }
       } catch (e) { return fail(res, 500, '잠시 뒤 다시 시도해 주세요.'); }
@@ -1201,7 +1199,7 @@ export default async function handler(req, res) {
         return fail(res, 500, '로그인 토큰을 만들지 못했어요. 관리자에게 알려 주세요.');
       }
       await clearFail(code, deviceId);
-      await writeLogin(org, '', true, 'kiosk', deviceId, loc);
+      await writeLogin(org, '', true, 'kiosk', deviceId);
       /* 화면에 쓸 업체 이름·업종만 함께 준다(명단은 **보내지 않는다**) */
       let orgName = '', bizType = 'academy';
       try {

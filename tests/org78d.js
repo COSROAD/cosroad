@@ -206,7 +206,9 @@ const ask = (S, tok) => call(SRC.admin, S, { action: 'issueOrgCode', org: ORG },
         const j = s.indexOf("action === 'setDriverPin'");
         return s.slice(0, i) + s.slice(j);
       };
-      ck('★★ `issueOrgCode` **밖**은 글자까지 같다', strip(OLD) === strip(ADM), true);
+      /* ★ 77-G: 그 회차(v324)의 약속 — 그 커밋의 글로 잰다(77-G 가 admin-account 에 purgeLoginLoc·좌표 빼기를 더했다) */
+      const ADM324 = LF(T.srcAt(THIS, 'api/admin-account.js') || ADM);
+      ck('★★ `issueOrgCode` **밖**은 글자까지 같다 — v324 커밋 글', strip(OLD) === strip(ADM324), true);
     }
     /* ★★ **그 회차 커밋에서** 잰다(커밋 전에는 작업트리) — 작업트리로만 재면 **다음 회차가
        판을 올릴 때** 거짓으로 깨진다. 78-A2·78-C 에서 세 묶음이 그래서 고쳤다 — 처음부터 이렇게 적는다. */

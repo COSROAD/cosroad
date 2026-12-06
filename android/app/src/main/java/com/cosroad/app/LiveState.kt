@@ -20,8 +20,12 @@ object LiveState {
     /** 앱(서비스)이 스스로 끝냈을 때 웹에 알리는 길 — MainActivity 가 붙인다 */
     @Volatile var onEnded: ((String) -> Unit)? = null
 
+    /** ★ 77-G2: 잠시 멈춤 상태 — 알림줄 단추·웹 ⚙ 설정이 바꾼다 · 바뀌면 웹에 알린다(paused|resumed) */
+    @Volatile var paused: Boolean = false
+    @Volatile var onPause: ((Boolean) -> Unit)? = null
+
     /** 출시판 올리기 주소는 **하나로 박혀 있다** — 웹이 주소를 보내지 않는다(다른 곳으로 새지 않게) */
     const val LIVE_API = "https://cosroad.vercel.app/api/live"
 
-    fun clear() { session = null }
+    fun clear() { session = null; paused = false }
 }

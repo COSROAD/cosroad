@@ -98,6 +98,7 @@ class MainActivity : Activity() {
         swipe.setOnRefreshListener { web.reload() }
 
         LiveState.onEnded = { why -> main.post { liveEnded(why) } }
+        LiveState.onPause = { on -> main.post { notifyWeb(if (on) "paused" else "resumed") } }   // ★ 77-G2
 
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { handleBack() }
@@ -134,6 +135,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         LiveState.onEnded = null
+        LiveState.onPause = null
         /* 앱을 닫으면(뒤로 두 번) 위치도 끈다 — 공개 창에 「앱이 꺼져 있을 때는 모으지 않아요」 */
         if (isFinishing) stopLiveNow(sendStop = true)
         web.destroy()
@@ -326,7 +328,7 @@ class MainActivity : Activity() {
     }
 
     private fun notifyWeb(why: String) {
-        val w = if (why in listOf("denied", "stopped", "server")) why else "stopped"
+        val w = if (why in listOf("denied", "stopped", "server", "paused", "resumed")) why else "stopped"
         web.evaluateJavascript("window.__cosNativeEvent && window.__cosNativeEvent('$w')", null)
     }
 
@@ -394,9 +396,21 @@ class MainActivity : Activity() {
             return "ok"
         }
 
+        /** ★ 77-G2: 웹 ⚙ 설정의 「잠시 멈춤 / 다시 켜기」 — 웹이 서버에 먼저 알린 뒤 부른다(앱은 위치 요청만 떼고 붙인다) */
+        @JavascriptInterface
+        fun pauseLive(on: Boolean): String {
+            if (!ok()) return "no"
+            if (LiveState.session == null) return "none"
+            main.post {
+                startService(Intent(this@MainActivity, LiveLocationService::class.java)
+                    .setAction(if (on) LiveLocationService.ACT_PAUSE else LiveLocationService.ACT_RESUME).putExtra("web", true))
+            }
+            return "ok"
+        }
+
         @JavascriptInterface
         fun liveStatus(): String =
-            JSONObject().put("running", LiveState.session != null).put("perm", hasLocation()).toString()
+            JSONObject().put("running", LiveState.session != null).put("paused", LiveState.paused).put("perm", hasLocation()).toString()
 
         @JavascriptInterface
         fun saveFile(name: String, mime: String, b64: String) {
