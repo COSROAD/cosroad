@@ -153,7 +153,7 @@ export default async function handler(req, res) {
   /* 로그인 기록 — 성공·실패 모두 남긴다. 실패해도 로그인 흐름을 막지 않는다.
      ★★ 77-G(사장님 12-02 20:02): **좌표(lat·lng·acc)를 받지도 적지도 않는다** — 전에는 로그인(성공·실패)·출근·퇴근마다
        정밀 좌표를 기한 없이 남겼다(위치 신고 「최신 1건만 · 이력 미저장」과 어긋남 · 실패한 사람 위치도 남음).
-       남는 것: 시각·성공/실패·까닭·기기 해시·IP 해시. 이미 쌓인 좌표는 `admin-account purgeLoginLoc`(마스터 · 기본 세기만). */
+       남는 것: 시각·성공/실패·까닭·기기 해시·IP 해시. 이미 쌓인 좌표는 사장님이 12-06 22:22 `admin-account purgeLoginLoc` 으로 지웠고(153 → 0) 그 동작은 77-G3 에 없앴다. */
   async function writeLogin(org, carId, ok, why, deviceId) {
     try {
       const now = Date.now();

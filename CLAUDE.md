@@ -284,8 +284,9 @@
       ② **기사에게 제공 알림**(제19조③) — `api/live action:'provided'`(기사·도우미 · 자기 차량 · 오늘) → 운행 머리줄 `#live-prov`(60초 · `stopLive` 가 거둠 · 새 단추 0).
       ③ 동의 문구(`LIVE_CONSENT_MSG`)·안드로이드 공개 창 — 목적·제공받는 분·보유·확인자료 6개월·철회를 담았다(같은 뜻).
     · ★★ 로그인·출퇴근 **좌표 없앰**(사장님 12-02 20:02): `writeLogin(org,carId,ok,why,deviceId)` — 좌표 인자·칸 0 · 앱 `driverGetLoc` 지움 ·
-      관리자 「최근 로그인」 「📍 위치 보기」 지움 · 옛 좌표는 `admin-account action:'purgeLoginLoc'`(마스터 · **기본 세기만** · `run:true` 일 때 lat·lng·acc 칸만) —
-      ★ **이 회차에 실행하지 않았다**(올린 뒤 dry-run → 승인 → 한 번 → 동작 지움).
+      관리자 「최근 로그인」 「📍 위치 보기」 지움 · 옛 좌표 지우기 `admin-account action:'purgeLoginLoc'` 은
+      ★ **사장님이 12-06 22:22 한 번 실행했다**(cleared 153 → 다시 세기 found 0) → **77-G3(v357)에 동작째 지웠다** —
+        그 이름은 이제 다른 모르는 동작과 같이 400 「알 수 없는 요청이에요」(`tests/live77g.mjs` ⑤ · `live77g3.mjs` ⑤ 가 지킨다).
   - ★★ **77-G 는 보류 가지(`hold/77g` · 13f8a4e · v342 바탕)였고 77-G2(v355)에 main 위로 옮겨 얹었다** — main 의 `(v342)` 커밋은 **82-A** 다.
     그래서 77-G 를 그 회차 커밋에 고정하는 묶음(`pw262/run77g.js`)은 **`thisRef(355)`** 를 본다(342 를 보면 82-A 판을 읽어 깨진다).
     충돌은 main 뜻 우선: 85-A 「하원 단계는 위치 꺼짐에도 출발 알림」 + 77-G 기관 목록 → `departBulk` 는 `!liveOnFor(org) && leg !== 'drop'` 일 때만 끊는다(두 번 다).
@@ -304,9 +305,20 @@
     · 머리줄 「📍 위치 공유 중」은 **운행 화면 맨 위**(단추 아님) · 멈춤이면 「⏸ 위치 공유 잠시 멈춤」 · 안드로이드 알림줄 「📍 위치 공유 중 — 코스로드」.
     · 마지막 지점 완료 = 공유 끝(「🎉 모든 지점 완료」 그 자리 `stopLive('done')` 한 벌 · 77-C 그대로) · 물류·택배 카드는 켜진 업체에서 완료만(77-D 그대로).
     · 처리방침 8번에 「위치정보 관리책임자」 줄 · 위치 약관 초안 빈칸은 드라이브 `코스로드77G2_…_초안.md`(게시는 사장님 확인 뒤).
-    · 3D 차량 아이콘은 **시안만**(드라이브 `77G2_아이콘시안/`) — 지도는 아직 🚐.
+    · 3D 차량 아이콘은 **시안만**(드라이브 `77G2_아이콘시안/`) — 지도는 아직 🚐. → **77-G3 에 넣었다**(아래).
     · 묶음: 스텁 `live77g2.mjs` · 크롬 `pw262/run77g2.js` · 에뮬레이터 `rulestest/t77g2.mjs` · 측정 도구(돌림판 밖) `tests/android/device77g2.sh`(+`expand77g2.js` — 조용한 알림은 접혀 있어 펼쳐 누른다).
     · ★ 안드로이드 0.3(versionCode 3) · 알림줄 단추 `ACT_PAUSE`/`ACT_RESUME` · 다리 `pauseLive(on)` · `LiveState.paused`.
+  - **77-G3(v357 · 사장님 12-06 21:36 판단 · 커밋만)** — 켜는 범위 그대로 `['_test']`.
+    · ★★ **철회한 기사는 다시 묻지 않는다**(77-G2 판단 ④): `api/live start` 가 `!liveConsentAt && liveConsentOffAt>0` 이면 **`why:'revoked'`** —
+      `consent:true` 를 보내도 **받지 않는다**(쓰기 0 · grant 기록 0). 다시 켜는 길은 **⚙ 「위치 공유에 다시 동의」(consent grant) 하나**.
+      동의도 철회도 없는 처음 기사는 종전대로 `consent` 로 묻는다 · 판정은 **서버 문서 한 칸**(앱 기기 칸 0 — 기기를 바꿔도 같다).
+      앱 `liveStart` 는 `revoked` 면 **confirm 없이** 거짓 → 출발 알림은 위치 없는 판(발급 `issueView` 는 동의 칸 0 이라 `consent` — 77-D 그대로).
+    · ★★ **보호자 지도 차 = 업종 3D 아이콘**(`share/view.js CAR_SVG` 넷 · 직접 그린 SVG · 원본 사본 `tests/fixtures/icons77g3/` = 드라이브 `77G3_아이콘/`):
+      학원 노란 통학버스 · 공공 흰 승합(초록 테두리) · 물류 파란 화물트럭 · 택배 주황 탑차 · **위쪽 = 진행 방향** → `carTurn` 이 **`rotate(deg)` 그대로**
+      (위에서 본 그림이라 뒤집기 없음) · 미끄러짐 그대로 · 그늘은 **몸통 안 + 바닥 타원**(77-G2 시안의 삐져나온 옆면·뒷면 다각형 0).
+      그리는 자리 셋: 지도 위 차(44px `.tk-car-img`) · 글 줄 「마지막 위치」·「차량이 아직…」(18px `.tk-car-mini` · `carGlyph`) — 잠시 멈춤은 차 0 그대로.
+      ★ **업종을 모르면(옛 토큰 · `biz` 칸 없음) 🚐** 와 77-G2 좌우 뒤집기 그대로(`_tk.carSvg` 거짓) · 지도 없는 판 `Marker` 제목도 🚐.
+    · 묶음: 스텁 `live77g3.mjs` · 크롬 `pw262/run77g3.js`(업종 넷 × 390·360 × live·wait·paused · 다른 업체 기사 화면 v356 과 바이트 같음).
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
     바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
     Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
@@ -1166,7 +1178,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **125** · 에뮬레이터 **33** · 크롬 **81**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **126** · 에뮬레이터 **33** · 크롬 **82**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

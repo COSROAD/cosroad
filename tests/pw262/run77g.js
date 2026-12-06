@@ -306,7 +306,7 @@ const KAKAO_FAKE2 = "(function(){ window.__kk={maps:0,markers:0,moves:0,hide:0,b
     const t1 = await p.evaluate(() => document.getElementById('root').innerText);
     say(/우리 가하은 님 귀가 순서: 3곳 중 2번째 · 앞에 0곳 남음/.test(t1), ('순서 한 줄(업종 낱말 · 앞에 남은 곳)').padEnd(52) + (t1.match(/우리[^\n]*/) || [''])[0]);
     const ov = await p.evaluate(() => window.__kk.ovs.filter((o) => o.on).map((o) => o.el.className + ':' + o.el.textContent));
-    say(ov.some((x) => /tk-stop tk-stop-done:① ✓/.test(x)) && ov.some((x) => /tk-stop tk-stop-me:② 우리/.test(x)) && ov.some((x) => /^tk-stop:③$/.test(x)) && ov.some((x) => /tk-car:🚐/.test(x)),
+    say(ov.some((x) => /tk-stop tk-stop-done:① ✓/.test(x)) && ov.some((x) => /tk-stop tk-stop-me:② 우리/.test(x)) && ov.some((x) => /^tk-stop:③$/.test(x)) && ov.some((x) => /^tk-car:(🚐)?$/.test(x)),   /* ★ 77-G3: 업종을 알면 차는 그림(글자 0) · 모르면 🚐 */
       ('번호 원 · 우리(색 다름) · 끝난 곳 ✓ · 🚐').padEnd(52) + ov.join(' | '));
     say(!/나도윤|다가을|정문 101/.test(t1) && !/나도윤|다가을/.test(ov.join('')), ('  다른 집 이름·주소 글 0').padEnd(52));
     for (let i = 0; i < 8 && k < 4; i++) { await p.clock.runFor(15100); await p.waitForTimeout(50); }

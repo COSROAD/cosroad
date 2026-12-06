@@ -78,6 +78,9 @@
   .tk-car{font-size:30px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
   /* ★ 77-G2: 진행 방향으로 돌린다(그림은 그대로 · 위아래가 뒤집히지 않게 좌우만 뒤집음) */
   .tk-car-i{display:inline-block;transition:transform .4s ease;}
+  /* ★ 77-G3: 업종 아이콘 — 지도 위 44px(위에서 본 그림 · 바닥 그림자는 그림 안) · 글 줄 작은 그림 18px */
+  .tk-car-img{display:block;width:44px;height:44px;}
+  .tk-car-mini{display:inline-block;width:18px;height:18px;vertical-align:-4px;}
   @media (prefers-reduced-motion: reduce){.tk-car-i{transition:none;}}
   .tk-paused{color:#B54708;}
   @media (prefers-color-scheme: dark){

@@ -8,7 +8,8 @@ const COS_ROOT = _cosR(_cosD(_cosF(import.meta.url)), '..').replace(/\\/g, '/');
    ③ 이용·제공사실 확인자료(위치정보법 제16조②) — 좌표 0 · 받는 번호 끝 4자리 · 보존 끝(6개월) · 지난 것은 청소 ·
       기사에게 알림(제19조③) `provided` — 기사·도우미만 · 자기 차량 · 오늘
    ④ 로그인·출퇴근 좌표 없앰 — 서버가 좌표를 받지도 적지도 않음(소스) · 관리자 「최근 로그인」에 좌표 0
-   ⑤ 옛 좌표 지우기 `purgeLoginLoc` — 마스터만 · 기본 세기만(바뀜 0) · run 이면 lat·lng·acc 칸만 지움
+   ⑤ 옛 좌표 지우기 `purgeLoginLoc` — **77-G3 에 동작째 지웠다**(사장님 12-06 22:22 한 번 실행 · cleared 153 → found 0)
+      → 지금 약속: 그 이름은 **400 「알 수 없는 요청이에요」** · 마스터가 run 을 줘도 문서 바뀜 0
    ★ 가짜 firebase-admin · 실서비스 Firestore 0 · 바깥 통신 0 · 발송 0. */
 import fs from 'fs';
 import { registerHooks } from 'module';
@@ -232,25 +233,24 @@ console.log(NL + '════ ④ 로그인·출퇴근 좌표 없앰');
     ['목적', '제공받는 분', '보유', '6개월', '거둘 수'].every((w) => APP.indexOf("var LIVE_CONSENT_MSG") >= 0 && APP.slice(APP.indexOf("var LIVE_CONSENT_MSG"), APP.indexOf("var LIVE_CONSENT_MSG") + 900).indexOf(w) >= 0), true);
 }
 
-/* ═══ ⑤ 옛 좌표 지우기 ═══ */
-console.log(NL + '════ ⑤ purgeLoginLoc — 마스터만 · 기본 세기만');
+/* ═══ ⑤ 옛 좌표 지우기 — 77-G3 에 동작째 지움 ═══ */
+console.log(NL + '════ ⑤ purgeLoginLoc — 없음(400 알 수 없는 요청)');
 {
   reset();
   S.docs['admins/MASTER'] = { role: 'master' };
   S.tokens.MST = { uid: 'MASTER', firebase: { sign_in_provider: 'password' } };
   S.tokens.OWN = { uid: 'OWNER', firebase: { sign_in_provider: 'password' } };
-  for (let i = 0; i < 5; i++) S.docs['driverLogins/L' + i] = { org: 'o', carId: 'car1', ok: true, why: '', at: NOW - i * 1000, deviceId: 'ab', ip: 'cd',
-    ...(i < 3 ? { lat: 37.1 + i, lng: 126.1, acc: 20 } : (i === 3 ? { lat: null, lng: null, acc: null } : {})) };
+  for (let i = 0; i < 3; i++) S.docs['driverLogins/L' + i] = { org: 'o', carId: 'car1', ok: true, why: '', at: NOW - i * 1000, lat: 37.1 + i, lng: 126.1, acc: 20 };
   const before = JSON.stringify(S.docs);
-  const rn = await call(ADM_API, { action: 'purgeLoginLoc' }, 'OWN');
-  ck('마스터 아님 → 403', rn.code, 403);
   const rd = await call(ADM_API, { action: 'purgeLoginLoc' }, 'MST');
-  ck('dry-run — 훑음 5 · 좌표 칸 있는 문서 4(빈 칸 포함) · 지움 0', [rd.body.dryRun, rd.body.scanned, rd.body.found, rd.body.cleared].join(','), 'true,5,4,0');
-  ck('  dry-run 은 아무것도 안 바꾼다', JSON.stringify(S.docs) === before, true);
+  ck('마스터 · 세기 → 400 알 수 없는 요청', rd.code + '/' + (rd.body && rd.body.message), '400/알 수 없는 요청이에요.');
   const rr = await call(ADM_API, { action: 'purgeLoginLoc', run: true }, 'MST');
-  ck('run — 지움 4', rr.body.cleared, 4);
-  ck('  남은 좌표 칸 0', Object.keys(S.docs).filter((p) => p.indexOf('driverLogins/') === 0).some((p) => ['lat', 'lng', 'acc'].some((k) => k in S.docs[p])), false);
-  ck('  다른 칸·문서 수 그대로', Object.keys(S.docs).filter((p) => p.indexOf('driverLogins/') === 0).length + '/' + JSON.stringify(Object.keys(S.docs['driverLogins/L0']).sort()), '5/["at","carId","deviceId","ip","ok","org","why"]');
+  ck('마스터 · run → 400 알 수 없는 요청', rr.code + '/' + (rr.body && rr.body.message), '400/알 수 없는 요청이에요.');
+  const rn = await call(ADM_API, { action: 'purgeLoginLoc', run: true }, 'OWN');
+  ck('소유자 · run → 400', rn.code, 400);
+  ck('  문서 바뀜 0 · 지움 0', (JSON.stringify(S.docs) === before) + ',' + S.deletes, 'true,0');
+  const ADM_SRC = LF(fs.readFileSync(COS_ROOT + '/api/admin-account.js', 'utf8'));
+  ck('  소스에 그 동작 갈래 0', /action === 'purgeLoginLoc'/.test(ADM_SRC), false);
 }
 
 console.log(NL + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass : '✔ ' + pass + '/' + pass + ' 전부 통과'));

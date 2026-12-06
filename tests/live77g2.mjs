@@ -9,7 +9,7 @@ const COS_ROOT = _cosR(_cosD(_cosF(import.meta.url)), '..').replace(/\\/g, '/');
    ③ 이용·제공사실 확인자료(위치정보법 제16조②) — 좌표 0 · 받는 번호 끝 4자리 · 보존 끝(6개월) · 지난 것은 청소 ·
       기사에게 알림(제19조③) `provided` — 기사·도우미만 · 자기 차량 · 오늘
    ④ 로그인·출퇴근 좌표 없앰 — 서버가 좌표를 받지도 적지도 않음(소스) · 관리자 「최근 로그인」에 좌표 0
-   ⑤ 옛 좌표 지우기 `purgeLoginLoc` — 마스터만 · 기본 세기만(바뀜 0) · run 이면 lat·lng·acc 칸만 지움
+   ⑤ 옛 좌표 지우기 `purgeLoginLoc` — 마스터만 · 기본 세기만(바뀜 0) · run 이면 lat·lng·acc 칸만 지움 (★ 77-G3 에 동작째 지움 → live77g ⑤)
    ★ 가짜 firebase-admin · 실서비스 Firestore 0 · 바깥 통신 0 · 발송 0. */
 import fs from 'fs';
 import { registerHooks } from 'module';
@@ -254,7 +254,8 @@ console.log(NL + '════ ④ 동의 철회 · 다시 동의 · 기록');
   const iv = await LV.issueView(FB, ORG, M[1], 'drop', { now: NOW });
   ck('★ 철회 뒤 그 차량 발급 → consent(위치 없는 판으로 떨어진다)', iv.ok + '/' + iv.why, 'false/consent');
   const s2 = await call(LIVE_API, { action: 'start', leg: 'drop' }, 'DRV');
-  ck('  철회 뒤 운행 시작 → 다시 동의 물음(consent)', s2.body.why, 'consent');
+  /* ★ 77-G3 이 바꿨다(77-G2 판단 ④ · 사장님 12-06 21:36): 철회한 사람은 **다시 묻지 않는다** → `revoked`(77-G2 판은 consent) */
+  ck('  철회 뒤 운행 시작 → 다시 안 물음(revoked · 77-G3)', s2.body.why, 'revoked');
   const gr = await call(LIVE_API, { action: 'consent', op: 'grant' }, 'DRV');
   ck('★ 다시 동의 → consent true · 기록 grant', gr.body.consent + '/' + Object.keys(S.docs).filter((p) => p.indexOf('liveConsentLog/') === 0).map((p) => S.docs[p].kind).join(','), 'true/revoke,grant');
   ck('  다시 동의하면 발급 됨', (await LV.issueView(FB, ORG, M[1], 'drop', { now: NOW })).ok, true);

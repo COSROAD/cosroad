@@ -156,7 +156,8 @@ const live = (biz, leg, car) => ({ ok: true, state: 'live', biz: biz, orgName: '
     await p.clock.runFor(500); await p.waitForTimeout(30);
     const g = await p.evaluate(() => { const o = window.__kk.ovs.find((x) => x.el.className === 'tk-car'); return { moves: o.moves, lon: o.pos.b, tf: o.el.firstChild.style.transform }; });
     say(gm.moves - mv0 >= 5 && gm.lon > 126.70 && gm.lon < 126.7011 && Math.abs(g.lon - 126.7011) < 1e-7, w + ' ★ 미끄러지듯 옮긴다(가는 중 · 끝은 새 점)', JSON.stringify({ moves: gm.moves - mv0, mid: gm.lon.toFixed(6), end: g.lon }));
-    say(/^scaleX\(-1\) rotate\(-?0deg\)$/.test(g.tf) || /^scaleX\(-1\) rotate\(-?[0-9.e-]+deg\)$/.test(g.tf), w + ' ★ 동쪽으로 가면 좌우만 뒤집는다(위아래 그대로)', g.tf);
+    /* ★ 77-G3 이 바꿨다: 업종을 아는 토큰은 업종 아이콘(위쪽 = 진행 방향) → rotate(90deg) · 🚐 좌우 뒤집기는 업종 모를 때만(run77g3 이 잰다) */
+    say(g.tf === 'rotate(90deg)', w + ' ★ 동쪽으로 가면 진행 방향으로 돈다(77-G3 업종 아이콘)', g.tf);
     /* 셋째 점 1km — 바로 옮김 */
     const m2 = await p.evaluate(() => window.__kk.ovs.find((x) => x.el.className === 'tk-car').moves);
     await p.clock.runFor(5000); await p.waitForTimeout(60);

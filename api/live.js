@@ -129,8 +129,12 @@ async function doStart(A, req, res, b, now) {
 
   if (staffSide) {
     const dref = A.db.collection('orgs').doc(org).collection('drivers').doc(caller.uid);
-    let had = false;
-    try { const d = await dref.get(); had = !!(d.exists && Number((d.data() || {}).liveConsentAt) > 0); } catch (e) {}
+    let had = false, offAt = 0;
+    try { const d = await dref.get(); const dv = (d.exists && d.data()) || {}; had = Number(dv.liveConsentAt) > 0; offAt = Number(dv.liveConsentOffAt) || 0; } catch (e) {}
+    /* ★★ 77-G3(77-G2 판단 ④): ⚙ 에서 **철회한** 사람은 다시 묻지 않는다 — `why:'revoked'`(앱은 동의 창 0 · 알림은 위치 없는 판) ·
+       다시 켜는 길은 본인이 ⚙ 「위치 공유에 다시 동의」(consent grant)뿐 — 여기서 `consent:true` 가 와도 받지 않는다.
+       한 번도 답하지 않은 사람(동의도 철회도 없음)은 종전대로 `consent` 로 묻는다. */
+    if (!had && offAt > 0) return send(res, 200, { ok: false, why: 'revoked', message: '위치 공유 동의를 거두셨어요 — ⚙ 설정에서 다시 동의할 수 있어요.' });
     if (!had) {
       if (b.consent !== true) return send(res, 200, { ok: false, why: 'consent', message: '위치 공유 동의가 필요해요.' });
       await dref.set({ liveConsentAt: now }, { merge: true });
