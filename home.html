@@ -867,7 +867,7 @@ function sendInquiry(){
 document.addEventListener('DOMContentLoaded', ensureHelperBtn);
 </script>
 <script>
-/* ══ ★ 86-C: 업종 그림 날씨·계절 — 기상청 7일(서버 /api/weather) · 지역은 기기에 저장(위치 권한을 묻지 않는다) ══
+/* ══ ★ 86-C: 업종 그림 날씨·계절 — 기상청 단기예보(서버 /api/weather · 86-C3: 중기 안 씀 → 받은 날만 · 「N일 날씨」) · 지역은 기기에 저장(위치 권한을 묻지 않는다) ══
    · 지역 칸 `cos_home_wx_sido` = **기기 설정**(업체 자료 아님 · 꼬리 없음 · 로그인과 무관)
    · 계절 = 오늘 날짜(봄 3~5 · 여름 6~8 · 가을 9~11 · 겨울 12~2) → 그림 바탕색·작은 장식
    · 오늘이 비·눈이면 그림 위에 가벼운 비·눈(`prefers-reduced-motion` 이면 멈춤)
@@ -912,8 +912,8 @@ document.addEventListener('DOMContentLoaded', ensureHelperBtn);
     var t=D.days[0];
     P.innerHTML='<div class="wx-row"><span>📍</span>'+sel+'<span class="wx-today">'+esc(dayLabel(t.date,0))+' '+esc(t.icon)+' '+esc(t.word)+' '+tmp(t.min)+' / '+tmp(t.max)+'</span>'
       +(t.pop!=null?'<span style="color:#2E6BD6;font-size:13px;">☔ '+t.pop+'%</span>':'')
-      +'<button type="button" class="wx-more" id="wx-more" aria-expanded="'+(_open?'true':'false')+'">'+(_open?'7일 접기 ▴':'7일 날씨 ▾')+'</button></div>'
-      +(_open?'<div class="wx-days">'+D.days.map(function(d,i){ return '<div class="wx-day"><div>'+esc(dayLabel(d.date,i))+'</div><span class="i">'+esc(d.icon)+'</span><span class="t">'+tmp(d.min)+'/'+tmp(d.max)+'</span>'+(d.pop!=null?'<div class="p">'+d.pop+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
+      +'<button type="button" class="wx-more" id="wx-more" aria-expanded="'+(_open?'true':'false')+'">'+(_open?(D.days.length+'일 접기 ▴'):(D.days.length+'일 날씨 ▾'))+'</button></div>'
+      +(_open?'<div class="wx-days"'+(D.days.length<=5?' style="grid-template-columns:repeat('+D.days.length+',minmax(0,1fr))"':'')+'>'+D.days.map(function(d,i){ return '<div class="wx-day"><div>'+esc(dayLabel(d.date,i))+'</div><span class="i">'+esc(d.icon)+'</span><span class="t">'+tmp(d.min)+'/'+tmp(d.max)+'</span>'+(d.pop!=null?'<div class="p">'+d.pop+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
       +'<div class="wx-src">기상청 제공</div>';
     P.hidden=false;
     el('wx-sido').onchange=function(){ setSido(this.value); load(); };
@@ -922,7 +922,7 @@ document.addEventListener('DOMContentLoaded', ensureHelperBtn);
     document.querySelectorAll('#biz .biz-head').forEach(function(h){
       var c=h.querySelector('.wx-chip'); if(!c){ c=document.createElement('span'); c.className='wx-chip'; c.setAttribute('role','button'); h.appendChild(c);
         c.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); _open=true; paint(); try{ el('wx-panel').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} }); }
-      c.textContent=t.icon+' '+tmp(t.max); c.title='오늘 '+D.area+' '+t.word+' · 눌러 7일 날씨';
+      c.textContent=t.icon+' '+tmp(t.max); c.title='오늘 '+D.area+' '+t.word+' · 눌러 '+D.days.length+'일 날씨';
     });
     var art=document.querySelector('.hero-art');
     if(art){ var b=art.querySelector('.wx-hero'); if(!b){ b=document.createElement('div'); b.className='wx-hero'; art.appendChild(b); }

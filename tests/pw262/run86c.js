@@ -1,11 +1,12 @@
 /* tests/ 로 옮김(코스로드53) — 저장소 루트는 이 줄로 찾는다(절대경로 금지). */
 const COS_ROOT = require('path').resolve(__dirname, '../..').replace(/\\/g, '/');
 /* 코스로드86-C(v352) · 86-C2(v353) 실제 크롬 390·360 — 홈페이지 날씨·계절 그림 · 앱 날씨
-   홈 ① 업종 카드 넷에 오늘 날씨 · 맨 위 그림 배지 · 「7일 날씨 ▾」 펼침 · 「기상청 제공」
+   ★ 86-C3(v354): 가짜 응답 = 단기 다섯 날(중기 꺼짐 · 실제 응답과 같은 꼴) → 「5일 날씨 ▾」 · 칸 다섯 · 「—」 0
+   홈 ① 업종 카드 넷에 오늘 날씨 · 맨 위 그림 배지 · 「N일 날씨 ▾」 펼침 · 「기상청 제공」
       ② 카드 날씨를 눌러도 체험 화면으로 안 넘어간다(펼침만) · 지역 바꾸기 → ?sido= 바뀜 · 기기 저장(cos_home_wx_sido) · 다시 열면 그 지역
       ③ 계절 넷(봄·여름·가을·겨울) 바탕·장식 · 비·눈 효과 · 동작 줄이기면 멈춤 · 맑음이면 효과 0
       ④ 실패(ok:false · 망 끊김)면 날씨 칸 전부 숨김(오류 글 0) · 위치 권한을 묻지 않는다 · 390·360 가로 넘침 0
-   앱 ⑤ 관리자 현황 — 업체 위치 좌표로 ?lat=&lng= · 오늘 한 줄 · 누르면 7일 · 「기상청 제공」
+   앱 ⑤ 관리자 현황 — 업체 위치 좌표로 ?lat=&lng= · 오늘 한 줄 · 누르면 N일 · 「기상청 제공」
       ⑥ 새 업체 기본 좌표(37.4467·126.6516) → 날씨 칸 0 · 요청 0 / 실패 → 숨김
       ⑦ 86-C2 관리자 줄 비·눈 효과(상자 안 · 맑음 0 · 동작 줄이기면 멈춤) · 업종 넷
       ⑧ 86-C2 기사 — 출근 전 첫 화면 날씨 카드(인사 · 카드 안 비·눈 · ✕ 하나) · 출근하면(운행 중) 날씨 0 · 퇴근 뒤 다시 ·
@@ -29,7 +30,8 @@ function days(kind0) {
   const K = [[kind0 || 'sun', '☀️', '맑음'], ['cloud', '⛅', '구름많음'], ['rain', '🌧️', '비'], ['overcast', '☁️', '흐림'], ['snow', '❄️', '눈'], ['sun', '☀️', '맑음'], ['cloud', '⛅', '구름많음']];
   const IC = { sun: ['☀️', '맑음'], rain: ['🌧️', '비'], snow: ['❄️', '눈'], sleet: ['🌨️', '비/눈'], cloud: ['⛅', '구름많음'] };
   if (kind0) { K[0] = [kind0, IC[kind0][0], IC[kind0][1]]; }
-  return K.map((k, i) => ({ date: td(i), min: -3 + i, max: 5 + i, pop: [10, 20, 70, 30, 60, 0, 10][i], kind: k[0], icon: k[1], word: k[2], src: i < 5 ? 'short' : 'mid' }));
+  /* 86-C3: 중기를 안 쓰므로 실제 응답처럼 단기 다섯 날만 */
+  return K.slice(0, 5).map((k, i) => ({ date: td(i), min: -3 + i, max: 5 + i, pop: [10, 20, 70, 30, 60][i], kind: k[0], icon: k[1], word: k[2], src: 'short' }));
 }
 /* 가짜 날씨 창구 — 나중에 건 그물이 이긴다(모두 막는 ** 를 먼저) */
 async function wxRoute(p, mode) {
@@ -135,7 +137,7 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
 (async () => {
   const b = await chromium.launch();
   try {
-    console.log('════ 홈 ① 카드 넷 · 그림 배지 · 7일');
+    console.log('════ 홈 ① 카드 넷 · 그림 배지 · N일');
     for (const w of [390, 360]) {
       const p = await homePage(b, w, 'ok');
       const st = await p.evaluate(() => ({
@@ -152,7 +154,8 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
       ck(w + '   「기상청 제공」 · 기본 지역 서울(위치 권한 묻지 않음)', st.src + '/' + st.sel + '/' + p.__wx[0], 'true/seoul/?sido=seoul');
       await p.click('#wx-more');
       const d7 = await p.evaluate(() => [...document.querySelectorAll('.wx-days .wx-day')].map((x) => x.querySelector('.i').textContent).join(''));
-      ck(w + ' ★ 「7일 날씨 ▾」 → 일곱 칸', [...d7].length > 0 && d7, '☀️⛅🌧️☁️❄️☀️⛅');
+      ck(w + ' ★ 「5일 날씨 ▾」 → 다섯 칸', [...d7].length > 0 && d7, '☀️⛅🌧️☁️❄️');
+      ck(w + ' ★ 86-C3 글 「5일 접기」 · 「7일」 0 · 「—」 0 · 칸 다섯이 한 줄', await p.evaluate(() => { const P = document.getElementById('wx-panel'); const t = P.textContent; const ds = [...P.querySelectorAll('.wx-day')]; return /5일 접기/.test(t) + '/' + /7일/.test(t) + '/' + /—/.test(t + document.querySelector('.wx-hero').textContent + [...document.querySelectorAll('.wx-chip')].map((c) => c.textContent).join('')) + '/' + (new Set(ds.map((d) => Math.round(d.getBoundingClientRect().top)))).size; }), 'true/false/false/1');
       const ov = await overflow(p);
       const cut = await p.evaluate(() => [...document.querySelectorAll('.wx-chip,.wx-hero,.wx-day')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5; }).length);
       ck(w + '   가로 넘침 0 · 날씨 칸 잘림 0', ov + '/' + cut, '0/0');
@@ -168,7 +171,7 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
       const pages0 = p.__ctx.pages().length;
       await p.click('#biz .biz:nth-child(2) .wx-chip');
       await p.waitForTimeout(400);
-      ck('★ 카드 날씨 누름 → 체험 화면 안 열림 · 7일 펼침', (p.__ctx.pages().length === pages0) + '/' + (p.url() === before) + '/' + (await p.locator('.wx-days .wx-day').count()), 'true/true/7');
+      ck('★ 카드 날씨 누름 → 체험 화면 안 열림 · 7일 펼침', (p.__ctx.pages().length === pages0) + '/' + (p.url() === before) + '/' + (await p.locator('.wx-days .wx-day').count()), 'true/true/5');
       await p.selectOption('#wx-sido', 'busan');
       await p.waitForTimeout(500);
       const st = await p.evaluate(() => ({ ls: localStorage.getItem('cos_home_wx_sido'), hero: document.querySelector('.wx-hero').textContent }));
@@ -221,11 +224,12 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
       await p.evaluate(() => renderAdminTab('dashboard'));
       await p.waitForTimeout(500);
       const st = await p.evaluate(() => { const a = document.getElementById('wx-dash'); return a ? (a.style.display + '|' + a.textContent.replace(/\s+/g, ' ').trim()) : 'none'; });
-      ck(w + ' ★ 현황 날씨 한 줄(업체 좌표) · 기상청 제공', st, 'block|📍 서울오늘 ☀️ 맑음 -3° / 5°☔ 10%7일 날씨 ▾기상청 제공');
+      ck(w + ' ★ 현황 날씨 한 줄(업체 좌표) · 기상청 제공', st, 'block|📍 서울오늘 ☀️ 맑음 -3° / 5°☔ 10%5일 날씨 ▾기상청 제공');
       ck(w + '   요청 = ?lat=37.56&lng=126.98 한 번', p.__wx.join(','), '?lat=37.56&lng=126.98');
       await p.evaluate(() => document.querySelector('#wx-dash > div').click());
       const n = await p.evaluate(() => document.querySelectorAll('#wx-dash > div:nth-child(2) > div').length);
-      ck(w + ' ★ 누르면 7일', n, 7);
+      ck(w + ' ★ 누르면 5일(받은 날 수)', n, 5);
+      ck(w + '   86-C3 「5일 접기」 · 「7일」 0 · 「—」 0', await p.evaluate(() => { const t = document.getElementById('wx-dash').textContent; return /5일 접기/.test(t) + '/' + /7일/.test(t) + '/' + /—/.test(t); }), 'true/false/false');
       await p.evaluate(() => renderAdminTab('dashboard'));
       await p.waitForTimeout(300);
       ck(w + '   다시 그려도 요청 그대로 1(30분 기억)', p.__wx.length, 1);
@@ -270,7 +274,7 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
         ck(biz + ' ' + mode + (mode === 'ok' ? ' ★ 맑음 → 효과 0' : ' ★ 줄 상자 안에만 · 누름 통과 · 움직임'), st, exp);
         if (mode === 'rain') {
           await p.evaluate(() => document.querySelector('#wx-dash > div').click());
-          ck(biz + '   효과 위로도 눌린다(7일 펼침)', await p.evaluate(() => document.querySelectorAll('#wx-dash > div:nth-child(2) > div').length), 7);
+          ck(biz + '   효과 위로도 눌린다(5일 펼침)', await p.evaluate(() => document.querySelectorAll('#wx-dash > div:nth-child(2) > div').length), 5);
           ck(biz + '   넘침 0 · 오류 0', (await overflow(p)) + '/' + p.__errs.length, '0/0');
         }
         await p.__ctx.close();

@@ -1,6 +1,6 @@
 /* tests/ 로 옮김(코스로드53) — 저장소 루트는 이 줄로 찾는다(절대경로 금지). */
 const COS_ROOT = require('path').resolve(__dirname, '..').replace(/\\/g, '/');
-/* 코스로드86-C — 날씨 창구 (api/weather.js · lib/weather-core.js · v352)
+/* 코스로드86-C — 날씨 창구 (api/weather.js · lib/weather-core.js · v352) · 86-C3(v354): 중기 꺼짐(USE_MID=false) → 기상청 1회 · 단기에서 온 날만 · 빈 칸 0
    보는 것
      ① 격자 변환 — 기상청 공식 격자 표(가이드 첨부 엑셀 · 393행) · 시도 행 전부 정확 · 나머지 98% 이상 정확 · 틀려도 ±1
      ② 발표 시각 — 단기 Base_time 8회 + 10분 · 중기 18시(2026-11-26 이후 하루 한 번) + 30분
@@ -95,6 +95,8 @@ ck('★ 7일 — 오늘~12/12 · 단기 다섯 + 중기 둘', days.map((d) => d.
 ck('  12/10 은 단기·중기 둘 다 있어도 단기(더 정확)', days[4].src + '/' + days[4].min, 'short/1');
 ck('  아이콘·글', days.map((d) => d.icon).join('') + ' ' + days[2].word, '☀️☁️❄️🌧️⛅🌧️❄️ 눈');
 ck('  응답 꼴 — 칸 이름', Object.keys(days[0]).join(','), 'date,min,max,pop,kind,icon,word,src');
+ck('★ 86-C3 최저·최고가 빈 날은 뺀다(「—」 칸 0)', W.buildDays({ '20261206': { min: 1, max: 5, pop: 0, kind: 'sun' }, '20261207': { min: null, max: 4, pop: 10, kind: 'cloud' }, '20261208': { min: 0, max: null, pop: 0, kind: 'sun' }, '20261209': { min: -1, max: 3, pop: 20, kind: 'rain' } }, {}, NOW).map((d) => d.date.slice(5)).join(','), '12-06,12-09');
+ck('★ 86-C3 USE_MID = false(중기 꺼짐 · 함수는 그대로)', W.USE_MID + '/' + (typeof W.summarizeMid) + '/' + (typeof W.midTmFc), 'false/function/function');
 ck('  기상청 오류 코드 → err', JSON.stringify(W.itemsOf({ response: { header: { resultCode: '22' } } })), '{"err":"kma22"}');
 
 console.log(NL + '════ ④ 창구 (가짜 기상청 · 진짜 호출 0)');
@@ -105,11 +107,11 @@ console.log(NL + '════ ④ 창구 (가짜 기상청 · 진짜 호출 0)'
   const body = src.replace(/^import \{ rlGuard \} from '\.\.\/lib\/rate-limit\.js';$/m, '')
     .replace(/^import \* as W from '\.\.\/lib\/weather-core\.js';$/m, '')
     .replace('export default async function handler', 'return async function handler');
-  const mkHandler = (env, fetchImpl, rl, now) => {
+  const mkHandler = (env, fetchImpl, rl, now, Wx) => {
     const logs = [];
     const fn = new Function('W', 'rlGuard', 'fetch', 'process', 'console', 'Date', body);
     const D = class extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
-    const h = fn(W, rl, fetchImpl, { env }, { log: (m) => logs.push(String(m)) }, D);
+    const h = fn(Wx || W, rl, fetchImpl, { env }, { log: (m) => logs.push(String(m)) }, D);
     h.logs = logs;
     return h;
   };
@@ -132,17 +134,24 @@ console.log(NL + '════ ④ 창구 (가짜 기상청 · 진짜 호출 0)'
   const calls = [];
   const H = mkHandler(ENV, fake(calls), rl, NOW);
   const r1 = resOf(); await H(req({ sido: 'seoul' }), r1);
-  ck('★ 시도(서울) → ok · 7일 · 출처 기상청', r1.code + '/' + r1.body.ok + '/' + r1.body.days.length + '/' + r1.body.src + '/' + r1.body.area, '200/true/7/기상청/서울');
-  ck('  기상청 호출 셋(단기 1 · 중기 육상 1 · 기온 1)', calls.length + ' ' + calls.map((u) => (/getVilageFcst/.test(u) ? 'S' : /Land/.test(u) ? 'L' : 'T')).join(''), '3 SLT');
+  ck('★ 시도(서울) → ok · 단기에서 온 날만(5일) · 출처 기상청', r1.code + '/' + r1.body.ok + '/' + r1.body.days.length + '/' + r1.body.src + '/' + r1.body.area, '200/true/5/기상청/서울');
+  ck('★ 86-C3 기상청 호출 1(단기만 · 중기 0)', calls.length + ' ' + calls.map((u) => (/getVilageFcst/.test(u) ? 'S' : /Land/.test(u) ? 'L' : 'T')).join(''), '1 S');
+  ck('  날마다 최저·최고가 있다(「—」 0) · 모두 단기', r1.body.days.every((d) => d.min != null && d.max != null && d.src === 'short'), true);
   ck('  단기 요청 칸 — base 1100 · 격자 60,127 · JSON · 1~2000행', /base_date=20261206&base_time=1100&nx=60&ny=127/.test(calls[0]) && /dataType=JSON/.test(calls[0]) && /numOfRows=2000/.test(calls[0]), true);
-  ck('  중기 요청 칸 — regId 11B00000/11B10101 · tmFc 어제 18시', /regId=11B00000&tmFc=202612051800/.test(calls[1]) && /regId=11B10101&tmFc=202612051800/.test(calls[2]), true);
+  {
+    /* 켤 수 있게 — USE_MID 를 참으로 준 판은 예전처럼 세 번 · 중기 칸 그대로 · 7일 */
+    const cm = [];
+    const HM = mkHandler(ENV, fake(cm), async () => null, NOW, Object.assign({}, W, { USE_MID: true }));
+    const rm = resOf(); await HM(req({ sido: 'seoul' }), rm);
+    ck('  USE_MID 를 켜면 — 호출 셋(SLT) · 중기 칸(regId·tmFc 어제 18시) · 7일', cm.length + ' ' + cm.map((u) => (/getVilageFcst/.test(u) ? 'S' : /Land/.test(u) ? 'L' : 'T')).join('') + '/' + (/regId=11B00000&tmFc=202612051800/.test(cm[1]) && /regId=11B10101&tmFc=202612051800/.test(cm[2])) + '/' + rm.body.days.length, '3 SLT/true/7');
+  }
   ck('  키 = 인코딩(디코딩 키는 한 번 인코딩)', /serviceKey=KMA-TEST-KEY%2B%2F%3D&/.test(calls[0]), true);
   ck('  Cache-Control 30분', r1.h['cache-control'], 'public, s-maxage=1800, stale-while-revalidate=600');
   ck('  횟수 셈 1번(기상청 부르기 전)', rlCalls, 1);
   const r2 = resOf(); await H(req({ sido: 'seoul' }), r2);
-  ck('★ 같은 30분 안 둘째 — 기상청 0 · 셈 0(캐시)', calls.length + '/' + rlCalls + '/' + r2.body.ok, '3/1/true');
+  ck('★ 같은 30분 안 둘째 — 기상청 0 · 셈 0(캐시)', calls.length + '/' + rlCalls + '/' + r2.body.ok, '1/1/true');
   const r3 = resOf(); await H(req({ lat: '37.56', lng: '126.98' }), r3);
-  ck('  좌표(서울 시청 근처) = 같은 격자 → 캐시', calls.length + '/' + r3.body.nx + ',' + r3.body.ny, '3/60,127');
+  ck('  좌표(서울 시청 근처) = 같은 격자 → 캐시', calls.length + '/' + r3.body.nx + ',' + r3.body.ny, '1/60,127');
   /* CORS */
   ck('★ CORS 코스로드 주소는 그대로 돌려줌', r1.h['access-control-allow-origin'], 'https://cosroad.com');
   const r4 = resOf(); await H(req({ sido: 'seoul' }, 'https://evil.example'), r4);
@@ -158,7 +167,7 @@ console.log(NL + '════ ④ 창구 (가짜 기상청 · 진짜 호출 0)'
   const c3 = [];
   const H3 = mkHandler(ENV, fake(c3, (u) => (/KMA-TEST/.test(u) ? { text: async () => '<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>' } : null)), rl, NOW);
   const r7 = resOf(); await H3(req({ sido: 'daegu' }), r7);
-  ck('★ 첫 키 미등록(30, XML) → DATA_GO_KR_KEY 로 한 번 → ok', r7.body.ok + '/' + c3.filter((u) => /DGK-TEST-KEY/.test(u)).length, 'true/3');
+  ck('★ 첫 키 미등록(30, XML) → DATA_GO_KR_KEY 로 한 번 → ok', r7.body.ok + '/' + c3.filter((u) => /DGK-TEST-KEY/.test(u)).length, 'true/1');
   const c4 = [];
   const H4 = mkHandler({}, fake(c4), rl, NOW);
   const r8 = resOf(); await H4(req({ sido: 'seoul' }), r8);
@@ -173,6 +182,10 @@ console.log(NL + '════ ④ 창구 (가짜 기상청 · 진짜 호출 0)'
   ck('  모르는 시도 → ok:false sido', r11.body.why, 'sido');
   const busy = mkHandler(ENV, fake([]), async () => ({ code: 429, message: 'x' }), NOW);
   const r12 = resOf(); await busy(req({ sido: 'ulsan' }), r12);
+  const c6 = [];
+  const H6 = mkHandler(ENV, fake(c6, (u) => (/getVilageFcst/.test(u) ? { text: async () => JSON.stringify({ response: { header: { resultCode: '03' } } }) } : null)), rl, NOW);
+  const r13 = resOf(); await H6(req({ sido: 'gwangju' }), r13);
+  ck('★ 86-C3 단기 실패(03) → ok:false(중기로 메우지 않음) · 중기 호출 0', r13.body.ok + '/' + r13.body.why + '/' + c6.filter((u) => /MidFcst/.test(u)).length, 'false/kma/0');
   ck('  횟수 제한에 걸리면 → ok:false busy(200)', r12.code + '/' + r12.body.why, '200/busy');
   const allLogs = [H, H2, H3, H4, H5].map((h) => h.logs.join(NL)).join(NL);
   ck('★ 기록에 키 값 0', /KMA-TEST-KEY|DGK-TEST-KEY/.test(allLogs), false);

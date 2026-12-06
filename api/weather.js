@@ -6,6 +6,7 @@
 // 근거 = 기상청 공식 활용가이드 원문(공공데이터포털 첨부 · 결과_86C 2절 대조표) · 계산은 `lib/weather-core.js` 한 벌.
 // ★ 키: Vercel 환경변수 `KMA_SERVICE_KEY`(없거나 키 오류면 `DATA_GO_KR_KEY` 로 한 번) — **키 값은 응답·기록에 넣지 않는다.**
 // ★ 캐시: ① 서버 메모리(같은 격자·같은 발표 시각) ② `Cache-Control: s-maxage=1800`(30분 · Vercel 앞단)
+// ★★ 86-C3: 중기는 `W.USE_MID` 가 거짓이면 **안 부른다**(지금 꺼짐) — 캐시 없을 때 기상청 **1회**(단기만) · days = 단기에서 온 날만
 // ★ 횟수 제한: 기상청을 **부르기 바로 전에만** 센다(`lib/rate-limit.js` 'weather' · 캐시에 맞으면 세지 않는다 · 78-E 원칙)
 // ★ CORS: 코스로드 주소 셋만(홈 cosroad.com · 앱 cosroad.com/www · vercel)
 
@@ -104,15 +105,17 @@ export default async function handler(req, res) {
 
   /* 캐시에 다 있으면 기상청도 횟수 셈도 없이 바로 */
   const sk = 's:' + place.nx + ',' + place.ny + ':' + W.shortBase(now).date + W.shortBase(now).time;
-  const mk = place.city ? ('m:' + place.city.land + ',' + place.city.ta + ':' + W.midTmFc(now)) : '';
+  const midOn = !!(W.USE_MID && place.city);
+  const mk = midOn ? ('m:' + place.city.land + ',' + place.city.ta + ':' + W.midTmFc(now)) : '';
   if (!(cacheGet(sk, now) && (!mk || cacheGet(mk, now)))) {
     const rl = await rlGuard(req, 'weather', now);
     if (rl) return no('busy', 120);
   }
   let sh, md;
   try { sh = await loadShort(place.nx, place.ny, now); } catch (e) { sh = { err: 'short' }; }
-  try { md = await loadMid(place.city, now); } catch (e) { md = { err: 'mid' }; }
-  if (sh.err && md.err) { console.log('[weather] 기상청 실패 ' + sh.err + '/' + md.err); return no('kma', 300); }
+  if (midOn) { try { md = await loadMid(place.city, now); } catch (e) { md = { err: 'mid' }; } }
+  else md = { v: {} };                  /* 86-C3: 중기 꺼짐 — 호출 0 */
+  if (sh.err && (!midOn || md.err)) { console.log('[weather] 기상청 실패 ' + sh.err + '/' + (md.err || '-')); return no('kma', 300); }
   const days = W.buildDays(sh.v || {}, md.v || {}, now);
   if (!days.length) return no('empty', 300);
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=600');
