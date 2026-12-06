@@ -15,6 +15,8 @@
 # ★★ **토큰은 이 서버가 만들고 화면에 찍지 않습니다.** Vercel 에 넣을 때만
 #   `sudo cat /etc/cosroad-relay/env` 로 보세요 — 그 화면은 **아무에게도 보내지 마세요**.
 #
+# ★ 87-A: 중계는 손님 둘(cosroad · roadjob)을 받는다 — 이 설치는 **코스로드 토큰(RELAY_TOKEN)만** 만든다.
+#   로드잡 토큰·허용 목록(RELAY_TOKEN_ROADJOB · RELAY_ALLOW_*_ROADJOB)은 README 「ⓡ」 손순서로 사장님이 넣는다.
 # ★ 하는 일: 방화벽 → SSH 잠금 → Caddy → Node 20 → 토큰 → 중계 프로그램 → systemd → Caddy 설정 → 확인
 # ★ **문자·알림톡은 한 통도 보내지 않습니다**(알리고로 나가는 요청 0).
 # ★ 80 번 포트는 **열지 않습니다**(Caddy 가 443 만으로 인증서를 받습니다).
@@ -444,5 +446,6 @@ printf '       ALIGO_RELAY_TOKEN = (아래 줄로 보신 값 · Secret 으로)\n
 printf '         sudo cat /etc/cosroad-relay/env\n'
 printf '       ★ 그 화면은 **아무에게도 보내지 마세요**(클로드에게도).\n'
 printf '  3) 넣은 뒤 _test 업체에서 문자 1통만 보내 확인합니다.\n'
+printf '  4) 로드잡 손님(87-A)은 README 「ⓡ 손님 둘」 손순서로 따로 엽니다 — 이 설치는 로드잡 칸을 건드리지 않습니다.\n'
 printf '\n이 설치로 문자·알림톡은 **한 통도 나가지 않았습니다.**\n'
 printf '다시 돌려도 괜찮습니다 — 이미 된 단계는 지나갑니다.\n'

@@ -1,4 +1,4 @@
-# 알리고 중계 서버 — 설치 글 (v319 · 코스로드74-B)
+# 알리고 중계 서버 — 설치 글 (v319 · 코스로드74-B · 87-A 손님 둘 → 아래 「ⓡ」)
 
 알리고가 **고정 IP만** 받게 바뀌었습니다. Vercel 함수는 나가는 IP 가 바뀌므로, **알리고 호출만**
 이 서버(공인 IP 하나)를 거쳐 나가게 합니다 → 알리고가 보는 IP 는 **늘 같습니다**.
@@ -340,6 +340,59 @@ Vercel 에서 **`ALIGO_RELAY_URL` 만 지우고 다시 배포** → 즉시 **바
 (단 알리고가 Vercel IP 를 막고 있으면 그 길로는 안 나갑니다 — 그때는 중계를 살려야 합니다.)
 
 ---
+
+## ⓡ 손님 둘 — 로드잡 손님 칸 (87-A)
+
+중계는 **손님 둘**을 받습니다. 토큰이 누구 것인지로 손님을 가르고, **횟수 제한·허용 목록이 손님마다 따로**입니다.
+
+| 손님 | 토큰(`/etc/cosroad-relay/env`) | 횟수 제한 | 허용 목록(쉼표로 · 비면 검사 안 함) |
+|---|---|---|---|
+| `cosroad` | `RELAY_TOKEN` (종전 그대로) | 1분 600 · 1시간 6,000 | `RELAY_ALLOW_USERID_COSROAD` · `RELAY_ALLOW_SENDER_COSROAD` · `RELAY_ALLOW_TPL_COSROAD` |
+| `roadjob` | `RELAY_TOKEN_ROADJOB` (새로) | 1분 120 · 1시간 1,200 | `RELAY_ALLOW_USERID_ROADJOB` · `RELAY_ALLOW_SENDER_ROADJOB` · `RELAY_ALLOW_TPL_ROADJOB` |
+
+- 아이디 칸은 알리고 공식 이름대로 **문자 `user_id` · 알림톡 `userid`** 를 봅니다 · 발신번호 `sender` 는 **숫자만** 견줍니다 · 템플릿 `tpl_code` 는 알림톡만.
+- 목록에 없는 아이디·발신번호·템플릿이면 **403**(알리고로 안 나갑니다) · 그 칸이 몸통에 **두 번** 나와도 403.
+- ★ **로드잡 손님은 아이디·발신번호 목록이 둘 다 비면 열리지 않습니다**(묶을 계정이 없는 손님은 닫습니다).
+- 토큰이 16자 미만이거나 두 손님 토큰이 같으면 **그 손님만** 닫힙니다 · 코스로드 토큰만 있으면 **종전처럼** 뜹니다.
+- 기록 끝 칸에 **손님 이름**(`cosroad`/`roadjob`)이 남습니다 — 값(아이디·번호·템플릿·토큰)은 **남지 않습니다**.
+- ★★ 74-B 「몸통을 읽지 않는다」가 바뀐 곳: 허용 목록과 맞대려고 **세 칸만** 메모리에서 읽습니다(기록·바깥 변수 0 · 넘기는 바이트는 그대로).
+
+### 사장님 서버 손순서 — 로드잡 손님 열기 (값은 화면에 안 찍힙니다)
+
+★ 이 글이 `main` 에 올라간 **뒤에** 하세요(1번이 새 중계 프로그램을 받아 옵니다).
+★ `여기에…` 자리만 사장님이 바꿔 적습니다 — 토큰은 **서버가 만들고 화면에 안 찍습니다**.
+
+```bash
+# 1) 새 중계 프로그램 받기 · 다시 켜기 (종전 설치 두 줄 그대로 — 이미 된 단계는 지나갑니다)
+curl -fsSL https://raw.githubusercontent.com/COSROAD/cosroad/main/relay/install.sh -o install.sh
+sudo bash install.sh
+
+# 2) 로드잡 토큰 — 서버가 만들어 파일에만 넣습니다(이미 있으면 그대로 둡니다)
+sudo sh -c 'grep -q "^RELAY_TOKEN_ROADJOB=" /etc/cosroad-relay/env || { printf "RELAY_TOKEN_ROADJOB="; openssl rand -hex 32; } >> /etc/cosroad-relay/env'
+
+# 3) 로드잡 허용 목록 — 여기에… 를 바꿔 적습니다(같은 줄이 있으면 지우고 새로 넣습니다)
+sudo sed -i '/^RELAY_ALLOW_USERID_ROADJOB=/d;/^RELAY_ALLOW_SENDER_ROADJOB=/d;/^RELAY_ALLOW_TPL_ROADJOB=/d' /etc/cosroad-relay/env
+echo 'RELAY_ALLOW_USERID_ROADJOB=여기에로드잡알리고아이디' | sudo tee -a /etc/cosroad-relay/env >/dev/null
+echo 'RELAY_ALLOW_SENDER_ROADJOB=여기에로드잡발신번호(여럿이면쉼표)' | sudo tee -a /etc/cosroad-relay/env >/dev/null
+echo 'RELAY_ALLOW_TPL_ROADJOB=여기에로드잡템플릿코드(여럿이면쉼표)' | sudo tee -a /etc/cosroad-relay/env >/dev/null
+
+# 4) 권한 600 · 다시 켜기
+sudo chmod 600 /etc/cosroad-relay/env
+sudo systemctl restart cosroad-relay
+
+# 5) 확인 — 손님 이름만 나옵니다(값 0)
+curl -s https://relay.cosroad.com/healthz
+sudo journalctl -u cosroad-relay -n 5 --no-pager | grep '듣는 중'
+#    기대: … 듣는 중 · 경로 /a/sms /a/alimtalk /healthz · 손님 cosroad roadjob
+#    「손님 cosroad」만 보이면 → 로드잡이 닫혀 있습니다(까닭 한 줄이 그 위에 있습니다):
+sudo journalctl -u cosroad-relay -n 20 --no-pager | grep '손님은'
+```
+
+- **로드잡 Vercel** 에 넣을 토큰은 그때만 이 줄로 봅니다 — 그 화면은 **아무에게도 보내지 마세요**(클로드에게도):
+  `sudo grep '^RELAY_TOKEN_ROADJOB=' /etc/cosroad-relay/env | cut -d= -f2`
+- 같은 알리고 계정을 두 서비스가 함께 쓰면 **아이디가 같습니다** → 그때는 **발신번호 목록**으로 가릅니다
+  (로드잡 목록에 **로드잡 발신번호만** 넣으면 로드잡 토큰으로 코스로드 번호는 403).
+- 되돌리기: 3)의 세 줄과 2)의 줄을 지우고(`sudo sed -i '/_ROADJOB=/d' /etc/cosroad-relay/env`) 다시 켜면 로드잡 손님만 닫힙니다(코스로드 그대로).
 
 ## 중계가 죽으면
 
