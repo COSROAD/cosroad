@@ -39,7 +39,10 @@ function matcher(s, endMark, pre, oldStyle) {
   let fns;
   if (oldStyle) { const fa = s.indexOf('function helperAnswer(text)'); fns = s.slice(fa, s.indexOf('\n}\n', fa) + 3); }
   else { const fa = s.indexOf('var HELPER_MATCH'); fns = s.slice(fa, s.indexOf('\n}\n', s.indexOf('function helperAnswer(text, trusted)')) + 3); }
-  return new Function(pre + s.slice(a, b) + '\nfunction helperNorm(s){ return String(s||"").toLowerCase().replace(/\\s+/g,""); }\n' + fns + '\nreturn {QA:HELP_QA, ans:helperAnswer};')();
+  /* ★ 89-C: helperAnswer 가 업종 거름 helperQaBizOk(한 줄 함수)를 쓴다 — 있으면 같이 뜨고, 업종은 학원으로 둔다 */
+  const qb = s.indexOf('function helperQaBizOk(');
+  const qbSrc = qb < 0 ? '' : s.slice(qb, s.indexOf('\n', qb)) + '\nvar __BIZ="academy"; function getBizType(){ return __BIZ; }\n';
+  return new Function(pre + s.slice(a, b) + '\nfunction helperNorm(s){ return String(s||"").toLowerCase().replace(/\\s+/g,""); }\n' + qbSrc + fns + '\nreturn {QA:HELP_QA, ans:helperAnswer, setBiz:function(b){ if(typeof __BIZ!=="undefined") __BIZ=b; }};')();
 }
 const PRE_APP = 'var SHARE_DAYS=30; var T=function(x){return x;}; var currentMode="admin"; function helperTerm(s){return s;}\n';
 const app = matcher(APP, 'var helperOpen=false', PRE_APP);
@@ -87,9 +90,12 @@ const KNOW = '지식 문서 '.repeat(50);
     .forEach(([q, w]) => ck('  보통 질문 「' + q + '」 → 문답 그대로', show(app.ans(q)), w));
   ck('  「회원」 한 낱말만(질문 전부) → 셈(덮는 비율 40% 이상)', show(app.ans('회원')).split(':')[0] !== 'weak', true);
   const SAMPLES = ['출근·퇴근 방법', '차계부 입력 방법', 'T맵 5곳 이어가기', '납품완료 체크', '엑셀 업로드 방법', '주소 검색 요령', '거래명세서 작성', '급여상세 보기'];
-  ck('★ 예시 단추 8 — 앞 판과 같은 답(trusted)', SAMPLES.filter((t) => show(app.ans(t, 1)) === show(appOld.ans(t))).length, 8);
-  ck('  예시 단추 8 — 엄격으로 물어도 같은 답', SAMPLES.filter((t) => show(app.ans(t)) === show(appOld.ans(t))).length, 8);
-  ck('★ 문답 제목 그대로 ' + app.QA.length + '개 → 전부 그 문답', app.QA.filter((it) => { const r = app.ans(it.t); return r.type === 'answer' && r.item === it; }).length, app.QA.length);
+  /* ★ 89-C 가 바꿨다: 문답에 업종 표(biz)가 붙어 다른 업종 문답은 답 대신 「○○ 업종용」 — 그래서 **그 문답이 속한 업종**에서 잰다 */
+  const bizOf = (title) => { const it = app.QA.find((x) => x.t === title); return (it && it.biz) ? it.biz[0] : 'academy'; };
+  const inBiz = (t, fn) => { const o = appOld.ans(t); app.setBiz(o.item ? bizOf(o.item.t) : 'academy'); const r = fn(); app.setBiz('academy'); return r; };
+  ck('★ 예시 단추 8 — 앞 판과 같은 답(trusted · 그 문답 업종에서)', SAMPLES.filter((t) => inBiz(t, () => show(app.ans(t, 1))) === show(appOld.ans(t))).length, 8);
+  ck('  예시 단추 8 — 엄격으로 물어도 같은 답(그 문답 업종에서)', SAMPLES.filter((t) => inBiz(t, () => show(app.ans(t))) === show(appOld.ans(t))).length, 8);
+  ck('★ 문답 제목 그대로 ' + app.QA.length + '개 → 전부 그 문답', app.QA.filter((it) => { app.setBiz(it.biz ? it.biz[0] : 'academy'); const r = app.ans(it.t); app.setBiz('academy'); return r.type === 'answer' && r.item === it; }).length, app.QA.length);   /* ★ 89-C: 그 문답 업종에서 */
   ck('  문답 수 89(늘지 않음 · 한 건 고침 · 그 회차 커밋)', matcher(AT, 'var helperOpen=false', PRE_APP).QA.length, 89);
   ck('  앞 판에서 제목 그대로 물으면 답 하나가 아니던 것(고르기 되돌이)', appOld.QA.filter((it) => appOld.ans(it.t).type !== 'answer').length > 0, true);
 

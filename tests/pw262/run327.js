@@ -172,6 +172,7 @@ const draw = (p, a) => p.evaluate(async (o) => {
     /* 도우미 창을 실제로 열어 새 문답이 그려지는지 */
     const r2 = await p.evaluate(async () => {
       currentMode = 'admin';
+      window._userBizType = 'academy';   /* ★ 89-C: 문답에 업종 표가 붙었다 — 「요일별 설정」은 학원·공공 문답이라 학원에서 묻는다(앞 단계가 다른 업종으로 둘 수 있다) */
       if (typeof openHelperChat === 'function') openHelperChat();
       else if (typeof ensureHelperBtn === 'function') { ensureHelperBtn(); document.getElementById('helper-fab').click(); }
       await new Promise((x) => setTimeout(x, 400));

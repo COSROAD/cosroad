@@ -74,14 +74,17 @@ function qaOf(src) {
 }
 const QA = qaOf(APP);
 /* 앱의 매칭 함수를 그대로 써서 「그 검색어로 찾히나」를 잰다 */
-function answerOf(q, mode) {
+function answerOf(q, mode, biz) {
   const pre = 'var HELP_QA=' + JSON.stringify(QA) + ';' + NL
     + 'var currentMode=' + JSON.stringify(mode) + ';' + NL;
   // eslint-disable-next-line no-new-func
   /* ★ 89-A: helperAnswer 가 고르기 점수(HELPER_MATCH·helperKeyHit·helperScore)와 제목 맞춤(helperTerm)을 쓴다 — 그 한 벌도 같이 뜬다 */
   const ma = CODE.indexOf('var HELPER_MATCH'), mb = ma < 0 ? -1 : CODE.indexOf('function helperAnswer(', ma);
   const MATCH = ma < 0 ? '' : CODE.slice(ma, mb);
-  return new Function(pre + 'function helperTerm(s){ return s; }' + NL + MATCH + NL + grab(CODE, 'helperNorm') + NL + grab(CODE, 'helperAnswer') + NL
+  /* ★ 89-C: 업종 거름 helperQaBizOk(한 줄 함수)도 같이 뜬다 — 이 묶음의 문답은 학원·공공(79-D) 이라 업종은 학원 */
+  const qb = CODE.indexOf('function helperQaBizOk(');
+  const QB = qb < 0 ? '' : CODE.slice(qb, CODE.indexOf(NL, qb)) + NL + 'function getBizType(){ return ' + JSON.stringify(biz || 'academy') + '; }' + NL;
+  return new Function(pre + 'function helperTerm(s){ return s; }' + NL + QB + MATCH + NL + grab(CODE, 'helperNorm') + NL + grab(CODE, 'helperAnswer') + NL
     + 'var r=helperAnswer(' + JSON.stringify(q) + ');'
     + 'return (r.item?[r.item.t]:(r.items||[]).map(function(x){return x.t;}));')();
 }
@@ -219,7 +222,7 @@ console.log(NL + '════ ⑤ 문답표 — 새 셋 · 검색어 · 고친 
   ck('★★ 「요일별」에 **물류 배송현황이 안 섞인다**',
     answerOf('요일별', 'admin').indexOf('배송현황 (물류·택배)') < 0, true);
   ck('  대조 — 「요일별배송」으로는 그 글이 나온다',
-    answerOf('요일별배송', 'admin').indexOf('배송현황 (물류·택배)') >= 0, true);
+    answerOf('요일별배송', 'admin', 'logistics').indexOf('배송현황 (물류·택배)') >= 0, true);   /* ★ 89-C: 그 문답은 물류·택배 것 — 그 업종에서 잰다 */
   /* 고친 아홉 자리 — 글자로 확인 */
   const has = (t, s) => ((byT(t) || {}).a || '').indexOf(s) >= 0;
   ck('고침 — 회원 등록에 요일별 줄', has('회원/거래처 등록', '요일마다 다른가요'), true);

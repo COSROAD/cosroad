@@ -150,8 +150,8 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
       }));
       ck(w + ' ★ 날씨 줄 보임 · 카드 넷 모두 날씨', st.panel + '/' + st.chips, 'true/4');
       ck(w + '   카드 글 = 오늘 아이콘 + 최고 기온', st.chipTxt, '☀️ 5°');
-      ck(w + '   그림 배지 — 지역·아이콘·기온·기상청', st.hero, '📍 서울 ☀️ -3°/5°기상청');
-      ck(w + '   「기상청 제공」 · 기본 지역 서울(위치 권한 묻지 않음)', st.src + '/' + st.sel + '/' + p.__wx[0], 'true/seoul/?sido=seoul');
+      ck(w + '   그림 배지 — 지역·아이콘·기온(「기상청」 0 · 89-C)', st.hero, '📍 서울 ☀️ -3°/5°'); /* ★ 89-C 가 바꿨다: 「기상청」 글자는 홈 푸터 한 줄만(앱 0) · 그림 장식은 이모지 대신 SVG 층 */
+      ck(w + '   날씨 줄 「기상청 제공」 0(89-C) · 기본 지역 서울(위치 권한 묻지 않음)', st.src + '/' + st.sel + '/' + p.__wx[0], 'false/seoul/?sido=seoul'); /* ★ 89-C 가 바꿨다: 「기상청」 글자는 홈 푸터 한 줄만(앱 0) · 그림 장식은 이모지 대신 SVG 층 */
       await p.click('#wx-more');
       const d7 = await p.evaluate(() => [...document.querySelectorAll('.wx-days .wx-day')].map((x) => x.querySelector('.i').textContent).join(''));
       ck(w + ' ★ 「5일 날씨 ▾」 → 다섯 칸', [...d7].length > 0 && d7, '☀️⛅🌧️☁️❄️');
@@ -187,24 +187,28 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
     console.log('\n════ 홈 ③ 계절 넷 · 비·눈');
     {
       const p = await homePage(b, 390, 'ok');
+      /* ★ 89-C 가 바꿨다: 계절 장식은 이모지 다섯 개 → SVG 층(`.wx-season-layer` · 나무·지붕·바닥) · 비·눈은 CSS 알갱이 → 캔버스 하나 */
       const S = await p.evaluate(() => [[2026, 3, 15], [2026, 7, 1], [2026, 10, 10], [2026, 11, 20], [2027, 1, 5]].map((a) => {
         window.__cosWx.seasonPaint(new Date(a[0], a[1], a[2]));
-        const box = document.querySelector('.hero-art .wx-season');
-        return document.body.className.match(/season-\w+/)[0].slice(7) + ':' + box.querySelectorAll('i').length + box.querySelector('i').textContent + ':' + getComputedStyle(document.querySelector('.hero')||document.body).backgroundColor.length;
+        const l = document.querySelector('.hero-art .wx-season-layer');
+        return document.body.className.match(/season-\w+/)[0].slice(7) + ':' + (l && l.getAttribute('data-season')) + ':' + (l ? l.childNodes.length > 5 : false);
       }));
-      ck('★ 4월 봄 · 8월 여름 · 11월 가을 · 12월·2월 겨울 (장식 다섯)', S.map((x) => x.split(':').slice(0, 2).join(':')).join(' '), 'spring:5🌸 summer:5☀️ autumn:5🍁 winter:5❄️ winter:5❄️');
+      ck('★ 4월 봄 · 8월 여름 · 11월 가을 · 12월·2월 겨울 (SVG 층 · 89-C)', S.join(' '), 'spring:spring:true summer:summer:true autumn:autumn:true winter:winter:true winter:winter:true');
+      ck('  그림에 이모지 장식 0(89-C)', await p.evaluate(() => /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(Array.from(document.querySelectorAll('.hero-art svg, .hero-art .wx-season')).map((x) => x.textContent).join(''))), false);
       const bg = await p.evaluate(() => ['spring', 'summer', 'autumn', 'winter'].map((sn) => { ['spring', 'summer', 'autumn', 'winter'].forEach((x) => document.body.classList.toggle('season-' + x, x === sn)); const a = document.querySelector('.hero-art'); return getComputedStyle(a).backgroundColor + '|' + getComputedStyle(a).backgroundImage; }));
       ck('  계절마다 그림 바탕이 다르다', new Set(bg).size, 4);
-      ck('  맑음 → 비·눈 효과 0', await p.locator('.hero-art .wx-fx').count(), 0);
+      ck('  맑음 → 비·눈 캔버스 0', await p.locator('.hero-art canvas.wx-canvas').count(), 0);
       await p.__ctx.close();
       for (const k of ['rain', 'snow']) {
-        const q = await homePage(b, 390, k);
-        const f = await q.evaluate(() => { const x = document.querySelector('.hero-art .wx-fx'); const bb = x && x.querySelector('b'); return x ? x.className + '/' + x.children.length + '/' + getComputedStyle(bb).animationName : 'none'; });
-        ck('★ 오늘 ' + k + ' → 효과(움직임)', f, (k === 'snow' ? 'wx-fx snow' : 'wx-fx') + '/24/wxfall');
-        ck('  효과는 눌림을 막지 않는다', await q.evaluate(() => getComputedStyle(document.querySelector('.wx-fx')).pointerEvents), 'none');
+        const q = await homePage(b, 390, k, { motion: 'no-preference' });
+        await q.waitForTimeout(400);
+        const f = await q.evaluate(() => { const st = window.__cosWx.state(); return document.querySelectorAll('.hero-art canvas.wx-canvas').length + '/' + st.kind + '/' + st.running; });
+        ck('★ 오늘 ' + k + ' → 캔버스 하나 · 움직임(89-C)', f, '1/' + k + '/true');
+        ck('  효과는 눌림을 막지 않는다', await q.evaluate(() => getComputedStyle(document.querySelector('.hero-art canvas.wx-canvas')).pointerEvents), 'none');
         await q.__ctx.close();
         const r = await homePage(b, 390, k, { motion: 'reduce' });
-        ck('  동작 줄이기 → 멈춤(animation none)', await r.evaluate(() => getComputedStyle(document.querySelector('.wx-fx b')).animationName), 'none');
+        await r.waitForTimeout(400);
+        ck('  동작 줄이기 → 멈춤(움직임 0)', await r.evaluate(() => window.__cosWx.state().running), false);
         await r.__ctx.close();
       }
     }
@@ -212,9 +216,9 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
     console.log('\n════ 홈 ④ 실패 → 숨김');
     for (const m of ['fail', 'net']) {
       const p = await homePage(b, 390, m);
-      const st = await p.evaluate(() => document.getElementById('wx-panel').hidden + '/' + document.querySelectorAll('.wx-chip,.wx-hero,.wx-fx').length + '/' + /기상청|날씨를/.test(document.body.innerText));
+      const st = await p.evaluate(() => document.getElementById('wx-panel').hidden + '/' + document.querySelectorAll('.wx-chip,.wx-hero,.wx-fx').length + '/' + /기상청|날씨를/.test(document.body.innerText.replace(document.querySelector('footer').innerText, '')));   /* ★ 89-C: 푸터 출처 한 줄은 뺀다 */
       ck('★ ' + m + ' → 날씨 줄·카드·배지 0 · 오류 글 0', st + '/' + p.__errs.length, 'true/0/false/0');
-      ck('  계절 그림은 남는다(날씨와 무관)', await p.locator('.hero-art .wx-season i').count(), 5);
+      ck('  계절 그림은 남는다(날씨와 무관 · 89-C SVG 층)', await p.locator('.hero-art .wx-season-layer').count(), 1); /* ★ 89-C 가 바꿨다: 「기상청」 글자는 홈 푸터 한 줄만(앱 0) · 그림 장식은 이모지 대신 SVG 층 */
       await p.__ctx.close();
     }
 
@@ -224,7 +228,7 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
       await p.evaluate(() => renderAdminTab('dashboard'));
       await p.waitForTimeout(500);
       const st = await p.evaluate(() => { const a = document.getElementById('wx-dash'); return a ? (a.style.display + '|' + a.textContent.replace(/\s+/g, ' ').trim()) : 'none'; });
-      ck(w + ' ★ 현황 날씨 한 줄(업체 좌표) · 기상청 제공', st, 'block|📍 서울오늘 ☀️ 맑음 -3° / 5°☔ 10%5일 날씨 ▾기상청 제공');
+      ck(w + ' ★ 현황 날씨 한 줄(업체 좌표) · 기상청 제공', st, 'block|📍 서울오늘 ☀️ 맑음 -3° / 5°☔ 10%5일 날씨 ▾'); /* ★ 89-C 가 바꿨다: 「기상청」 글자는 홈 푸터 한 줄만(앱 0) · 그림 장식은 이모지 대신 SVG 층 */
       ck(w + '   요청 = ?lat=37.56&lng=126.98 한 번', p.__wx.join(','), '?lat=37.56&lng=126.98');
       await p.evaluate(() => document.querySelector('#wx-dash > div').click());
       const n = await p.evaluate(() => document.querySelectorAll('#wx-dash > div:nth-child(2) > div').length);
@@ -297,7 +301,7 @@ async function appPage(b, w, role, lat, lon, mode, opt) {
         const p = await appPage(b, w, 'driver', 37.56, 126.98, 'snow', { biz, motion: 'no-preference' });
         await p.evaluate(() => { try { renderDrive(); } catch (e) {} });
         await p.waitForTimeout(500);
-        ck(w + ' ' + biz + ' ★ 출근 전 — 날씨 카드(지역·아이콘·기온·☔·인사·기상청)', await card(p), 'block|✕📍 서울 · 오늘 날씨❄️눈 -3° / 5°☔ 비 올 확률 10%오늘 눈 소식 — 미끄러워요, 천천히 안전운행하세요기상청 제공');
+        ck(w + ' ' + biz + ' ★ 출근 전 — 날씨 카드(지역·아이콘·기온·☔·인사·기상청)', await card(p), 'block|✕📍 서울 · 오늘 날씨❄️눈 -3° / 5°☔ 비 올 확률 10%오늘 눈 소식 — 미끄러워요, 천천히 안전운행하세요'); /* ★ 89-C 가 바꿨다: 「기상청」 글자는 홈 푸터 한 줄만(앱 0) · 그림 장식은 이모지 대신 SVG 층 */
         const fx = await p.evaluate(() => { const a = document.getElementById('wx-drv-card'), fx = a && a.querySelector('.wx-fx'); if (!fx) return 'none'; const ar = a.getBoundingClientRect(), fr = fx.getBoundingClientRect(); return fx.className + '|' + (fr.top >= ar.top - 0.5 && fr.bottom <= ar.bottom + 0.5) + '|' + getComputedStyle(fx).pointerEvents; });
         ck(w + ' ' + biz + '   카드 안에만 눈 · 누름 통과', fx, 'wx-fx snow|true|none');
         ck(w + ' ' + biz + '   단추는 ✕ 하나 · 운행 머리 글 0', (await p.evaluate(() => document.querySelectorAll('#wx-drv-card button').length + '/' + document.querySelectorAll('#wx-drive').length)), '1/0');
