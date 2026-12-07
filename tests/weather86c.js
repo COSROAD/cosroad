@@ -199,7 +199,7 @@ console.log(NL + '════ ⑤ 횟수 제한 · 자리');
   const API = fs.readFileSync(COS_ROOT + '/api/weather.js', 'utf8');
   ck('  세는 자리는 「캐시에 없을 때」 기상청 부르기 전', /if \(!\(cacheGet\(sk, now\)[\s\S]{0,80}\)\) \{\n    const rl = await rlGuard\(req, 'weather', now\);/.test(API.replace(/\r\n/g, '\n')), true);
   ck('  firebase-admin 을 맨 위에서 안 부른다', /^import .*firebase-admin/m.test(API), false);
-  const n = fs.readdirSync(COS_ROOT + '/api').filter((f) => f.endsWith('.js')).length;
+  const n = fs.readdirSync(COS_ROOT + '/api').filter((f) => f.endsWith('.js') && f !== 'client-log.js').length; /* 90-B(v363)가 더한 오류 모으기 창구도 뺀다 — 그 회차 묶음(clog90b)이 14를 잰다 */
   ck('  api 함수 13개(Pro 제한 없음 · 지시문)', n, 13);
 }
 

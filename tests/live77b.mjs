@@ -476,7 +476,7 @@ console.log(NL + '════ ⑦ 로그아웃 짝(서버) — stop 멱등 · �
 
 console.log(NL + '════ ⑧ 자리·문서 — api 12 · search-addr · 빈도 표 · 규칙 0줄');
 {
-  const apis = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js'); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
+  const apis = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js' && f !== 'client-log.js'); /* 90-B(v363)가 더한 오류 모으기 창구도 뺀다 — 그 회차 묶음(clog90b)이 14를 잰다 */ /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
   ck('★ `api/` 파일 수 12', apis.length, 12);
   ck('  `search-addr.js` 없음 · `live.js` 있음', (apis.indexOf('search-addr.js') < 0) + '/' + (apis.indexOf('live.js') >= 0), 'true/true');
   const RLS = LF(fs.readFileSync(COS_ROOT + '/lib/rate-limit.js', 'utf8'));

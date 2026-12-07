@@ -79,6 +79,7 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:var(
 
 /* 헤더 */
 .header{background:white;padding:8px 16px 6px;border-bottom:1px solid var(--gray-200);position:sticky;top:0;z-index:100;}
+body.ver-band-on .header{top:var(--verh,0px);}   /* ★ 90-B: 새 판 띠가 맨 위에 있을 때 붙박이 머리줄은 그 아래에 */
 .header.admin-mode{border-bottom:3px solid var(--admin);}
 .header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;min-width:0;}
 .header-title{font-size:17px;font-weight:800;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;min-width:0;}
@@ -731,27 +732,237 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 362;
+const APP_VERSION = 363;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
 const ROLLOVER_SINCE = '2026-12-01';
-(function checkAppVersion(){
+/* ══ ★★ 90-B(v363 · 사장님 12-07 23:08): 예전 판에 머물지 않게 — 새 판 띠 + 캐시 피하는 새로고침 ══════════
+   까닭 — v362 까지는 **열 때 한 번만** version.json 을 보고 `location.reload(true)` 했다.
+   · 깃허브 Pages 는 index.html 에 `Cache-Control: max-age=600` 을 준다(12-07 머리글 실측) → 그 10분 안의
+     새로고침은 브라우저·CDN 이 **옛 index.html 을 다시** 줄 수 있고(`reload(true)` 의 true 는 크롬이 무시한다),
+     세션 깃발이 이미 서 있어 **조용히 옛 판에 머물렀다**(12-07 사장님 PC 가 v358 이하 — `taxGapCheck is not defined`).
+   · 탭을 며칠 켜 두면 **다시 보지 않았다**.
+   → 새로고침은 **주소에 `_v=시각`** 을 붙여 `location.replace`(캐시 열쇠가 바뀐다) · 뜬 뒤 `_v` 만 지운다(org 등 그대로).
+   → 확인 셋: ① 열 때 ② 탭이 다시 보일 때(1분에 한 번까지) ③ 30분마다(보일 때만 · 타이머 한 벌).
+   → 열 때 새 판이면 한 번 저절로(세션 깃발 `cosroad_reloaded_vN` 그대로) · 그래도 옛 판이거나 ②③ 이면 **맨 위 띠**
+     「새 판(vN)이 나왔어요 — [지금 새로고침]」(✕ 없음 · 누를 때까지).
+   → 저절로 새로고침하지 않는 때: 입력 중·고친 칸(80-C `liveEditing`) · 창 열림(`_anyPanelOpen`) · 저장 중 · 기사·도우미 운행 중.
+   → 출석 기기(`_kioskOrg`)는 띠를 띄우고 **1분 동안 아무도 안 누르면** 저절로 새로고침한다(며칠 켜 두는 기기).
+   ★ 로그아웃 짝: 타이머 둘(30분 확인 · 출석 기기 1분 지켜보기)·문서 이벤트 넷(보임·누름·키)은 **페이지에 한 벌씩** —
+     로그아웃은 화면을 새로 받으므로(v287) 함께 사라진다 · 판정은 그때그때 전역을 다시 읽는다(누가 들어와 있든 맞다).
+   ★ 기기 칸 0(세션 깃발만 — 종전 것) · 서버 쓰기 0. */
+var VER_CHECK_MS = 30 * 60 * 1000;
+var VER_VIS_GAP_MS = 60 * 1000;
+var VER_KIOSK_IDLE_MS = 60 * 1000;
+var _verNew = 0, _verBusy = false, _verLastAt = 0, _verTimer = null, _verKioskTimer = null, _verTouchAt = Date.now(), _verWired = false;
+(function verStripParam(){
   try{
-    // 캐시 우회를 위해 시각을 쿼리로 붙여 최신 version.json을 읽음
-    fetch('version.json?t=' + Date.now(), {cache:'no-store'})
+    var u = new URL(location.href);
+    if(u.searchParams.has('_v')){
+      u.searchParams.delete('_v');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+  }catch(e){}
+})();
+function verFreshUrl(){
+  var u = new URL(location.href);
+  u.searchParams.set('_v', String(Date.now()));
+  return u.pathname + u.search + u.hash;
+}
+function verReload(){ try{ location.replace(verFreshUrl()); }catch(e){ try{ location.reload(); }catch(x){} } }
+function verSaving(){
+  try{
+    if(typeof _csSaveRun !== 'undefined' && _csSaveRun) return true;
+    var any = function(o){ return !!o && Object.keys(o).some(function(k){ return !!o[k]; }); };
+    if(typeof _lsSaving !== 'undefined' && any(_lsSaving)) return true;
+    if(typeof _mpSaving !== 'undefined' && any(_mpSaving)) return true;
+  }catch(e){}
+  return false;
+}
+function verDriving(){
+  try{
+    if(currentMode !== 'driver') return false;
+    if(!(window._isDriverAcct || isHelperAcct() || (typeof isDemoMode === 'function' && isDemoMode()))) return false;
+    return !wxDrvBeforeRun();
+  }catch(e){ return false; }
+}
+function verAutoOk(){
+  try{
+    if(typeof liveEditing === 'function' && liveEditing()) return false;
+    if(typeof _anyPanelOpen === 'function' && _anyPanelOpen(false)) return false;
+    if(verSaving()) return false;
+    if(verDriving()) return false;
+  }catch(e){ return false; }
+  return true;
+}
+function verBandPad(){
+  try{
+    var b = document.getElementById('ver-band'); if(!b) return;
+    var h = b.offsetHeight || 0;
+    var demo = document.getElementById('demo-buy-bar');
+    if(demo) demo.style.top = h + 'px';
+    document.body.style.paddingTop = (h + (demo ? 38 : 0)) + 'px';
+    document.documentElement.style.setProperty('--verh', h + 'px');
+    document.body.classList.add('ver-band-on');
+  }catch(e){}
+}
+function verBandShow(v){
+  try{
+    if(!document.body) return;
+    var b = document.getElementById('ver-band');
+    if(!b){
+      b = document.createElement('div');
+      b.id = 'ver-band'; b.className = 'no-print'; b.setAttribute('role', 'status');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:100000;background:var(--primary);color:#fff;padding:6px 12px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.18);';
+      document.body.appendChild(b);
+    }
+    b.innerHTML = '<span>새 판(v' + Number(v) + ')이 나왔어요</span>'
+      + '<button type="button" onclick="verReload()" style="font:inherit;font-weight:700;background:#fff;color:var(--primary);border:none;border-radius:8px;padding:4px 12px;cursor:pointer;">지금 새로고침</button>';
+    verBandPad();
+  }catch(e){}
+}
+function verKioskWatch(){
+  if(_verKioskTimer) return;
+  _verKioskTimer = setInterval(function(){
+    try{
+      if(!_verNew || !window._kioskOrg) return;
+      if(Date.now() - _verTouchAt < VER_KIOSK_IDLE_MS) return;
+      if(typeof liveEditing === 'function' && liveEditing()) return;
+      verReload();
+    }catch(e){}
+  }, 10 * 1000);
+}
+function verFound(v, why){
+  _verNew = v;
+  if(why === 'open'){
+    var flag = 'cosroad_reloaded_v' + v, done = false;
+    try{ done = !!sessionStorage.getItem(flag); }catch(e){}
+    if(!done && verAutoOk()){
+      try{ sessionStorage.setItem(flag, '1'); }catch(e){}
+      verReload();
+      return;
+    }
+  }
+  verBandShow(v);
+  if(window._kioskOrg) verKioskWatch();
+}
+function verCheck(why){
+  if(_verBusy) return;
+  _verBusy = true; _verLastAt = Date.now();
+  try{
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(v){
-        if(v && typeof v.version==='number' && v.version > APP_VERSION){
-          // 새 버전 감지 → 한 번만 강제 새로고침 (무한루프 방지 플래그)
-          var flag = 'cosroad_reloaded_v' + v.version;
-          if(!sessionStorage.getItem(flag)){
-            sessionStorage.setItem(flag, '1');
-            location.reload(true);
-          }
-        }
-      })
-      .catch(function(){});
+      .then(function(v){ _verBusy = false; if(v && typeof v.version === 'number' && v.version > APP_VERSION) verFound(v.version, why); })
+      .catch(function(){ _verBusy = false; });
+  }catch(e){ _verBusy = false; }
+}
+function verWire(){
+  if(_verWired) return; _verWired = true;
+  try{
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible' && Date.now() - _verLastAt >= VER_VIS_GAP_MS) verCheck('visible');
+    });
+    var touch = function(){ _verTouchAt = Date.now(); };
+    document.addEventListener('pointerdown', touch, true);
+    document.addEventListener('keydown', touch, true);
+    window.addEventListener('resize', verBandPad);
+    _verTimer = setInterval(function(){ if(document.visibilityState === 'visible') verCheck('timer'); }, VER_CHECK_MS);
+  }catch(e){}
+}
+verWire();
+verCheck('open');
+/* ══ ★★ 90-B: 앱 오류 모으기 — 사장님이 콘솔을 열지 않아도 오류가 Vercel 로그(`[APP_ERR]`)에 남는다 ══════════
+   · `error` · `unhandledrejection` → 한 건씩 `api/client-log`(sendBeacon · 안 되면 fetch keepalive · text/plain 이라 미리묻기 0).
+   · 보내는 것: 판 · 업종 · 역할(admin·driver·helper·kiosk·demo·master) · 오류 글 300자 · 파일 이름:줄:칸 · 탭 · 기기 짧은 표시.
+   · **보내지 않는 것**: 업체 id·이름 · «회원» 이름·전화·주소 · 토큰 · 주소창(쿼리) — 파일은 **이름만**(경로·쿼리 뺌) ·
+     오류 글의 전화번호 꼴 숫자·전자우편은 가린다(`clogScrub` — 서버도 한 번 더).
+   · 버림: 확장 프로그램(`chrome-extension://`·`moz-extension://`·`safari-web-extension://`·`inpage.js`·`contentscript.js`·`injected.js`) ·
+     파일 없는 `Script error.`(다른 출처) · 같은 오류(글+줄)는 **기기당 하루 한 번**(기기 칸 `cos_clog_seen` = {day, k:[…]} ·
+     **기기 설정** · 업체 꼬리 없음) · 한 페이지 최대 10건.
+   ★ 로그아웃 짝: 문서 이벤트 둘은 페이지에 한 벌 · 기기 칸은 사람·업체와 무관한 「보낸 오류 표시」라 남겨 둔다(하루 지나면 버림). */
+var CLOG_URL = 'https://cosroad.vercel.app/api/client-log';
+var CLOG_MAX_PAGE = 10;
+var _clogN = 0;
+var CLOG_EXT_RE = /chrome-extension:\/\/|moz-extension:\/\/|safari-web-extension:\/\/|safari-extension:\/\/|(^|[\/\s(])(inpage|contentscript|injected)\.js/i;
+function clogScrub(s){
+  return String(s == null ? '' : s)
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[메일]')
+    .replace(/(?:\+?82[-\s]?)?0?1[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/g, '[번호]')
+    .replace(/\d{2,4}[-\s.]\d{3,4}[-\s.]\d{4}/g, '[번호]')
+    .replace(/\d{9,}/g, '[번호]')
+    .slice(0, 300);
+}
+function clogFile(f){
+  var s = String(f || '').split('#')[0].split('?')[0];
+  s = s.slice(s.lastIndexOf('/') + 1);
+  return s.replace(/[^\w.\-]/g, '').slice(0, 60) || (f ? 'index' : '');
+}
+function clogRole(){
+  try{
+    if(typeof getUrlOrg === 'function' && getUrlOrg() === 'admin') return 'master';
+    if(window._kioskOrg) return 'kiosk';
+    if(typeof isDemoMode === 'function' && isDemoMode()) return 'demo';
+    if(typeof isHelperAcct === 'function' && isHelperAcct()) return 'helper';
+    if(window._isDriverAcct || currentMode === 'driver') return 'driver';
+  }catch(e){}
+  return 'admin';
+}
+function clogTab(){
+  try{ return String(currentMode === 'driver' ? 'drv-' + currentTab : currentAdminTab).replace(/[^\w\-]/g, '').slice(0, 30); }catch(e){ return ''; }
+}
+function clogUa(){
+  var ua = String(navigator.userAgent || '');
+  var dev = /Mobi|Android|iPhone|iPad/i.test(ua) ? 'mobile' : 'pc';
+  var br = /SamsungBrowser/.test(ua) ? 'samsung' : /KAKAOTALK/i.test(ua) ? 'kakao' : /NAVER/.test(ua) ? 'naver' : /Edg\//.test(ua) ? 'edge'
+    : /Whale\//.test(ua) ? 'whale' : /Firefox\//.test(ua) ? 'firefox' : /Chrome\//.test(ua) ? 'chrome' : /Safari\//.test(ua) ? 'safari' : 'etc';
+  return dev + ' ' + br;
+}
+function clogSeen(key){
+  try{
+    var day = (typeof todayStr === 'function') ? todayStr() : new Date().toDateString();
+    var o = JSON.parse(localStorage.getItem('cos_clog_seen') || 'null');
+    if(!o || o.day !== day || !Array.isArray(o.k)) o = { day: day, k: [] };
+    if(o.k.indexOf(key) >= 0) return true;
+    o.k.push(key); if(o.k.length > 50) o.k = o.k.slice(-50);
+    localStorage.setItem('cos_clog_seen', JSON.stringify(o));
+  }catch(e){}
+  return false;
+}
+function clogSend(msg, file, line, col, stack){
+  try{
+    msg = String(msg == null ? '' : msg);
+    var src = String(file || '');
+    if(CLOG_EXT_RE.test(src) || CLOG_EXT_RE.test(String(stack || ''))) return false;
+    if(!src && /^Script error\.?$/i.test(msg.trim())) return false;
+    if(_clogN >= CLOG_MAX_PAGE) return false;
+    var m = clogScrub(msg);
+    var at = clogFile(src) + ':' + (Number(line) || 0) + ':' + (Number(col) || 0);
+    if(clogSeen(m.slice(0, 120) + '@' + at)) return false;
+    _clogN++;
+    var kind = ''; try{ kind = getBizType(); }catch(e){}
+    var body = JSON.stringify({ v: APP_VERSION, kind: kind, role: clogRole(), tab: clogTab(), ua: clogUa(), msg: m, at: at });
+    var ok = false;
+    try{ if(navigator.sendBeacon) ok = navigator.sendBeacon(CLOG_URL, body); }catch(e){}
+    if(!ok){ try{ fetch(CLOG_URL, { method: 'POST', body: body, keepalive: true, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } }).catch(function(){}); }catch(e){} }
+    return true;
+  }catch(e){ return false; }
+}
+function clogStackAt(stack){
+  var m = /(https?:\/\/[^\s)]+|file:\/\/[^\s)]+):(\d+):(\d+)/.exec(String(stack || ''));
+  return m ? { file: m[1], line: m[2], col: m[3] } : { file: '', line: 0, col: 0 };
+}
+(function clogWire(){
+  try{
+    window.addEventListener('error', function(ev){
+      if(!ev || ev.target !== window && ev.target && ev.target.tagName) return;   /* 그림·스크립트 불러오기 실패는 오류 글이 없다 */
+      clogSend(ev.message, ev.filename, ev.lineno, ev.colno, ev.error && ev.error.stack);
+    });
+    window.addEventListener('unhandledrejection', function(ev){
+      var r = ev && ev.reason, st = r && r.stack, p = clogStackAt(st);
+      var msg = (r && r.message) ? r.message : String(r);
+      clogSend('(promise) ' + msg, p.file || 'promise', p.line, p.col, st);
+    });
   }catch(e){}
 })();
 
@@ -7604,7 +7815,7 @@ var HELP_QA=[
   {role:'admin', keys:['회원수정','삭제','지우기'], t:'«회원» 수정·삭제',
    a:'1. «회원» 목록에서 이름을 누르면 수정 창이 열려요\n2. 주소를 바꿀 땐 반드시 「📍 검색」으로 위치를 다시 잡아 주세요 (위치가 확정돼야 저장돼요)\n3. 삭제는 확인 창을 한 번 거쳐요 — 실수로 지워지지 않게 돼 있어요\n4. 여러 «회원»을 한 번에 지우려면 목록에서 선택한 뒤 삭제하세요'},
   {role:'all', keys:['업데이트','버전','최신','새로고침'], t:'앱 업데이트 (새 버전 반영)',
-   a:'1. 새 버전이 올라오면 앱이 스스로 알아채고 한 번 새로고침해요\n2. 화면이 예전 그대로면 브라우저를 완전히 닫았다 다시 열어 보세요\n3. 홈 화면 아이콘으로 쓰실 때도 같아요 — 껐다 켜면 최신으로 맞춰져요'},
+   a:'1. 새 판이 올라오면 앱을 열 때 스스로 알아채고 한 번 새로고침해요\n2. 켜 둔 채로 있어도 다시 볼 때와 30분마다 확인해요 — 새 판이 있으면 화면 맨 위에 「새 판(v○○○)이 나왔어요 — 지금 새로고침」 띠가 떠요 (v363)\n3. 띠의 「지금 새로고침」을 누르면 최신 판으로 바뀌어요 — 글을 쓰는 중이거나 창이 열려 있거나 저장 중·운행 중이면 저절로 바꾸지 않고 띠만 보여 드려요(누를 때까지 남아요)\n4. 출석 기기는 1분 동안 아무도 누르지 않으면 저절로 새로고침해요 (로그인은 그대로예요)\n5. 띠를 눌러도 그대로면 브라우저를 완전히 닫았다 다시 열어 보세요 — 홈 화면 아이콘으로 쓰실 때도 같아요'},
   {role:'all', keys:['설치','홈화면','아이콘','앱으로'], t:'홈 화면에 아이콘 추가 (앱처럼 쓰기)',
    a:'1. 설치가 아니라 홈 화면에 아이콘을 만드는 방식이에요\n2. 아이폰: 사파리 아래 공유 ⬆️ → 「홈 화면에 추가」 → 「추가」\n3. 안드로이드: 크롬 오른쪽 위 메뉴 ⋮ → 「홈 화면에 추가」(또는 「앱 설치」) → 「추가」\n4. 추가하면 앱처럼 전체 화면으로 열려요'},
   {role:'all', keys:['데모','샘플','둘러보기','체험판'], t:'데모(샘플) 계정',

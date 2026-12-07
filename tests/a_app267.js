@@ -58,7 +58,7 @@ console.log('① api/rc-check.js — 지웠다');
      CALL.test('fetch("https://cosroad.vercel.app/api/rc-check")'), true);
   ck('  (대조 시험) 기록 문장만으로는 안 잡는다',
      CALL.test('`rc-check` 는 지웠다 (설명 문장)'), false);
-  ck('남은 api 파일 수', fs.readdirSync(DIR + 'api').filter((f) => f !== 'weather.js').length, 12); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
+  ck('남은 api 파일 수', fs.readdirSync(DIR + 'api').filter((f) => f !== 'weather.js' && f !== 'client-log.js').length, 12); /* 90-B(v363)가 더한 오류 모으기 창구도 뺀다 — 그 회차 묶음(clog90b)이 14를 잰다 */ /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
   ck('  rc-notify 도 없다 (v266 보정1)', fs.existsSync(DIR + 'api/rc-notify.js'), false);
   /* 환경변수는 안 건드렸다 — RC_TMAP_KEY 는 rc-quick 이 쓴다 */
   const quick = fs.readFileSync(DIR + 'api/rc-quick.js', 'utf8');

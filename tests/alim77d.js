@@ -258,7 +258,7 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   /* ★ 77-G: 깃발이 기관 목록 — 저장소 판 1단계 `['_test']` (서버·앱 같은 값) */
   ck('서버 LIVE_ORGS = ["_test"]', JSON.stringify(LVo.LIVE_ORGS), '["_test"]');
   ck('앱 LIVE_APP_ORGS = [\'_test\']', /^var LIVE_APP_ORGS = \['_test'\];$/m.test(APP), true);
-  ck('api/ 12개', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js').length, 12); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
+  ck('api/ 12개', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js' && f !== 'client-log.js').length, 12); /* 90-B(v363)가 더한 오류 모으기 창구도 뺀다 — 그 회차 묶음(clog90b)이 14를 잰다 */ /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
 
   console.log(NL + '■ 발송 흐름 표(위치 켜짐 흉내 · 동의 없음 = 위치 없는 판)');
   flow.forEach((r) => console.log('  ' + r.join(' | ')));

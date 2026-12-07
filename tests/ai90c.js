@@ -23,12 +23,12 @@ const TR = require('./thisref.js');
 const THIS_REF = TR.thisRef(362);
 const OLD_REF = TR.thisRef(361);
 const at = (ref, f) => LF(execSync('git show ' + ref + ':' + f, { cwd: COS_ROOT, maxBuffer: 64 * 1024 * 1024 }).toString('utf8'));
-const SRC = LF(fs.readFileSync(COS_ROOT + '/api/helper-chat.js', 'utf8'));
+const SRC = THIS_REF ? at(THIS_REF, 'api/helper-chat.js') : LF(fs.readFileSync(COS_ROOT + '/api/helper-chat.js', 'utf8'));
 const OLD = at(OLD_REF, 'api/helper-chat.js');
-const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
+const APP = THIS_REF ? at(THIS_REF, 'index.html') : LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));   /* 그 회차 커밋 글(뒷 회차가 index.html 을 고쳐도 안 깨지게) */
 const OLDAPP = at(OLD_REF, 'index.html');
 const HOME = LF(fs.readFileSync(COS_ROOT + '/home.html', 'utf8'));
-const KB = new Function(LF(fs.readFileSync(COS_ROOT + '/lib/helper-kb.js', 'utf8')).replace('export const KB =', 'return'))();
+const KB = new Function((THIS_REF ? at(THIS_REF, 'lib/helper-kb.js') : LF(fs.readFileSync(COS_ROOT + '/lib/helper-kb.js', 'utf8'))).replace('export const KB =', 'return'))();
 
 function fnSrc(s, name) { const a = s.indexOf('function ' + name + '('); return s.slice(a, s.indexOf(NL + '}', a) + 2); }
 const build = (src) => new Function(fnSrc(src.replace('export function buildSystemBlocks', 'function buildSystemBlocks'), 'buildSystemBlocks') + NL + 'return buildSystemBlocks;')();

@@ -650,6 +650,20 @@
       크롬↔엣지↔삼성인터넷은 같은 PC·폰이어도 **다른 기기로 센다**(서버 상수 셋:
       `DEVICE_MSG_DRIVER`·`DEVICE_MSG_HELPER`·`DEVICE_MSG_KIOSK`).
 - 배포: GitHub push → Vercel 자동 배포. 정적 페이지는 GitHub Pages(cosroad.com)
+  ★★ **90-B(v363 · 사장님 12-07 23:08): 예전 판에 머물지 않게 — 새 판 띠 + 캐시 피하는 새로고침 + 앱 오류 모으기**
+    · 깃허브 Pages 는 index.html 에 **`Cache-Control: max-age=600`**(12-07 머리글 실측) → 그 10분 안의 `reload()` 는 옛 글을 다시 받을 수 있다(크롬은 `reload(true)` 의 true 를 무시).
+      v362 까지는 세션 깃발이 서 있어 **조용히 옛 판에 머물렀다**(12-07 사장님 PC v358 이하 · `taxGapCheck is not defined`).
+    · 새로고침은 **`verReload()` 한 벌** — 주소에 `_v=시각` 을 붙여 `location.replace`(캐시 열쇠가 바뀐다) · 뜬 뒤 `verStripParam` 이 `_v` 만 지운다(org 등 그대로).
+    · 확인 셋 `verCheck`: 열 때 · 탭이 다시 보일 때(1분에 한 번까지) · 30분마다(보일 때만 · `VER_CHECK_MS`). 열 때 새 판이면 한 번 저절로(세션 깃발 `cosroad_reloaded_vN` 그대로) ·
+      그래도 옛 판이거나 보일 때·30분에 알아채면 **맨 위 띠** `#ver-band` 「새 판(vN)이 나왔어요 — [지금 새로고침]」(✕ 없음 · `--primary` · 본문·둘러보기 띠·붙박이 머리줄을 그 높이만큼 민다).
+    · 저절로 안 하는 때 `verAutoOk`: 입력 중·고친 칸(80-C `liveEditing`) · 창 열림(`_anyPanelOpen`) · 저장 중(`_csSaveRun`·`_lsSaving`·`_mpSaving`) · 기사·도우미 운행 중(`wxDrvBeforeRun` 아님).
+    · 출석 기기(`_kioskOrg`)는 띠 + **1분 동안 안 누르면 저절로**(`VER_KIOSK_IDLE_MS`) — 기기 칸은 그대로라 로그인 유지가 남는다.
+    · ★ 시험 함정: `sw.js` 서비스워커가 붙은 뒤의 요청은 **Playwright `page.route` 를 비켜 간다** → 새로고침 뒤 가짜 version.json 이 안 먹었다 · 묶음은 `serviceWorkers:'block'`.
+    · 앱 오류 모으기: `error`·`unhandledrejection` → **`api/client-log.js`**(api 14개 · sendBeacon · text/plain) → Vercel 로그 **`[APP_ERR] v= kind= role= tab= ua= msg= at=`** 한 줄 ·
+      Firestore 기록 0(셈만 `lib/rate-limit.js` `client-log` IP 1분 10·1시간 60 · 하루 1,000) · 늘 204 · 본문 2KB · 허용 출처 셋 · env 새로 0 · 규칙 0줄.
+      보내는 칸 일곱(판·업종·역할·탭·기기·글 300자·파일 이름:줄:칸) — **업체·«회원»·전화·주소·토큰·주소창 0** · 전화 꼴·메일은 화면(`clogScrub`)과 서버(`scrub`)가 **같은 한 벌**로 가린다(묶음이 맞댄다) ·
+      확장 프로그램·파일 없는 `Script error.` 버림 · 같은 오류 기기당 하루 한 번(`cos_clog_seen` · 기기 설정) · 한 페이지 10건 · 공유 화면(`s.html` 등)에는 아직 없음.
+    · 묶음: 스텁 `tests/clog90b.js` · 크롬 `pw262/run90b.js` · 옛 묶음의 「api 12/13개」 약속은 `client-log.js` 를 빼고 센다(weather 와 같은 태도).
 - 데이터: localStorage(기관별 키) + Firebase 동기화. `_demo` 기관은 읽기전용 샘플,
   **`_test` 는 마스터 + 마스터가 「🧪 테스트 출입」을 켠 승인 계정만**(규칙·앱 모두, v253) —
   규칙 `testOrgAdmin()` = `_test && (isAdmin() || testAccessOk())`,
@@ -1236,7 +1250,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **131** · 에뮬레이터 **33** · 크롬 **87**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **132** · 에뮬레이터 **33** · 크롬 **88**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

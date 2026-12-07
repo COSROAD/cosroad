@@ -377,7 +377,7 @@ console.log(NL + '════ ⑤ 깃발 두 개가 같다(꺼짐)');
   ck('★ 둘이 같다', JSON.stringify(OFF_CORE.LIVE_ORGS) === JSON.stringify(((APP.match(/^var LIVE_APP_ORGS = (\[[^\]]*\]);$/m) || [])[1] || '').replace(/'/g, '"') ? JSON.parse(((APP.match(/^var LIVE_APP_ORGS = (\[[^\]]*\]);$/m) || [])[1] || '[]').replace(/'/g, '"')) : null), true);
   /* ★ 77-G: 기관 목록 — view 는 보기 문서를 읽어야 기관을 안다 · 없는 토큰은 「만료」(있는데 그 기관이 꺼졌으면 off — live77g) */
   ck('저장소 api/live.js — 없는 토큰 view 는 만료', (await call({ action: 'view', t: 'A'.repeat(22) }, null, undefined, OFF_API)).body.state, 'expired');
-  const files = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js'); /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
+  const files = fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f) && f !== 'weather.js' && f !== 'client-log.js'); /* 90-B(v363)가 더한 오류 모으기 창구도 뺀다 — 그 회차 묶음(clog90b)이 14를 잰다 */ /* 86-C(v352)가 더한 날씨 창구는 뺀다 — 그 회차 묶음(weather86c)이 13을 잰다 */
   ck('api/ 함수 수 12 그대로', files.length, 12);
   const rules = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));
   ck('규칙에 carLive·liveView·departSent 글자 0', /carLive|liveView|departSent/.test(rules), false);
