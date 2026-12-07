@@ -731,7 +731,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 359;
+const APP_VERSION = 360;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -14384,6 +14384,7 @@ function logiCollect(invId){
 
   var remain = amt;
   var distributed = 0;
+  var _taxRows = [];   /* ★ 90-A: 세무 줄은 모았다가 **먼저** 한 번에 쓴다 → 성공하면 명세서 저장(둘 중 하나만 남는 반쪽 0) */
   // 오래된 명세서부터 차감 분배
   for(var i=0;i<targets.length && remain>0;i++){
     var iv = targets[i];
@@ -14397,11 +14398,7 @@ function logiCollect(invId){
     var _td = pdate.split('-');
     var _ty = parseInt(_td[0]), _tm = parseInt(_td[1]);
     var mname = (iv.memberName||'')+' ('+method+')';
-    if(isPur){
-      addExpenseRecord(_ty, _tm, mname, put, '매입 대금', {invId:iv.id, payIdx:pi, memberId:memberId}, null, pdate);
-    } else {
-      addIncomeRecord(_ty, _tm, mname, put, '매출 대금', {invId:iv.id, payIdx:pi, memberId:memberId}, null, pdate);
-    }
+    _taxRows.push(taxRow(isPur?'expense':'income', _ty, _tm, mname, put, isPur?'매입 대금':'매출 대금', {invId:iv.id, payIdx:pi, memberId:memberId}, null, pdate));
     remain -= put;
     distributed += put;
   }
@@ -14413,14 +14410,12 @@ function logiCollect(invId){
     // 초과분(선수금/선급금)도 세무 귀속은 수금일 기준
     var _bd = pdate.split('-');
     var mname2 = (baseIv.memberName||'')+' ('+method+')';
-    if(isPur){
-      addExpenseRecord(parseInt(_bd[0]), parseInt(_bd[1]), mname2, remain, '매입 대금', {invId:baseIv.id, payIdx:bpi, memberId:memberId}, null, pdate);
-    } else {
-      addIncomeRecord(parseInt(_bd[0]), parseInt(_bd[1]), mname2, remain, '매출 대금', {invId:baseIv.id, payIdx:bpi, memberId:memberId}, null, pdate);
-    }
+    _taxRows.push(taxRow(isPur?'expense':'income', parseInt(_bd[0]), parseInt(_bd[1]), mname2, remain, isPur?'매입 대금':'매출 대금', {invId:baseIv.id, payIdx:bpi, memberId:memberId}, null, pdate));
     distributed += remain;
   }
-  saveInvoicesList(list);
+  /* ★ 90-A: 말없이 멈추지 않게 — 오류면 알리고 아무것도 저장하지 않는다(세무 먼저 → 명세서) */
+  try{ taxAddRows(_taxRows); saveInvoicesList(list); }
+  catch(e){ alert('저장하지 못했어요 — 새로고침 후 다시 해 주세요.\n(오류: '+((e&&e.message)||e)+')'); return; }
   showToast((isPur?'결제':'수금')+' '+distributed.toLocaleString()+'원 처리됐어요.');
   renderPayment();
 }
@@ -14940,18 +14935,21 @@ function confirmPayment(memberId){
     amount: prevAmount,
     collected: collected
   };
-  savePayments(data);
+  /* ★ 90-A: 세무 줄을 **먼저** 쓰고 성공하면 납부 저장 — 전에는 납부를 먼저 저장해, 세무에서 멈추면 「납부는 됐는데 세무 수입은 빠진」 반쪽이 남았다 */
   var _payMethod = method?method.value:'현금';
   var m = members.find(function(x){return x.id===memberId;});
+  var _rows = [];
   if(m){
     var _mn = _payMethod ? '('+_payMethod+')' : '';
     if(getBizType()==='logistics'){
       // 귀속 연·월은 수납 화면이 보고 있는 청구월 그대로, 기록 날짜만 고른 납부일로
-      if(collected) addIncomeRecord(payViewYear, payViewMonth, m.name+' '+_mn, collected, '결제 대금', {memberId:memberId, year:payViewYear, month:payViewMonth}, null, payDate);
+      if(collected) _rows.push(taxRow('income', payViewYear, payViewMonth, m.name+' '+_mn, collected, '결제 대금', {memberId:memberId, year:payViewYear, month:payViewMonth}, null, payDate));
     } else if(m.monthly){
-      addIncomeRecord(payViewYear, payViewMonth, m.name+' '+T('수강료')+_mn, m.monthly, T('수강료'), {memberId:memberId, year:payViewYear, month:payViewMonth}, null, payDate);
+      _rows.push(taxRow('income', payViewYear, payViewMonth, m.name+' '+T('수강료')+_mn, m.monthly, T('수강료'), {memberId:memberId, year:payViewYear, month:payViewMonth}, null, payDate));
     }
   }
+  try{ taxAddRows(_rows); savePayments(data); }
+  catch(e){ alert('저장하지 못했어요 — 새로고침 후 다시 해 주세요.\n(오류: '+((e&&e.message)||e)+')'); return; }
   renderPayment();
 }
 
@@ -15015,8 +15013,25 @@ function exportPaymentExcel(){
 // ══════════════════════════════════════════
 // 세무 관리
 // ══════════════════════════════════════════
+/* ★★ 90-A(사장님 12-07 15:41 · logistics_test 콘솔 「reading 'push' at addIncomeRecord」): **세무 달 모양을 읽을 때 고친다**.
+   v318(72-D)부터 세무는 **줄(id) 단위**로 오간다 — 서버 값에 그 달이 없을 때 한쪽 줄만 얹히면(`mapApply` 의 줄 갈래)
+   그 달이 `{expense:[…]}` 처럼 **한쪽 배열만** 생긴다. 쓰는 곳은 `if(!data[key])` 만 보고 `data[key].income.push` 를 해서
+   **그 달의 수금·납부·지출이 말없이 멈췄다**(폰은 콘솔도 없다).
+   → 모든 달의 `income`·`expense` 가 배열이 아니면 빈 배열로(다른 칸은 그대로) — 읽는 자리 전부가 저절로 안전하다.
+   ★ 빈 배열은 서버로 안 간다 — `mapFlat` 은 빈 줄 묶음에서 아무것도 내지 않고, 한쪽이 없던 달도 원래 「줄 단위 달」이라 비교 결과가 같다. */
+function taxMonth(data, key){
+  var m = data[key];
+  if(!m || typeof m !== 'object' || Array.isArray(m)) m = data[key] = { income:[], expense:[] };
+  if(!Array.isArray(m.income)) m.income = [];
+  if(!Array.isArray(m.expense)) m.expense = [];
+  return m;
+}
 function loadTaxData(){
-  return JSON.parse(localStorage.getItem('tkd_tax')||'{}');
+  var d;
+  try{ d = JSON.parse(localStorage.getItem('tkd_tax')||'{}'); }catch(e){ d = {}; }
+  if(!d || typeof d !== 'object' || Array.isArray(d)) d = {};
+  Object.keys(d).forEach(function(M){ var mv = d[M]; if(mv && typeof mv === 'object' && !Array.isArray(mv)) taxMonth(d, M); });
+  return d;
 }
 function saveTaxData(data){
   _localSaving = true;
@@ -15027,27 +15042,60 @@ function saveTaxData(data){
   saveMapKey('tax');               /* v317: 바뀐 레코드만 · v318: 줄 단위 */
   setTimeout(function(){ _localSaving = false; }, 2000);
 }
-function addIncomeRecord(year, month, name, amount, category, link, method, dateStr){
+/* ★ 90-A: 세무 줄을 **한 번에** 쓴다(여러 줄도 저장 한 번) — 수금·납부가 「세무 먼저 → 성공하면 본 자료 저장」으로 묶을 수 있게.
+   row = {kind:'income'|'expense', year, month, name, amount, category, link, method, dateStr} — 줄 모양은 종전 두 함수 그대로 */
+function taxRow(kind, year, month, name, amount, category, link, method, dateStr){
+  return { kind:kind, year:year, month:month, name:name, amount:amount, category:category, link:link, method:method, dateStr:dateStr };
+}
+function taxAddRows(rows){
+  if(!rows || !rows.length) return;
   var data = loadTaxData();
-  var key = year+'_'+String(month).padStart(2,'0');
-  if(!data[key]) data[key]={income:[],expense:[]};
-  var rec = {name:name, amount:amount, category:category, date:(dateStr||todayStr()), taxType:'과세'};
-  if(method) rec.method=method;
-  if(link){ rec.source='payment'; rec.linkMemberId=link.memberId; rec.linkYear=link.year; rec.linkMonth=link.month; if(link.invId!=null){ rec.linkInvId=link.invId; rec.linkPayIdx=link.payIdx; } }
-  data[key].income.push(rec);
+  rows.forEach(function(r){
+    var key = r.year+'_'+String(r.month).padStart(2,'0');
+    var mv = taxMonth(data, key), link = r.link, rec;
+    if(r.kind === 'income'){
+      rec = {name:r.name, amount:r.amount, category:r.category, date:(r.dateStr||todayStr()), taxType:'과세'};
+      if(r.method) rec.method=r.method;
+      if(link){ rec.source='payment'; rec.linkMemberId=link.memberId; rec.linkYear=link.year; rec.linkMonth=link.month; if(link.invId!=null){ rec.linkInvId=link.invId; rec.linkPayIdx=link.payIdx; } }
+      mv.income.push(rec);
+    } else {
+      rec = {name:r.name, amount:r.amount, category:r.category, date:(r.dateStr||todayStr())};
+      if(r.method) rec.method=r.method;
+      if(link){ rec.source='payment'; if(link.invId!=null){ rec.linkInvId=link.invId; rec.linkPayIdx=link.payIdx; } }
+      mv.expense.push(rec);
+    }
+  });
   saveTaxData(data);
+}
+function addIncomeRecord(year, month, name, amount, category, link, method, dateStr){
+  taxAddRows([taxRow('income', year, month, name, amount, category, link, method, dateStr)]);
 }
 
 // 매입 결제 → 지출 기록
 function addExpenseRecord(year, month, name, amount, category, link, method, dateStr){
-  var data = loadTaxData();
-  var key = year+'_'+String(month).padStart(2,'0');
-  if(!data[key]) data[key]={income:[],expense:[]};
-  var rec = {name:name, amount:amount, category:category, date:(dateStr||todayStr())};
-  if(method) rec.method=method;
-  if(link){ rec.source='payment'; if(link.invId!=null){ rec.linkInvId=link.invId; rec.linkPayIdx=link.payIdx; } }
-  data[key].expense.push(rec);
-  saveTaxData(data);
+  taxAddRows([taxRow('expense', year, month, name, amount, category, link, method, dateStr)]);
+}
+/* ★ 90-A: 반쪽 기록 점검(읽기만 · 고치지 않는다) — 「납부 표시는 있는데 세무 수입 줄이 없는」 «회원»·달 **건수만**.
+   관리자 화면 콘솔에서 `taxGapCheck()` 한 줄 · 돌려주는 값 {checked, gaps} · 채우기는 사장님 승인 뒤 다음 회차.
+   기준: 납부(paid)이고 그 «회원» 의 그 달 세무 수입에 ① linkMemberId·linkYear·linkMonth 가 같은 줄(confirmPayment) 또는
+   ② 「이름 + 수강료」로 시작하는 줄(selectPayMethod · 옛 줄)이 하나도 없으면 반쪽 · 금액 없는 «회원»(monthly 0 · 물류 collected 0)은 셈에서 뺀다. */
+function taxGapCheck(){
+  var pay = loadPayments(), tax = loadTaxData(), checked = 0, gaps = 0, logi = (getBizType()==='logistics');
+  var fee = T('수강료');
+  Object.keys(pay).forEach(function(k){
+    var p = pay[k]; if(!p || !p.paid) return;
+    var parts = k.split('_'); if(parts.length < 3) return;
+    var mid = parts[0], y = parseInt(parts[1]), mo = parseInt(parts[2]);
+    var m = members.find(function(x){ return String(x.id) === String(mid); }); if(!m) return;
+    if(logi ? !(Number(p.collected) > 0) : !(Number(m.monthly) > 0)) return;
+    checked++;
+    var mv = tax[y+'_'+String(mo).padStart(2,'0')], inc = (mv && Array.isArray(mv.income)) ? mv.income : [];
+    var hit = inc.some(function(r){ return (String(r.linkMemberId) === String(m.id) && Number(r.linkYear) === y && Number(r.linkMonth) === mo)
+      || String(r.name||'').indexOf(m.name+' '+fee) === 0 || String(r.name||'').indexOf(m.name+' 수강료') === 0 || (logi && String(r.name||'').indexOf(m.name+' ') === 0 && r.category === '결제 대금'); });
+    if(!hit) gaps++;
+  });
+  try{ console.log('[taxGapCheck] 납부 '+fmtNum(checked)+'건 중 세무 수입 줄 없음 '+fmtNum(gaps)+'건'); }catch(e){}
+  return { checked: checked, gaps: gaps };
 }
 
 // 거래명세서 수금/결제(invId/payIdx)에 연결된 세무 기록 제거 (수입·지출 양쪽)
@@ -15759,17 +15807,19 @@ function addTaxRecordUnified(){
   var amount = parseInt((amountEl.value||'').replace(/[^0-9]/g,'')) || 0;
   var method = methodEl ? methodEl.value : '';
   if(!name || !amount){ showToast('⚠ 항목명과 금액을 입력해주세요'); return; }
-  var data = loadTaxData();
-  var key = taxViewYear2+'_'+String(taxViewMonth2).padStart(2,'0');
-  if(!data[key]) data[key]={income:[],expense:[]};
   var recordName = name + (method ? '('+method+')' : '');
   var recDate = taxSelDate || todayStr();
-  if(type === 'income'){
-    data[key].income.push({name:recordName, amount:amount, category:name, date:recDate, taxType:'과세'});
-  } else {
-    data[key].expense.push({name:recordName, amount:amount, category:name, date:recDate});
-  }
-  saveTaxData(data);
+  try{   /* ★ 90-A: 한쪽 배열만 있는 달도 채워 쓰고 · 오류면 알린다 */
+    var data = loadTaxData();
+    var key = taxViewYear2+'_'+String(taxViewMonth2).padStart(2,'0');
+    var mv = taxMonth(data, key);
+    if(type === 'income'){
+      mv.income.push({name:recordName, amount:amount, category:name, date:recDate, taxType:'과세'});
+    } else {
+      mv.expense.push({name:recordName, amount:amount, category:name, date:recDate});
+    }
+    saveTaxData(data);
+  }catch(e){ alert('저장하지 못했어요 — 새로고침 후 다시 해 주세요.\n(오류: '+((e&&e.message)||e)+')'); return; }
   nameEl.value = '';
   amountEl.value = '';
   var sc = document.getElementById('admin-content');
@@ -24381,7 +24431,8 @@ function selectPayMethod(method){
     if(!confirm('납부일이 미래예요. 그대로 기록할까요?')) return;
   }
   data[key] = {paid:true, method:method, date:payDate, memo:''};
-  savePayments(data);
+  /* ★ 90-A: 세무 먼저 → 성공하면 납부 저장(confirmPayment 와 같은 순서) · 오류면 알리고 멈춘다 */
+  try{
   // 세무 데이터에도 자동 기록
   var m = members.find(function(x){return x.id===parseInt(memberId);});
   if(m){
@@ -24396,10 +24447,11 @@ function selectPayMethod(method){
         return r.name.indexOf(m.name+' '+feeWord) < 0 && r.name.indexOf(m.name+' 수강료') < 0;
       });
     }
-    if(!taxData[taxKey]) taxData[taxKey] = {income:[],expense:[]};
-    taxData[taxKey].income.push({name:m.name+' '+feeWord+'('+method+')',amount:amount,category:feeWord,date:payDate,taxType:'과세'});
+    taxMonth(taxData, taxKey).income.push({name:m.name+' '+feeWord+'('+method+')',amount:amount,category:feeWord,date:payDate,taxType:'과세'});
     saveTaxData(taxData);
   }
+  savePayments(data);
+  }catch(e){ alert('저장하지 못했어요 — 새로고침 후 다시 해 주세요.\n(오류: '+((e&&e.message)||e)+')'); return; }
   showToast('✅ '+method+' 납부 처리됐어요!');
   renderPayment();
 }
