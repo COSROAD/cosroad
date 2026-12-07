@@ -787,7 +787,8 @@ function homeAskAI(text){
   helperPush('bot','<span id="helper-ai-wait">코스가 답을 찾고 있어요… 🤔</span>');
   fetch('https://cosroad.vercel.app/api/helper-chat', {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ q:String(text||'').slice(0,500), src:'home', app:'COSROAD(코스로드)', name:'코스', knowledge:homeKnowledge() })
+    /* ★ 89-B: 지식 글은 보내지 않는다 — 서버 사본 이름 'home' 만(homeKnowledge() 는 그 사본을 만드는 원본이라 남겨 둔다) */
+    body: JSON.stringify({ q:String(text||'').slice(0,500), src:'home', kb:'home' })
   })
     .then(function(r){ return r.json(); })
     .then(function(j){

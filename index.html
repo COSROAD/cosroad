@@ -731,7 +731,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 358;
+const APP_VERSION = 359;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -7693,8 +7693,8 @@ function helperAskAI(text){
      api는 cosroad.vercel.app 이라 상대경로로는 닿지 않는다 */
   fetch('https://cosroad.vercel.app/api/helper-chat', {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ q:String(text||'').slice(0,500), role:role,
-      app:'COSROAD(코스로드)', name:'코스', knowledge:helperKnowledge() })
+    /* ★ 89-B: 지식 글은 보내지 않는다 — 서버 사본(lib/helper-kb.js)의 **이름**만(업종). helperKnowledge() 는 그 사본을 만드는 원본이라 남겨 둔다 */
+    body: JSON.stringify({ q:String(text||'').slice(0,500), role:role, kb:getBizType() })
   })
     .then(function(r){ return r.json(); })
     .then(function(j){
@@ -7886,7 +7886,7 @@ function fabInit(wrap, btn){
       for(var i=0;i<recs.length;i++){
         var t=recs[i].target;
         if(_fab.wrap && (t===_fab.wrap || _fab.wrap.contains(t))) continue;
-        if(t && t.id==='helper-fab-quip') continue;
+        if(t && (t.id==='helper-fab-quip' || t.id==='demo-tour-btn')) continue;   /* ★ 89-B: 사용법 단추 숨김·보임은 스스로 다시 부르지 않게 */
         later(); return;
       }
     });
@@ -7974,12 +7974,20 @@ function _fabEditing(){
   var ty=String(ae.type||'text').toLowerCase();
   return ['checkbox','radio','button','submit','reset','file','hidden','image','range','color'].indexOf(ty)<0;
 }
-function _fabPanelOpen(){
+/* ★ 89-B: 창이 열려 있나 — 한 벌. 코스 단추는 코스 챗 창(helper-modal)을 빼고 보고(챗을 열어 둔 채 단추를 눌러 닫는다),
+   떠 있는 「📖 사용법 보기」(둘러보기 · z 9999)는 **코스 챗 창까지** 본다 — 폰 360 에서 그 단추가 챗 창 아래 단추(🤖·문의)를 덮었다(89-A 크롬 묶음이 잡음). */
+function _fabPanelOpen(){ return _anyPanelOpen(true); }
+function tourBtnCheck(){
+  var b=document.getElementById('demo-tour-btn'); if(!b) return;
+  var want=_anyPanelOpen(false) ? 'hidden' : '';
+  if(b.style.visibility!==want) b.style.visibility=want;
+}
+function _anyPanelOpen(skipHelper){
   try{
     var ids=(typeof BACK_PANEL_IDS!=='undefined' && BACK_PANEL_IDS) ? BACK_PANEL_IDS : [];
     for(var i=0;i<ids.length;i++){
       var e=document.getElementById(ids[i]);
-      if(!e || ids[i]==='helper-modal') continue;
+      if(!e || (skipHelper && ids[i]==='helper-modal')) continue;
       var cs=window.getComputedStyle(e);
       if(cs.display!=='none' && cs.visibility!=='hidden' && (e.offsetWidth||e.offsetHeight)) return true;
     }
@@ -7987,6 +7995,7 @@ function _fabPanelOpen(){
   return false;
 }
 function fabCheck(){
+  try{ tourBtnCheck(); }catch(e){}   /* ★ 89-B: 같은 때(창 열림·닫힘·화면 바뀜) 사용법 단추도 본다 */
   var w=_fab.wrap; if(!w || _fab.dragging || !document.body.contains(w)) return;
   if(w.style.display==='none') return;
   if(_fabEditing() || _fabPanelOpen()){
@@ -24701,6 +24710,10 @@ function showAddrResults(results, targetInput, targetResult, addrOnly){
     'install-guide-modal', 'helper-modal', 'drop-pend-modal', 'att-time-modal',
     'drv-set-modal'   /* ★ 77-G2: 기사 ⚙ 설정(위치 잠시 멈춤·동의 철회) */
   ];
+  /* ★★ 89-B: 이 목록은 이 묶음(IIFE) 안의 var 라 **밖에서 안 보였다** — 코스 단추의 「창이 열리면 빼꼼」(80-D `_fabPanelOpen`)이
+     `typeof BACK_PANEL_IDS` 로 찾다가 늘 빈 목록이 되어 **창 열림 판정이 한 번도 안 됐다**(입력 중 판정만 돌았다 · 89-B 크롬 묶음이 잡음).
+     → 같은 목록을 전역에도 건다(한 벌 그대로 · 사용법 단추 `tourBtnCheck` 도 이것을 본다). */
+  window.BACK_PANEL_IDS = BACK_PANEL_IDS;
   /* 일부러 뺀 것 — **닫는 단추가 없는 막음 화면**이다. 여기에 뒤로가기를 걸면
      「눌렀는데 아무 일도 안 남」이 되어 오히려 앱에서 못 빠져나간다. */
   var BACK_PANEL_SKIP = {

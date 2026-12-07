@@ -100,8 +100,9 @@ const wait = (p, ms) => p.waitForTimeout(ms || 250);
     say(/준비된 안내에 없네요/.test(t) && hb.length === 1 && p.__ai.length === 0, w + ' ★ 홈 「눈길 운전 팁」 → 종전 글 + 🤖 단추 · 누르기 전 요청 0', hb.length + '개');
     await hb[0].click(); await wait(p, 400);
     t = await msgs(p);
-    say(p.__ai.length === 1 && p.__ai[0].src === 'home' && p.__ai[0].q === '눈길 운전 팁' && /코스로드/.test(p.__ai[0].knowledge || '') && p.__ai[0].knowledge.length < 20000,
-      w + ' ★ 누르면 src:\'home\' · 같은 질문 · 홈 문답 지식(2만 자 안)', (p.__ai[0] && p.__ai[0].knowledge || '').length + '자');
+    /* ★ 89-B 가 바꿨다: 지식 글은 안 보내고 이름 kb:'home' 만(89-A 판은 홈 문답 지식 글을 실어 보냈다) */
+    say(p.__ai.length === 1 && p.__ai[0].src === 'home' && p.__ai[0].q === '눈길 운전 팁' && p.__ai[0].kb === 'home' && p.__ai[0].knowledge === undefined,
+      w + ' ★ 누르면 src:\'home\' · 같은 질문 · kb:\'home\' 만(지식 글 0 · 89-B)', Object.keys(p.__ai[0] || {}).join(','));
     say(/가짜 AI 답: 눈길 운전 팁/.test(t) && /AI 답변이에요/.test(t), w + '   AI 답 + 「AI 답변이에요」 표시', '');
     say(!/role/.test(JSON.stringify(Object.keys(p.__ai[0]))), w + '   홈은 role 을 안 보낸다(서버가 방문자로 정함)', Object.keys(p.__ai[0]).join(','));
     await ask('요금이 얼마예요?');

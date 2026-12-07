@@ -20,6 +20,8 @@ const SRC = LF(fs.readFileSync(COS_ROOT + '/api/helper-chat.js', 'utf8'));
 const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
 const RULES = LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8'));
 
+/* ★ 89-B: 서버 지식 사본(lib/helper-kb.js · ESM) — 글로 떠서 KB 로 넘긴다 */
+const KB = (() => { const p = COS_ROOT + '/lib/helper-kb.js'; if (!fs.existsSync(p)) return {}; return new Function(LF(fs.readFileSync(p, 'utf8')).replace('export const KB =', 'return'))(); })();
 const KEY = 'sk-ant-FAKE-KEY-0000';
 const QUESTION = '우리 학원 비밀 질문 내용';
 const ANSWER = '이것은 코스의 답 글입니다';
@@ -41,14 +43,15 @@ function fakeDb(st) {
 function mkHandler(env, fetchImpl, st, clock) {
   const body = SRC
     .replace(/import \{ rlGuard, rlDb(, dayCapped)? \} from '\.\.\/lib\/rate-limit\.js';/, '')   /* ★ 89-A: dayCapped(홈 몫)도 받는다 */
+    .replace("import { KB } from '../lib/helper-kb.js';", '')   /* ★ 89-B: 지식 사본은 KB 로 넘긴다 */
     .replace(/^export function /mg, 'function ').replace(/^export async function /mg, 'async function ')
     .replace('export default async function handler', 'return async function handler');
   const logs = [];
   const D = class extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.t); } static now() { return clock.t; } };
   const con = { log: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) };
   const AS = { timeout: (ms) => ({ __ms: ms }) };
-  const fn = new Function('rlGuard', 'rlDb', 'dayCapped', 'fetch', 'process', 'console', 'Date', 'AbortSignal', body);
-  const h = fn(async () => null, async () => (st.noDb ? null : fakeDb(st)), async () => null, fetchImpl, { env }, con, D, AS);
+  const fn = new Function('rlGuard', 'rlDb', 'dayCapped', 'KB', 'fetch', 'process', 'console', 'Date', 'AbortSignal', body);
+  const h = fn(async () => null, async () => (st.noDb ? null : fakeDb(st)), async () => null, KB, fetchImpl, { env }, con, D, AS);
   h.logs = logs;
   return h;
 }

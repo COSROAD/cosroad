@@ -44,6 +44,11 @@ const ALLOWED = ['https://cosroad.com', 'https://www.cosroad.com', 'https://cosr
    → `lib/rate-limit.js` 에서 **IP 1분 6 · 1시간 20** · **하루 전체 200**(모든 IP 합)을 본다.
      하루 200 은 최악 **7,600~10,600원/일**이고, 평소에는 앱 문답표에서 끝나 닿지 않는다. */
 import { rlGuard, rlDb, dayCapped } from '../lib/rate-limit.js';
+/* ★★ 89-B(사장님 12-07 07:16 · 89-A 판단 ②): 지식 문서는 **서버 사본**이다 — 화면은 이름(kb)만 보낸다.
+   전에는 화면이 지식 글을 본문에 실어 보냈고, Origin 은 브라우저 밖에서 꾸밀 수 있어 **남이 다른 글을 넣어 우리 키로** 부를 수 있었다.
+   이제 본문 `knowledge`·`app`·`name` 은 **와도 쓰지 않는다**(옛 화면 호환 — 받기만 하고 버린다) · 모르는 kb 는 400.
+   사본은 `node lib/build-helper-kb.js` 가 index.html·home.html 문답표에서 만든다(묶음 tests/kb89b.js 가 바이트로 맞댄다). */
+import { KB } from '../lib/helper-kb.js';
 
 /* ★★ 88-A(사장님 12-06 19:57 · 「credit balance too low」 재발 방지): **실패를 조용히 삼키지 않는다**.
    ① 기록 한 줄로 가른다 — 성공 `[AI_OK] ms= in=tok out=tok`(사용량 숫자만) · 실패 `[AI_FAIL] kind= status=`(+ Anthropic 오류 글 200자 ·
@@ -105,18 +110,13 @@ export async function aiHealth(ok, kind, now) {
 const MODEL = 'claude-haiku-4-5';
 const MAX_TOKENS = 500;
 const MAX_Q = 500;
-const MAX_KNOWLEDGE = 80000;
-/* ★ 89-A 홈 챗봇(로그인 없는 공개 홈) — 홈 지식은 방문자용 문답(약 5천 자)이라 문턱을 작게 · 하루 몫은 lib DAY_CAP 'helper-chat-home' */
-const MAX_KNOWLEDGE_HOME = 20000;
-
-/* 클라이언트가 보낸 짧은 표시값(앱 이름·도우미 이름) 정리 —
-   프롬프트에 그대로 들어가므로 길이를 자르고 줄바꿈을 없앤다. */
-function clean(v, max) {
-  return String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, max);
-}
+/* ★ 89-B: 앱 이름·도우미 이름도 서버가 정한다(본문 값 무시 — 규칙 블록에 남의 글이 못 들어가고, 캐시 앞부분이 늘 같다) */
+const APP_NAME = 'COSROAD(코스로드)';
+const BOT_NAME = '코스';
+const KB_NAMES = ['academy', 'public', 'logistics', 'delivery', 'home'];
 
 /* 시스템 프롬프트는 서버에 고정한다 — 클라이언트가 바꿀 수 없다.
-   앱 고유 내용은 하드코딩하지 않는다(이름·앱·지식은 클라이언트가 보냄) — 형제 앱 공용.
+   ★ 89-B: 이름·앱·지식은 **서버가 정한다**(APP_NAME·BOT_NAME·lib/helper-kb.js) — 전에는 화면이 보냈다(형제 앱이 복사해 쓰려면 그 셋만 바꾸면 된다).
    ★ 89-A: **블록 셋** — ① 규칙(바뀌지 않음) ② 지식 문서 + `cache_control:{type:'ephemeral'}`(①②가 캐시 앞부분) ③ 역할 한 줄(캐시 밖).
      역할은 관리자·기사·방문자로 갈리므로 **캐시 지점 뒤**에 둔다 — 앞에 두면 역할마다 캐시가 따로 생긴다.
      (Anthropic 공식 「Prompt caching」: system 텍스트 블록에 cache_control · 기본 5분 · Haiku 4.5 최소 4,096 토큰 · 모자라면 오류 없이 그냥 안 됨)
@@ -154,22 +154,25 @@ export default async function handler(req, res) {
   try {
     const b = req.body || {};
     const q = String(b.q == null ? '' : b.q).trim();
-    const knowledge = String(b.knowledge == null ? '' : b.knowledge);
-    /* ★ 89-A: 홈 챗봇은 src:'home' — 역할은 방문자로 **서버가** 정한다(본문 role 무시) · 그 밖은 종전(앱) */
-    const src = (b.src === 'home') ? 'home' : 'app';
+    /* ★ 89-B: 지식 = 서버 사본(KB) — 이름만 받는다. 이름이 없으면(옛 화면) 홈은 home · 앱은 academy 로 둔다(그 글은 업종 용어만 다르다) */
+    const kbRaw = String(b.kb == null ? '' : b.kb);
+    const kb = kbRaw || (b.src === 'home' ? 'home' : 'academy');
+    if (KB_NAMES.indexOf(kb) < 0 || typeof KB[kb] !== 'string') {
+      return res.status(400).json({ ok: false, message: '알 수 없는 지식 이름이에요.' });
+    }
+    const knowledge = KB[kb];
+    /* ★ 89-A: 홈 챗봇은 방문자 — 역할은 **서버가** 정한다(본문 role 무시) · ★ 89-B: 홈 여부는 **지식 이름(kb)으로** 정한다(home 지식을 쓰면 홈 몫을 센다) */
+    const src = (kb === 'home') ? 'home' : 'app';
     const role = src === 'home' ? 'visitor' : ((b.role === 'driver') ? 'driver' : 'admin');
-    const app = clean(b.app, 40) || 'COSROAD';
-    const name = clean(b.name, 20) || '도우미';
+    const app = APP_NAME;
+    const name = BOT_NAME;
 
     /* 가드 — 요금·악용 방지 */
-    if (!q || !knowledge) {
-      return res.status(400).json({ ok: false, message: '질문과 지식 문서가 필요합니다.' });
+    if (!q) {
+      return res.status(400).json({ ok: false, message: '질문이 필요합니다.' });
     }
     if (q.length > MAX_Q) {
       return res.status(400).json({ ok: false, message: '질문이 너무 깁니다 (' + MAX_Q + '자 이내).' });
-    }
-    if (knowledge.length > (src === 'home' ? MAX_KNOWLEDGE_HOME : MAX_KNOWLEDGE)) {
-      return res.status(400).json({ ok: false, message: '지식 문서가 너무 깁니다.' });
     }
 
     const KEY = (process.env.ANTHROPIC_API_KEY || '').trim();

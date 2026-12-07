@@ -24,6 +24,8 @@ const RL = LF(fs.readFileSync(COS_ROOT + '/lib/rate-limit.js', 'utf8'));
 const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
 const HOME = LF(fs.readFileSync(COS_ROOT + '/home.html', 'utf8'));
 const OLD_APP = LF(execSync('git show 7dd7598:index.html', { cwd: COS_ROOT, maxBuffer: 64 << 20 }).toString());
+/* ★ 89-B: 서버 지식 사본(lib/helper-kb.js · ESM) — 글로 떠서 KB 로 넘긴다 */
+const KB = (() => { const p = COS_ROOT + '/lib/helper-kb.js'; if (!fs.existsSync(p)) return {}; return new Function(LF(fs.readFileSync(p, 'utf8')).replace('export const KB =', 'return'))(); })();
 const KEY = 'sk-ant-FAKE-KEY-0000';
 /* 그 회차(v358)의 약속(버전·문답 수)은 그 커밋의 글로 잰다 — 커밋 전에는 작업트리 */
 const TR = require('./thisref.js');
@@ -49,13 +51,14 @@ const show = (r) => r.type + (r.item ? ':' + r.item.t : r.items ? ':' + r.items.
 function mkHandler(fetchImpl, st) {
   const body = SRC
     .replace(/import \{ rlGuard, rlDb(, dayCapped)? \} from '\.\.\/lib\/rate-limit\.js';/, '')
+    .replace("import { KB } from '../lib/helper-kb.js';", '')
     .replace(/^export function /mg, 'function ').replace(/^export async function /mg, 'async function ')
     .replace('export default async function handler', 'return async function handler');
   const logs = [];
   const con = { log: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) };
-  const fn = new Function('rlGuard', 'rlDb', 'dayCapped', 'fetch', 'process', 'console', 'AbortSignal', body);
+  const fn = new Function('rlGuard', 'rlDb', 'dayCapped', 'KB', 'fetch', 'process', 'console', 'AbortSignal', body);
   const h = fn(async () => null, async () => ({}), async (db, api) => { st.capCalls.push(api); return st.homeFull && api === 'helper-chat-home' ? '오늘 도우미 사용량이 많아 잠시 쉬어요. 내일 다시 물어봐 주세요 🙏' : null; },
-    fetchImpl, { env: { ANTHROPIC_API_KEY: KEY } }, con, { timeout: () => ({}) });
+    KB, fetchImpl, { env: { ANTHROPIC_API_KEY: KEY } }, con, { timeout: () => ({}) });
   h.logs = logs;
   return h;
 }
@@ -107,8 +110,10 @@ const KNOW = '지식 문서 '.repeat(50);
   const sys = (x) => x.st.calls[0].body.system;
   ck('★ system = 블록 셋(type text)', Array.isArray(sys(a1)) && sys(a1).length === 3 && sys(a1).every((b) => b.type === 'text'), true);
   ck('★ 둘째 블록(지식)에만 cache_control {type:ephemeral}', JSON.stringify(sys(a1).map((b) => b.cache_control || null)), '[null,{"type":"ephemeral"},null]');
-  ck('  지식 블록은 「=== 지식 문서 ===」 + 보낸 지식 그대로', sys(a1)[1].text === '=== 지식 문서 ===\n' + KNOW, true);
-  ck('★ 앞 두 블록(캐시 앞부분)은 관리자·기사·방문자 같음', JSON.stringify(sys(a1).slice(0, 2)) === JSON.stringify(sys(a2).slice(0, 2)) && JSON.stringify(sys(a1).slice(0, 2)) === JSON.stringify(sys(h1).slice(0, 2)), true);
+  /* ★ 89-B 가 바꿨다: 지식은 보낸 글이 아니라 **서버 사본**(KB) — 89-A 판은 「보낸 지식 그대로」였다 */
+  ck('  지식 블록은 「=== 지식 문서 ===」 + 서버 사본(89-B · 보낸 글 아님)', sys(a1)[1].text === '=== 지식 문서 ===\n' + (KB.academy || KNOW), true);
+  /* ★ 89-B 가 바꿨다: 홈은 자기 지식 사본(KB.home)을 쓴다 → 방문자와 같은 것은 규칙 블록뿐 · 관리자·기사는 두 블록 모두 같다 */
+  ck('★ 앞 두 블록(캐시 앞부분)은 관리자·기사 같음 · 규칙 블록은 방문자도 같음', JSON.stringify(sys(a1).slice(0, 2)) === JSON.stringify(sys(a2).slice(0, 2)) && JSON.stringify(sys(a1)[0]) === JSON.stringify(sys(h1)[0]), true);
   ck('  역할 줄만 다름(관리자·기사·방문자)', [sys(a1)[2].text, sys(a2)[2].text, sys(h1)[2].text].map((t) => (t.match(/역할: ([^.(]+)/) || [])[1]).join('|'), '관리자|기사|홈페이지 방문자');
   ck('  anthropic-beta 머리말 없음(캐시는 정식 기능)', /anthropic-beta/.test(SRC), false);
   ck('  모델·max_tokens 그대로', a1.st.calls[0].body.model + '/' + a1.st.calls[0].body.max_tokens, 'claude-haiku-4-5/500');
@@ -133,10 +138,11 @@ const KNOW = '지식 문서 '.repeat(50);
   const full = await call({ q: 'q', knowledge: KNOW, src: 'home' }, undefined, null, true);
   ck('★ 홈 몫이 차면 429 · Anthropic 호출 0', full.r.code + '/' + full.st.calls.length, '429/0');
   ck('  lib DAY_CAP — 홈 100 · 전체 200(홈은 전체 안의 일부)', /'helper-chat': 200, 'helper-chat-home': 100/.test(RL), true);
+  /* ★ 89-B 가 바꿨다: 본문 knowledge 는 **쓰지 않는다** — 길이 문턱(홈 2만·앱 8만)도 없어졌다(89-A 판은 400) */
   const big = await call({ q: 'q', knowledge: 'ㄱ'.repeat(20001), src: 'home' });
-  ck('★ 홈 지식 2만 자 넘으면 400 · 호출 0', big.r.code + '/' + big.st.calls.length, '400/0');
-  const bigApp = await call({ q: 'q', knowledge: 'ㄱ'.repeat(20001) });
-  ck('  앱은 종전 8만 자 문턱 그대로(2만 넘어도 통과)', bigApp.r.code + '/' + bigApp.st.calls.length, '200/1');
+  ck('★ 홈 — 긴 knowledge 를 보내도 무시(89-B) · 지식은 서버 home 사본', big.r.code + '/' + big.st.calls.length + '/' + (big.st.calls[0] && big.st.calls[0].body.system[1].text === '=== 지식 문서 ===\n' + KB.home), '200/1/true');
+  const bigApp = await call({ q: 'q', knowledge: 'ㄱ'.repeat(90001) });
+  ck('  앱 — 8만 넘는 knowledge 도 무시(89-B)', bigApp.r.code + '/' + bigApp.st.calls.length, '200/1');
   const evil = await call({ q: 'q', knowledge: KNOW, src: 'home' }, 'https://evil.example');
   ck('★ 허용 밖 Origin → 403 · 호출 0', evil.r.code + '/' + evil.st.calls.length, '403/0');
   ck('  허용 출처 = cosroad.com · www · vercel 셋', /const ALLOWED = \['https:\/\/cosroad\.com', 'https:\/\/www\.cosroad\.com', 'https:\/\/cosroad\.vercel\.app'\];/.test(SRC), true);
