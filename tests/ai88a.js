@@ -108,7 +108,7 @@ const CASES = [
     const m = (/msg=(.*)$/.exec(h.logs[0]) || [])[1] || '';
     ck('  오류 글 200자에서 자름', m.length, 200);
   }
-  ck('  응답 꼴 — 시간 초과 걸림(25초 AbortSignal)', /signal: AbortSignal\.timeout\(AI_TIMEOUT_MS\)/.test(SRC) && /const AI_TIMEOUT_MS = 25000;/.test(SRC), true);
+  ck('  응답 꼴 — 시간 초과 걸림(12초 AbortSignal · 89-B2 · vercel 15초 안)', /signal: AbortSignal\.timeout\(AI_TIMEOUT_MS\)/.test(SRC) && /const AI_TIMEOUT_MS = 12000;/.test(SRC), true);
 
   console.log(NL + '════ ③ sysHealth/ai — 한 시간 한 번');
   {

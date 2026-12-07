@@ -57,7 +57,8 @@ import { KB } from '../lib/helper-kb.js';
    ③ 운영자 알림 — credit·auth·nokey 실패면 서버만 쓰는 `sysHealth/ai` 에 `{lastFailAt, kind, count24h}` ·
       성공이면 `{lastOkAt}` — 둘 다 **한 시간에 한 번만** 쓴다(이 인스턴스 기억 + 문서 시각) · 쓰기 실패는 답을 막지 않는다.
       규칙은 마스터(`isAdmin`)만 읽기 · 쓰기 0 — 운영자 화면 맨 위 빨간 줄(index.html `aiHealthHtml`)이 읽는다. */
-const AI_TIMEOUT_MS = 25000;
+/* ★ 89-B2: 12초 — vercel.json 이 api/*.js 를 15초에 끊으므로 그 안에서 먼저 끊어야 [AI_FAIL] kind=timeout 기록이 남는다(88-A 의 25초는 기록 없이 잘렸다) */
+const AI_TIMEOUT_MS = 12000;
 const HEALTH_EVERY_MS = 3600 * 1000;
 const HEALTH_KINDS = ['credit', 'auth', 'nokey'];
 export function aiKind(status, errType, msg) {
