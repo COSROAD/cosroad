@@ -148,5 +148,6 @@ run kb89c.js       node kb89c.js
 run tax90a.js      node tax90a.js
 run ai90c.js      node ai90c.js
 run clog90b.js      node clog90b.js
+run live77h.mjs      node live77h.mjs
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 132 · 132 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 133 · 133 · 0)"

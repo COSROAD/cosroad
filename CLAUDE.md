@@ -319,6 +319,17 @@
       그리는 자리 셋: 지도 위 차(44px `.tk-car-img`) · 글 줄 「마지막 위치」·「차량이 아직…」(18px `.tk-car-mini` · `carGlyph`) — 잠시 멈춤은 차 0 그대로.
       ★ **업종을 모르면(옛 토큰 · `biz` 칸 없음) 🚐** 와 77-G2 좌우 뒤집기 그대로(`_tk.carSvg` 거짓) · 지도 없는 판 `Marker` 제목도 🚐.
     · 묶음: 스텁 `live77g3.mjs` · 크롬 `pw262/run77g3.js`(업종 넷 × 390·360 × live·wait·paused · 다른 업체 기사 화면 v356 과 바이트 같음).
+  - **77-H(v364 · 사장님 12-08 00:57 「권고대로」 · 위치기반서비스 신고 사업계획서 [첨부 2] ③ 기준)** — 켜는 범위 그대로 `['_test']`.
+    · ★★ **받을 때마다 확인자료** `liveRecvLog/{org}_{carId}_{uid}_{YYYYMMDDHHmm(KST)}` — 차량·기사별 **1분 묶음 문서 하나**에 그 1분 동안 받은 **초 단위 epoch**(`times`)를 쌓는다
+      (`LV.logRecv` · 트랜잭션 하나 · 같은 초 한 번 · 차 1대 1시간 ≈ 문서 60 · push 한 번 = 위치 쓰기 1 + 받음 쓰기 1) · 칸 = org·carId·**subject(기사·도우미 uid)**·**source(취득경로)**·
+      `service:'COSROAD-LIVE'`·`recipient:''`·times·day·minute·expireAt(6개월 `PROVIDE_KEEP_MS`) · **좌표·속도·방향 0** · 실제로 적은 점만(잠시 멈춤·4초 안 거절은 0) ·
+      기록이 실패해도 위치 올리기는 성공(`[LIVE_LOG_FAIL] recv` 한 줄) · 서버만(규칙 글자 0 · `rulestest/t77h.mjs` 여섯 역할 거부) · `cleanOrg` 가 6개월 지난 것을 그 업체 것만 지움 · 동의 철회 때는 지우지 않음(약관 7조).
+    · 취득경로 `LV.sourceOf(UA, native)` — **운행을 여는 start 요청의 User-Agent**(push 는 안드로이드 앱이 따로 보내 UA 가 다르다) → carLive `source` 에 둔다:
+      안드로이드 WebView(`; wv)`)·앱 다리(`native:true` — **안드로이드 UA 일 때만** 믿는다) = `Google(Fused Location Provider API)` · 안드로이드 브라우저 = `Google(Geolocation API · Android)` ·
+      아이폰·아이패드 = `Apple(Core Location · Geolocation API)` · 그 밖 = `브라우저 Geolocation API(기타)` · 앱 `liveStart` 가 `native: liveNative()` 를 보낸다.
+    · 제공 기록(`logProvide`)에 **subject·source·service** — 운행 문서(carLive)의 `by`·`source` · 운행이 없으면(위치 안 켠 차의 하원 PIN 귀가 등) 빈칸으로 남긴다 · 옛 「기사 기기(운행 중 위치)」 글은 없앴다.
+    · 마스터 열람 = `admin-account action:'liveRecords'`(마스터만 · 업체·날짜·기사 uid · 좌표 0 · 번호 끝 4자리) → 마스터 패널 「📍 위치 확인자료」 한 칸(표 + CSV · `masterLiveRecHtml`) — 업체 관리자·기사 화면 0.
+    · 묶음: 스텁 `live77h.mjs` · 에뮬레이터 `rulestest/t77h.mjs` · 크롬 `pw262/run77h.mjs`(진짜 api/live·admin-account 를 가짜 Firestore 로 돌려 마스터 화면에 이음).
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
     바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
     Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
@@ -1250,7 +1261,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **132** · 에뮬레이터 **33** · 크롬 **88**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **133** · 에뮬레이터 **34** · 크롬 **89**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

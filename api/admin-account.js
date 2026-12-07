@@ -804,6 +804,25 @@ export default async function handler(req, res) {
     /* ★ 77-G3(사장님 12-06 22:22): 옛 로그인 좌표 지우기(`purgeLoginLoc`)는 **한 번 실행하고 지웠다**
        (cleared 153 → 다시 세기 found 0 · 사장님 마스터 콘솔) — 다시 쓸 일이 없어 동작째 없앴다.
        그 이름으로 오면 다른 모르는 동작과 같이 400 「알 수 없는 요청이에요」. 로그인 때 좌표를 **안 남기는** 77-G 동작은 그대로다. */
+    /* ── ★ 77-H: 마스터 — 위치 확인자료 열람(개인위치정보주체 열람 요구 대응) ────────
+       업체·날짜(·기사 uid)로 받음 묶음과 제공 기록을 돌려준다 — 좌표 0 · 받는 번호는 끝 4자리뿐 · 읽기만.
+       업체 관리자·기사는 못 쓴다(마스터만). */
+    if (action === 'liveRecords') {
+      if (!isMaster) return fail(res, 403, '마스터만 쓸 수 있어요.');
+      const lo = String(b.org || '').trim();
+      const ld = String(b.day || '').trim();
+      const lu = String(b.subject || '').trim();
+      if (!/^[A-Za-z0-9_]{1,80}$/.test(lo)) return fail(res, 400, '업체를 골라 주세요.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ld)) return fail(res, 400, '날짜를 골라 주세요.');
+      if (lu && !/^[A-Za-z0-9_-]{1,128}$/.test(lu)) return fail(res, 400, '기사 아이디가 올바르지 않아요.');
+      try {
+        /* 그 자리에서 받는다 — 맨 위 import 는 이 파일을 글로 떠서 돌리는 옛 묶음 일곱을 깨뜨렸다(헬퍼가 그 줄을 모른다) */
+        const LVC = await import('../lib/live-core.js');
+        const r = await LVC.recordsOf(A, lo, ld, lu);
+        return res.status(200).json({ ok: true, org: lo, day: ld, subject: lu, recv: r.recv, provide: r.provide });
+      } catch (e) { return fail(res, 500, '확인자료를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+    }
+
     if (action === 'bizPromoStatus') {
       if (!isMaster) return fail(res, 403, '마스터만 쓸 수 있어요.');
       const targetUid = String(b.uid || b.targetUid || '').trim();

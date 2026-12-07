@@ -138,7 +138,9 @@ console.log('\n════ 3. 기사가 없을 때는 전과 **바이트 동일
     /* 새 쪽 — 요금 제목 · 다섯 줄 · 미리보기 */
     .replace(/<div style="font-size:11px;color:#6941C6;font-weight:700;margin:10px 0 6px;">💰[^<]*<\/div>/g, '')
     .replace(/<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="flex:0 0 108px;[\s\S]*?<input id="bill-(?:pm|py|p6|p12|td)"[\s\S]*?\/><\/div>/g, '')
-    .replace(/<div id="bill-preview"[\s\S]*?<\/div>/g, '');
+    .replace(/<div id="bill-preview"[\s\S]*?<\/div>/g, '')
+    /* ★ 77-H(v364): 맨 끝 「📍 위치 확인자료」 한 칸(마스터) — 일부러 더한 자리 · 그 회차 묶음은 live77h·run77h */
+    .replace(/<div id="mlr-card"[\s\S]*$/, '');
   ck('업체만 있을 때 — 맨 위 수·개통 대장·v261 사업자줄·v263 기간줄·v264 요금칸 빼고 바이트 동일',
     strip264(a.h) === strip264(b.h), true);
   ck('   대조 — v264 요금 칸을 떼지 않으면 다르다',

@@ -147,6 +147,7 @@ async function doStart(A, req, res, b, now) {
   const run = {
     org: org, carId: String(carId), runId: LV.newToken(), leg: leg, day: LV.kstDateStr(now),
     keyHash: LV.sha256(key), by: String(caller.uid), startedAt: now, expiresAt: now + LV.RUN_MS,
+    source: LV.sourceOf(req.headers && req.headers['user-agent'], b.native === true),   /* ★ 77-H: 취득경로(확인자료) */
     lat: null, lon: null, acc: null, at: 0, eta: LV.cleanEta(b.eta), ended: false
   };
   await A.db.collection(LV.COL_CAR).doc(LV.carDocId(org, carId)).set(run);
@@ -181,10 +182,15 @@ async function doPush(A, res, b, now) {
     if (r.c.paused) return { ok: true, paused: true };       /* ★ 77-G2: 잠시 멈춤 — 받되 **적지 않는다**(쓰기 0 · 좌표 0) */
     if (now - Number(r.c.at || 0) < LV.PUSH_MIN_MS) return { code: 429, why: 'soon', message: '너무 자주 올리고 있어요.' };
     tx.set(ref, Object.assign({}, r.c, { lat: Number(b.lat), lon: Number(b.lon), acc: accV, at: now }));
-    return { ok: true };
+    return { ok: true, by: String(r.c.by || ''), source: String(r.c.source || '') };
   });
   if (!out.ok) return no(res, out.code, out.why, out.message);
   if (out.paused) return send(res, 200, { ok: true, paused: true });
+  /* ★ 77-H: 받음 확인자료(초 단위) — 실제로 적은 점만 · 실패해도 올리기는 성공(기록 실패만 한 줄) */
+  try {
+    const okLog = await LV.logRecv(A, { org: b.org, carId: b.carId, subject: out.by, source: out.source }, now);
+    if (!okLog) console.log('[LIVE_LOG_FAIL] recv');
+  } catch (e) { console.log('[LIVE_LOG_FAIL] recv'); }
   return send(res, 200, { ok: true, at: now });
 }
 

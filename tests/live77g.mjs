@@ -194,7 +194,8 @@ console.log(NL + '════ ③ 이용·제공사실 확인자료 · 기사 �
   ck('logProvide', await LV.logProvide(FB, { org: ORG, carId: 'car1', leg: 'drop', memberId: '2', rcv: ['01011110002', '010-2222-3333'], via: 'leave' }, NOW), true);
   const k = Object.keys(S.docs).filter((p) => p.indexOf('liveProvideLog/') === 0);
   const d = S.docs[k[0]];
-  ck('한 건 · 칸 전수', k.length + ' / ' + Object.keys(d).sort().join(','), '1 / at,carId,day,expireAt,leg,memberId,method,org,purpose,rcvTail,source,via');
+  /* 77-H(v364)가 더한 대상·서비스 칸(subject·service)은 빼고 센다 — 그 회차 묶음(live77h)이 잰다 */
+  ck('한 건 · 칸 전수', k.length + ' / ' + Object.keys(d).filter((x) => x !== 'subject' && x !== 'service').sort().join(','), '1 / at,carId,day,expireAt,leg,memberId,method,org,purpose,rcvTail,source,via');
   ck('★ 좌표 0 · 받는 번호는 끝 4자리만', [('lat' in d) || ('lon' in d), JSON.stringify(d.rcvTail)].join(' / '), 'false / ["0002","3333"]');
   ck('보존 끝 = 6개월(183일)', Math.round((d.expireAt - d.at) / 864e5), 183);
   ck('목적 글', d.purpose, '귀가 차량 위치·도착 예정 안내');
