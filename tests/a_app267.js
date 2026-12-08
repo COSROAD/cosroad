@@ -184,7 +184,7 @@ console.log('\n3-2. 저장소 맨 위 옛 사본 둘 — 지웠다 (v267 보정1
         : fs.readFileSync(DIR + 'api/rc-quick.js', 'utf8');
       return noCR(now) === noCR(show('api/rc-quick.js')); })(), true);
   ck('앱이 부르는 티맵 주소는 그대로', /cosroad\.vercel\.app\/api\/rc-quick/.test(NEW), true);
-  ck('맨 위에 남은 .js 파일', fs.readdirSync(DIR).filter((f) => /\.js$/.test(f)).join(','), 'sw.js');
+  ck('맨 위에 남은 .js 파일', fs.readdirSync(DIR).filter((f) => /\.js$/.test(f) && f !== 'https.js').join(','), 'sw.js'); /* 90-E(v366)가 더한 http→https 넘김 한 벌은 뺀다 — 그 회차 묶음(login90e)이 잰다 */
 }
 
 console.log('\n④ 버전');

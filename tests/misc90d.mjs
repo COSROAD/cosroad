@@ -210,7 +210,8 @@ console.log(NL + '════ ① 자정 넘김 — 소스(크롬은 pw262/run9
   ck('★ 옮기는 자리 = 요일·날짜 넷·연월 넷·탑승 토글·머리줄', ['currentDay', 'driverAttViewDate', 'deliverySelDate', 'attViewDate', 'invoiceDate', 'attCalYear', 'payViewYear', 'logiPayYear', 'invListYear', 'rideRollover(members)', 'todayHeadText()'].every((k) => roll.indexOf(k) >= 0), true);
   ck('  미루는 때 넷(입력·창·저장·운행)', /liveEditing\(\)/.test(APP.slice(APP.indexOf('function dayRollOk('), APP.indexOf('function dayRollApply('))) && /verDriving\(\)/.test(APP.slice(APP.indexOf('function dayRollOk('), APP.indexOf('function dayRollApply('))), true);
   ck('  머리줄 날짜 한 벌(todayHeadText)', /getElementById\('today-date'\)\.textContent=todayHeadText\(\);/.test(APP), true);
-  ck('  APP_VERSION = version.json = 365', ((/const APP_VERSION = (\d+);/.exec(APP) || [])[1]) + '/' + JSON.parse(fs.readFileSync(COS_ROOT + '/version.json', 'utf8')).version, '365/365');
+  const A365 = LF(execSync('git show 6d7dfe4:index.html', { cwd: COS_ROOT, maxBuffer: 64 * 1024 * 1024 }).toString()); /* 그 회차 커밋 글(뒷 회차가 판을 올려도 안 깨지게) */
+  ck('  APP_VERSION = version.json = 365 (그 회차 커밋)', ((/const APP_VERSION = (\d+);/.exec(A365) || [])[1]) + '/' + JSON.parse(execSync('git show 6d7dfe4:version.json', { cwd: COS_ROOT }).toString()).version, '365/365');
 }
 
 console.log(NL + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass : '✔ ' + pass + '/' + pass + ' 전부 통과'));

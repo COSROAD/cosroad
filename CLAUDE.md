@@ -639,6 +639,15 @@
       실시간 위치가 꺼져 있어(77-B) 지금은 영향 0 · 켜는 회차(77-C/D)에 `offDay` 를 같이 볼 것.
     ★ 묶음: `tests/pw262/run80e.js` — 업종 넷 × 로그인 직후·일부·전부·다음 날 · 고치기 전(104f01a) 재현 셋.
   - 둘러보기(`_demo`)만 계정 없이 들어간다 — 기사 둘러보기는 종전 PIN 판(앱 자료) 그대로다.
+  - ★★★ **90-E(v366 · 사장님 12-08 16:25 카카오톡 안 기사 로그인): 「서버에 연결하지 못했어요」의 원인은 http:// 로 열린 화면이었다.**
+    `http://cosroad.com` 이 **https 로 안 넘어가고 200 으로 열린다**(깃허브 Pages 「Enforce HTTPS」 꺼짐으로 보임 · `www` 도 http 로 보냄 · 12-08 머리글 실측).
+    그 화면은 **보안 맥락이 아니라** `crypto.subtle` 이 없고(MDN: 보안 맥락 전용 — 「이 기기 번호 ----」) 출처 `http://cosroad.com` 이 서버 허용 목록 밖이라
+    **브라우저가 driver-auth 응답을 막아** fetch 가 터졌다 → 한 catch 가 「서버에 연결하지 못했어요」. 관리자 로그인은 Firebase 로 바로 가서 http 에서도 됐다.
+    → ① **아홉 화면**(`index`·`home`·`s`·`notice`·`invoice`·`payslip`·`track`·`terms`·`privacy`) charset 바로 뒤 `<script src="https.js"></script>` — **`https.js` 한 벌**(공유 입구 「인라인 script 0」 약속 그대로): http 로 열리면 `https://cosroad.com` + 경로·?·#(토큰) 로 넘김(cosroad.com·www 만) ·
+      ② 로그인 단계별 글 `loginFail`(E-NET·E-RESP·E-AUTH·E-OPEN · 기사·출석 기기 한 벌 · client-log 한 줄) · ③ `crypto.subtle` 이 없으면 순수 JS `sha256HexJs` 로 같은 4자리(표시만 · 기기 번호 원문·서버 묶음 0 변경).
+    ★ Firebase `getAuth()` 는 이미 indexedDB → localStorage → sessionStorage 차례로 「되는 첫 저장소」를 쓴다(공식 custom-dependencies·Dependencies 문서) → 저장소 대안을 따로 넣지 않았다.
+    ★ 사장님 할 일: 저장소 Settings → Pages → **Enforce HTTPS** 켜기(깃허브 공식: http 요청을 https 로 넘김) — 앱의 넘김 줄은 그 받침이다.
+    ★ 시험: 크롬이 `https://cosroad.com` 을 내 파일로 받게(route) + host-resolver 로 http 화면 — **진짜 보안 맥락/아님**을 둘 다 만든다(`pw262/run90e.js`).
   - ★★ **기기 번호는 「저장한 뒤 다시 읽어」 확인한다 — 못 하면 로그인을 막는다** (v322 · 78-A2).
     `driverDeviceId()` 는 `tkd_drvdev` 를 만들어 저장한 **뒤 다시 읽어** 같은지 보고, 다르거나
     없거나 던지면 **`null`** 을 돌려준다. 기사·출석기기 로그인은 `null` 이면 **서버를 아예 안 부르고**
@@ -1269,7 +1278,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **134** · 에뮬레이터 **34** · 크롬 **90**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **135** · 에뮬레이터 **34** · 크롬 **91**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).
