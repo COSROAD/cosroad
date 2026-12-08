@@ -416,7 +416,7 @@ body.ver-band-on .header{top:var(--verh,0px);}   /* ★ 90-B: 새 판 띠가 맨
       <!-- 43-B: 동승 도우미도 **이 자리**로 들어온다 — 자기 직원 PIN 을 넣으면 서버가 가려 준다.
            입구를 따로 만들지 않는 까닭: 단추·칸이 늘면 기사 화면 원칙(간결)이 깨지고,
            입구가 둘이면 「어느 쪽에 넣어야 하나」를 또 알려 줘야 한다. -->
-      <div style="text-align:center;margin-top:8px;font-size:11px;color:#98A2B3;line-height:1.6;">업체 번호를 모르시면 관리자에게 물어보세요<br/>처음 로그인한 기기에만 들어갈 수 있어요<br/>동승 도우미도 여기에서 자기 PIN 으로 들어와요</div>
+      <div style="text-align:center;margin-top:8px;font-size:11px;color:#98A2B3;line-height:1.6;">업체 번호를 모르시면 관리자에게 물어보세요<br/>처음 로그인한 기기에만 들어갈 수 있어요<br/>동승 도우미도 여기에서 자기 PIN 으로 들어와요<br/>카카오톡·네이버 앱 안에서 연 화면은 다른 브라우저로 봐요</div>
       <!-- v322(78-A2): 진단 줄 — **읽기만** 한다(번호를 만들지 않는다 · renderDevIdLine 쪽지 참고).
            관리자 차량 카드의 「최근 로그인 5건」에 나오는 4자리와 **같은 꼴**이라 눈으로 맞댈 수 있다. -->
       <div id="drv-devid" style="text-align:center;margin-top:6px;font-size:10px;color:#98A2B3;"></div>
@@ -733,7 +733,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 367;
+const APP_VERSION = 368;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -1945,6 +1945,7 @@ function _mpSaveLocal(key, obj){
   if(key === 'org'){
     try{ localStorage.setItem('tkd_org', JSON.stringify(obj || {})); }catch(e){}
     try{ orgSettings = obj || {}; }catch(e){}
+    try{ orgHeaderSync(); }catch(e){}       /* ★ 90-G */
     return;
   }
   var k = (key === 'payments') ? 'tkd_payments'
@@ -2720,6 +2721,16 @@ var BIZ_TERMS = {
 };
 var BIZ_LABELS = { academy:'학원', logistics:'물류', public:'공공', delivery:'택배' };
 
+/* ★★ 90-G(12-08 캡처 · 같은 업체 752975): 기사 머리 「(주) 프리존」 · 관리자 머리 「COSROAD」 — 머리줄은 `initApp` 때 **한 번만** 썼고,
+   그 기기에 업체 설정이 아직 없으면 기본값 「COSROAD」가 들어간 뒤 서버에서 이름을 받아도 **다시 쓰지 않았다**.
+   → 업체 설정을 받는 세 자리(동기화 · 관리자 `org` 리스너 · 기사 `orgDriver`)에서 이 한 벌을 부른다(업체 문서 이름이 기준). */
+function orgHeaderSync(){
+  try{
+    var n=document.getElementById('org-name-display'); if(n){ n.textContent=(orgSettings && orgSettings.name) || 'COSROAD'; applyOrgNameFit(); }
+    var ic=document.getElementById('org-icon'); if(ic) ic.textContent=orgIconOf();
+    var ii=document.getElementById('org-icon-input'); if(ii && document.activeElement!==ii) ii.value=orgIconOf();
+  }catch(e){}
+}
 // 기관명 길이에 따라 헤더 글자 크기 자동 조절 (7자까지 한 줄에 들어가게)
 function applyOrgNameFit(){
   var el=document.getElementById('org-name-display');
@@ -5021,6 +5032,9 @@ function isNativeApp(){
   try{ if(window.CosroadNative) return true; }catch(e){}
   try{ return new URLSearchParams(location.search).get('app')==='android'; }catch(e){ return false; }
 }
+/* ★ 90-G: 카카오톡·네이버·인스타그램·페이스북·라인 **앱 안 화면**인가(UA) — 저장 칸이 그 앱 몫이라 평소 브라우저와 다른 기기로 센다 */
+function isInAppBrowser(){ try{ return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\//i.test(String(navigator.userAgent||'')); }catch(e){ return false; } }
+var INAPP_DEVICE_HINT = ' — 카카오톡·네이버 앱 안에서 연 화면도 다른 브라우저로 봐요. 평소 쓰던 브라우저(또는 코스로드 앱)로 열어 주세요.';
 function driverLoginErr(msg){
   var el=document.getElementById('login-err');
   if(el){ el.textContent=msg; el.style.display='block'; }
@@ -5072,7 +5086,7 @@ async function loginDriverPin(){
     if(!j || !j.ok){
       reset();
       /* ★ 77-E: 앱은 저장 칸이 브라우저와 따로라 **처음에 새 기기**로 센다 — 막히면 「기기 풀기」 한 번 */
-      driverLoginErr(((j&&j.message)||'로그인하지 못했어요.') + ((j && j.why==='device' && isNativeApp()) ? ' — 코스로드 앱은 처음에 새 기기로 셉니다. 관리자에게 「📱 기기 풀기」를 한 번 부탁해 주세요.' : ''));
+      driverLoginErr(((j&&j.message)||'로그인하지 못했어요.') + ((j && j.why==='device' && isNativeApp()) ? ' — 코스로드 앱은 처음에 새 기기로 셉니다. 관리자에게 「📱 기기 풀기」를 한 번 부탁해 주세요.' : '') + ((j && j.why==='device' && isInAppBrowser()) ? INAPP_DEVICE_HINT : ''));
       return;
     }
     /* 서버가 준 custom token 으로 Firebase 로그인 → 그 뒤는 규칙이 기사 권한을 본다 */
@@ -5127,7 +5141,7 @@ async function loginKiosk(){
   }catch(e){ reset(); loginFail('E-NET', 'kiosk', e); return; }
   try{ j=await r.json(); }catch(e){ reset(); loginFail('E-RESP', 'kiosk', e); return; }
   try{
-    if(!j || !j.ok){ reset(); driverLoginErr((j&&j.message)||'로그인하지 못했어요.'); return; }
+    if(!j || !j.ok){ reset(); driverLoginErr(((j&&j.message)||'로그인하지 못했어요.') + ((j && j.why==='device' && isInAppBrowser()) ? INAPP_DEVICE_HINT : '')); return; }
     try{ await window._authFns.signInWithCustomToken(window._auth, j.token); }
     catch(e){ reset(); loginFail('E-AUTH', 'kiosk', e); return; }
     /* ★ 전역은 **셋만** — 업체·이름·업종. 사람·차량 정보가 없다. */
@@ -7742,8 +7756,10 @@ function drawMasterPanel(){
          이 상자 **아래**에 붙어야 가로 배치(flex)가 깨지지 않는다. */
       var hasTA = (u.testAccess===true);
       h += '<div id="mta-box-'+escapeMasterHtml(u._uid)+'" style="margin-bottom:5px;">';
-      h += '<div style="background:white;border:1px solid #EAECF0;border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;">';
-      h += '<div><span style="font-size:13px;font-weight:700;">'+escapeMasterHtml(u.orgName||'')+'</span> <span style="font-size:11px;color:#98A2B3;">'+(bizLabel[u.bizType]||'')+'</span>'
+      /* ★ 90-G: 좁은 화면(390)에서 단추 줄이 정보 칸을 한두 글자 폭으로 밀던 것 — 줄바꿈을 허용해 단추가 **아래로** 내려간다(넓은 화면은 한 줄 그대로) · 업체 아이디 작게 */
+      h += '<div class="mst-row" style="background:white;border:1px solid #EAECF0;border-radius:10px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">';
+      h += '<div style="flex:1 1 220px;min-width:0;"><span style="font-size:13px;font-weight:700;">'+escapeMasterHtml(u.orgName||'')+'</span> <span style="font-size:11px;color:#98A2B3;">'+(bizLabel[u.bizType]||'')+'</span>'
+        +(u.orgId?' <span class="mst-orgid" style="font-size:10px;color:#98A2B3;">· 아이디 '+escapeMasterHtml(u.orgId)+'</span>':'')
         +(hasTA?' <span style="font-size:10px;color:#0E7090;background:#F0F9FF;border:1px solid #B9E6FE;border-radius:9px;padding:2px 7px;font-weight:800;">🧪 테스트 허용</span>':'')
         /* v253 보정3: 로그인 아이디·가입일·uid 끝 6자리 (🧪 배지 **아래** 줄 — 겹치지 않게) */
         +'<div style="margin-top:2px;">'+masterIdLine(u, orgUsers)+'</div>'
@@ -7751,7 +7767,7 @@ function drawMasterPanel(){
         /* v263 — 남은 날 · 이용 끝 날짜 (10일 이내 노랑 · 지남 빨강) */
         +'<div style="margin-top:3px;">'+masterPeriodLine(u)+'</div>'
         +'</div>';
-      h += '<div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">';
+      h += '<div class="mst-btns" style="display:flex;gap:4px;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;">';
       /* v263 — 이용 기간 다루기 (전부 서버 api 로 간다) */
       h += '<button onclick="masterExtendAsk('+jsArg(u._uid)+','+jsArg(u.orgName||'')+','+jsArg(periodDayStr(u.paidUntil))+')" style="font-size:11px;color:#027A48;background:#ECFDF3;border:1px solid #A6F4C5;border-radius:6px;padding:5px 9px;cursor:pointer;font-weight:700;">➕ 연장</button>';
       h += '<button onclick="masterSetPeriodAsk('+jsArg(u._uid)+','+jsArg(u.orgName||'')+','+jsArg(periodDayStr(u.paidUntil))+')" style="font-size:11px;color:#6941C6;background:#F9F5FF;border:1px solid #E9D7FE;border-radius:6px;padding:5px 9px;cursor:pointer;font-weight:700;">📅 기간</button>';
@@ -8747,9 +8763,7 @@ function initApp(){
   // Firebase 동기화 (비동기)
   startFirstSync();   /* ★ v288(59-B2): 1초 어림짐작 대신 **파이어베이스가 뜨면 바로** 받는다 */
   document.getElementById('today-date').textContent=todayHeadText();   /* ★ 90-D: 자정 넘김 때도 같은 글(dayRollApply) */
-  document.getElementById('org-name-display').textContent=orgSettings.name;
-  applyOrgNameFit();
-  document.getElementById('org-icon').textContent=orgIconOf();document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgIconOf());   /* ★ 81-A */
+  orgHeaderSync();   /* ★ 90-G: 머리줄 업체 이름·아이콘 한 벌(서버에서 받은 뒤에도 같은 함수로 다시 쓴다) */
   const badge=document.getElementById('mode-badge');
   const header=document.getElementById('main-header');
   /* v259: 배지 글자를 「기사」로 — 앱의 다른 글이 모두 「기사」다(클래스 이름은 그대로) */
@@ -9883,7 +9897,7 @@ function renderDrive(){
     <div class="summary-item"><div class="summary-num">${_sum1[0]}</div><div class="summary-label">${_sum1[1]}</div></div>
     <div class="summary-item"><div class="summary-num">${_sum2[0]}</div><div class="summary-label">${_sum2[1]}</div></div>
     <div class="summary-item"><div class="summary-num">${course?.depart||'–'}</div><div class="summary-label">출발</div></div>
-    <div class="summary-item"><div class="summary-num">${course?.arrive||'–'}</div><div class="summary-label">도착</div></div>
+    <div class="summary-item"><div class="summary-num">${isLogiBiz()?(logiLastEta()||'—'):(course?.arrive||'–')}</div><div class="summary-label">도착</div></div>
   </div>`;
 
   if(vs(car.driver)) html+=`<div class="info-box">🚐 ${escapeMasterHtml(car.name)} · 기사: ${escapeMasterHtml(car.driver)}${car.licenseVerified?' <span style="background:#ECFDF3;color:#027A48;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;">✓ 면허확인</span>':''}${car.phone?' · 📞 '+car.phone:''}</div>`;
@@ -10267,6 +10281,14 @@ function shareBtnSync(){
     }
   }catch(e){}
 }
+/* ★★ 90-G(사장님 12-08 19:41): 물류·택배의 「도착」은 **마지막 곳 도착 예정**(최적화 결과 etaMap 가장 늦은 값) — 없으면 '' ·
+   코스 설정의 도착 칸(학원식 「학원 도착」)은 물류·택배에서 쓰지 않는다(그 업체에 「오전반 · 10:00 · 00:30」이 저장돼 있어 도착 00:30 이 떴다 — 자료는 안 고침). */
+/* (물류·택배 판정은 이미 있는 `isLogiBiz()` 한 벌을 쓴다 — 같은 이름을 두 번 선언하지 않는다) */
+function logiLastEta(){
+  var best='';
+  try{ getActiveStudents().forEach(function(s){ var e=etaMap && etaMap[s.id]; if(e && /^\d{2}:\d{2}$/.test(e) && e>best) best=e; }); }catch(e){}
+  return best;
+}
 function showSharePanel(){
   const active=getActiveStudents();
   const car=cars.find(c=>c.id===currentCarId)||cars[0];
@@ -10274,8 +10296,13 @@ function showSharePanel(){
   /* ★ 글에는 **사람·주소를 넣지 않는다** — 차량·요일·반·시각까지만
      ★ 77-D2: 택배는 반(코스)이 **늘 없다**(`loadCourses` 가 빈 배열) — 전에는 `course.name` 에서 멈춰
        「📍 공유」를 눌러도 **창이 안 열렸다**(크롬 실측). 반이 없으면 반·시각 줄을 빼고 요일까지만 쓴다(반이 있으면 글자 그대로). */
+  /* ★ 90-G: 물류·택배는 반 이름·「업체 도착」 대신 그날 곳 수·출발 시각·마지막 곳 도착 예정(없으면 줄 빼기) · 학원·공공은 그대로 */
+  const _lastEta=isLogiBiz()?logiLastEta():'';
   const shareText=`[${orgSettings.name}] 🚐 ${car?car.name:''} 운행 안내\n`+
-    (course
+    (isLogiBiz()
+      ? `📅 ${currentDay}요일 · ${T('회원')} ${fmtNum(active.length)}곳${(course&&course.depart)?` · ${course.depart} 출발`:''}`+
+        (_lastEta?`\n${getBizType()==='delivery'?'🚚':'📦'} 마지막 곳 도착 예정: ${_lastEta}`:'')
+      : course
       ? `📅 ${currentDay}요일 ${course.name} (${course.depart} 출발)\n`+
         `${getBizType()==='public'?'🏢':'🏫'} ${orgSettings.destName} 도착예정: ${course.arrive}`
       : `📅 ${currentDay}요일`);
@@ -10377,10 +10404,12 @@ function etaRecalc(){
    `LIVE_APP_ON` 은 **읽으면 지금 업체가 켜졌는가**를 돌려준다(종전 코드·묶음이 그대로 읽는다) ·
    묶음이 `LIVE_APP_ON = true/false` 로 쓰면 목록을 `['*']`/`[]` 로 바꾼다(시험용 흉내). */
 var LIVE_APP_ORGS = ['_test'];
+/* ★ 90-G: `_test` 로 끝나는 시험 업체도 켜짐(서버 `lib/live-core.js isLiveTestOrg` 와 같은 한 줄) · 정식 업체는 그대로 꺼짐 */
+function isLiveTestOrg(org){ return /_test$/.test(String(org||'')); }
 function liveAppOn(){
   if(LIVE_APP_ORGS.indexOf('*')>=0) return true;
   var o=''; try{ o=String(getFbOrgId()||''); }catch(e){}
-  return !!o && LIVE_APP_ORGS.indexOf(o)>=0;
+  return !!o && (LIVE_APP_ORGS.indexOf(o)>=0 || isLiveTestOrg(o));
 }
 Object.defineProperty(globalThis, 'LIVE_APP_ON', { configurable:true,
   get: function(){ return liveAppOn(); },
@@ -12464,9 +12493,7 @@ function saveOrgInfo(){
   orgSettings={name:document.getElementById('org-name').value.trim(),icon:document.getElementById('org-icon-input').value.trim(),bizType:bizTypeVal,destName:document.getElementById('dest-name').value.trim(),destAddr:document.getElementById('dest-addr').value.trim(),destLat:parseFloat(document.getElementById('dest-lat').value),destLon:parseFloat(document.getElementById('dest-lon').value),bizNo:gv('org-bizno'),ceo:gv('org-ceo'),bizCat:gv('org-bizcat'),bizItem:gv('org-bizitem'),address:gv('org-addr'),addrSido:ga('org-addr','data-sido'),addrSigungu:ga('org-addr','data-sigungu'),tel:gv('org-tel'),bankAccount:gv('org-bank'),stamp:_prevStamp,insRates:_prevIns,supportAlert:_prevSup,leaveNotify:_leaveOn};
   cleanRecStr(orgSettings);   /* ★ 81-A: "undefined"·"null" 글자는 빈 값으로 */
   saveOrgSettings(orgSettings);
-  document.getElementById('org-name-display').textContent=orgSettings.name;
-  applyOrgNameFit();
-  document.getElementById('org-icon').textContent=orgIconOf();document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgIconOf());   /* ★ 81-A */
+  orgHeaderSync();   /* ★ 90-G: 머리줄 업체 이름·아이콘 한 벌(서버에서 받은 뒤에도 같은 함수로 다시 쓴다) */
   showToast('✅ 사용자 정보 저장됐어요! (업종: '+(BIZ_LABELS[orgSettings.bizType]||'학원')+')');
   if(typeof renderAdminNav==='function') renderAdminNav();
 }
@@ -24201,7 +24228,7 @@ async function _syncFromFirebaseOnce(){
        않으므로 얹지 않고 **그대로** 넣는다(기준본도 두지 않는다).
      ★ 기준본은 **받은 서버값 그대로** 두고, 얹기는 **그 전 기준본**으로 센다(순서가 중요). */
   if(fbOrg){
-    if(_drvMode){ localStorage.setItem('tkd_org', JSON.stringify(fbOrg)); orgSettings = fbOrg; }
+    if(_drvMode){ localStorage.setItem('tkd_org', JSON.stringify(fbOrg)); orgSettings = fbOrg; try{ orgHeaderSync(); }catch(e){} }
     else {
       var _orgB = _mpBaseOf('org');
       var _orgUse = mpRebase('org', fbOrg, _mpLocal('org'), _orgB);
@@ -24740,7 +24767,7 @@ function startFirebaseListeners(){
         }
       }
       else if(key==='orgDriver'){
-        if(currentMode==='driver'){ orgSettings=data; localStorage.setItem('tkd_org',JSON.stringify(data)); }
+        if(currentMode==='driver'){ orgSettings=data; localStorage.setItem('tkd_org',JSON.stringify(data)); try{ orgHeaderSync(); }catch(e){} }
       }
       /* ★★ v317(72-C): map 꼴 다섯도 통째로 덮지 않는다(v315 배열+id 와 같은 꼴) */
       else if(key==='payments'){

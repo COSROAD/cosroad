@@ -140,7 +140,12 @@ console.log('\n════ 3. 기사가 없을 때는 전과 **바이트 동일
     .replace(/<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="flex:0 0 108px;[\s\S]*?<input id="bill-(?:pm|py|p6|p12|td)"[\s\S]*?\/><\/div>/g, '')
     .replace(/<div id="bill-preview"[\s\S]*?<\/div>/g, '')
     /* ★ 77-H(v364): 맨 끝 「📍 위치 확인자료」 한 칸(마스터) — 일부러 더한 자리 · 그 회차 묶음은 live77h·run77h */
-    .replace(/<div id="mlr-card"[\s\S]*$/, '');
+    .replace(/<div id="mlr-card"[\s\S]*$/, '')
+    /* ★ 90-G(v368): 승인 줄 390 줄바꿈 — 겉 줄·정보 칸·단추 묶음 꼴과 업체 아이디 한 조각 · 일부러 바꾼 자리(그 회차 묶음은 g90g·run90g) */
+    .replace(/<div class="mst-row" style="background:white;border:1px solid #EAECF0;border-radius:10px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">/g, '<div style="background:white;border:1px solid #EAECF0;border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;">')
+    .replace(/<div style="flex:1 1 220px;min-width:0;"><span style="font-size:13px;font-weight:700;">/g, '<div><span style="font-size:13px;font-weight:700;">')
+    .replace(/ <span class="mst-orgid" style="font-size:10px;color:#98A2B3;">· 아이디 [^<]*<\/span>/g, '')
+    .replace(/<div class="mst-btns" style="display:flex;gap:4px;flex:0 1 auto;((?:flex-wrap:wrap;justify-content:flex-end;)?)">/g, '<div style="display:flex;gap:4px;flex-shrink:0;$1">');
   ck('업체만 있을 때 — 맨 위 수·개통 대장·v261 사업자줄·v263 기간줄·v264 요금칸 빼고 바이트 동일',
     strip264(a.h) === strip264(b.h), true);
   ck('   대조 — v264 요금 칸을 떼지 않으면 다르다',
