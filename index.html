@@ -732,7 +732,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 364;
+const APP_VERSION = 365;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -861,13 +861,14 @@ function verWire(){
   if(_verWired) return; _verWired = true;
   try{
     document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible'){ try{ dayRollCheck(); }catch(e){} }   /* ★ 90-D: 자정 넘김 */
       if(document.visibilityState === 'visible' && Date.now() - _verLastAt >= VER_VIS_GAP_MS) verCheck('visible');
     });
-    var touch = function(){ _verTouchAt = Date.now(); };
+    var touch = function(){ _verTouchAt = Date.now(); setTimeout(function(){ try{ dayRollCheck(); }catch(e){} }, 400); };   /* ★ 90-D: 누른 일이 끝난 뒤 한 번 */
     document.addEventListener('pointerdown', touch, true);
     document.addEventListener('keydown', touch, true);
     window.addEventListener('resize', verBandPad);
-    _verTimer = setInterval(function(){ if(document.visibilityState === 'visible') verCheck('timer'); }, VER_CHECK_MS);
+    _verTimer = setInterval(function(){ if(document.visibilityState === 'visible'){ try{ dayRollCheck(); }catch(e){} verCheck('timer'); } }, VER_CHECK_MS);
   }catch(e){}
 }
 verWire();
@@ -4662,6 +4663,58 @@ let optimizedOrder=null;
 let etaMap={};
 let currentMode='';
 const now=new Date();
+/* ══ ★★ 90-D(사장님 메모 12-04 · 12-08 「작은일들은 한꺼번에」): 탭을 밤새 켜 두면 「오늘」이 어제로 남던 것 ══════════
+   「오늘」을 **처음 한 번만** 정해 두는 자리(전수 · 90-D 보고 표): 머리줄 날짜(`initApp` 의 `#today-date`) · 요일 탭 `currentDay` ·
+   날짜 넷 `driverAttViewDate`·`deliverySelDate`·`attViewDate`·`invoiceDate` · 연·월 짝 넷 `attCalYear/Month`·`payViewYear/Month`
+   ·`logiPayYear/Month`·`invListYear/Month` · 탑승 토글 날짜 넘김 `rideRollover`(불러올 때 한 번).
+   → 자정(기기 날짜 `todayStr()`)을 넘긴 것을 **90-B 의 확인 길**(탭이 다시 보일 때 · 30분 타이머 · 누른 뒤 0.4초)에서 알아채면
+     그 값들 가운데 **「어제(지난 오늘)」 그대로인 것만** 오늘로 옮기고 탑승 토글을 넘긴 뒤 지금 화면을 다시 그린다(새 타이머 0).
+   · 사람이 **다른 날짜·요일을 골라 둔 것**(지난 날짜 조회)은 그대로 둔다 — 값이 「지난 오늘」과 다르면 고른 것이다.
+   · 입력 중·창 열림·저장 중·**기사·도우미 운행 중**이면 미루고(80-C·90-B 판정 한 벌 `verAutoOk` 쪽 넷) 다음 확인 때 다시 본다 —
+     운행은 **시작한 날 화면 그대로** 두고 퇴근(운행 끝) 뒤에 넘긴다 · 이미 적힌 기록의 날짜는 옮기지 않는다.
+   · 출석 기기는 날짜를 화면이 들고 있지 않다(출석 날짜는 서버 KST) → 다시 그리지 않는다(PIN 누르던 칸을 지우지 않게).
+   ★ 로그아웃 짝: 메모리 전역 둘(`_dayNow`·`_dayPend`) — 로그아웃 새로 받기가 비운다 · 타이머·리스너 새로 0(90-B 것을 같이 씀). */
+var _dayNow = todayStr(), _dayPend = false;
+function dayOfStr(ds){ try{ var d = new Date(ds + 'T12:00:00'); return DAYS[[6,0,1,2,3,4,5][d.getDay()]] || '월'; }catch(e){ return '월'; } }
+function todayHeadText(){
+  var n = new Date();
+  return n.getFullYear() + '년 ' + (n.getMonth()+1) + '월 ' + n.getDate() + '일 (' + ['일','월','화','수','목','금','토'][n.getDay()] + ')';
+}
+function dayRollOk(){
+  try{
+    if(typeof liveEditing === 'function' && liveEditing()) return false;
+    if(typeof _anyPanelOpen === 'function' && _anyPanelOpen(false)) return false;
+    if(verSaving()) return false;
+    if(verDriving()) return false;
+  }catch(e){ return false; }
+  return true;
+}
+function dayRollApply(prev, t){
+  var py = Number(prev.slice(0,4)), pm = Number(prev.slice(5,7)), ty = Number(t.slice(0,4)), tm = Number(t.slice(5,7));
+  if(currentDay === dayOfStr(prev)) currentDay = dayOfStr(t);
+  if(driverAttViewDate === prev) driverAttViewDate = t;
+  if(deliverySelDate === prev) deliverySelDate = t;
+  if(attViewDate === prev) attViewDate = t;
+  if(invoiceDate === prev) invoiceDate = t;
+  if(attCalYear === py && attCalMonth === pm){ attCalYear = ty; attCalMonth = tm; }
+  if(payViewYear === py && payViewMonth === pm){ payViewYear = ty; payViewMonth = tm; }
+  if(logiPayYear === py && logiPayMonth === pm){ logiPayYear = ty; logiPayMonth = tm; }
+  if(invListYear === py && invListMonth === pm){ invListYear = ty; invListMonth = tm; }
+  try{ rideRollover(members); }catch(e){}
+  try{ var h = document.getElementById('today-date'); if(h) h.textContent = todayHeadText(); }catch(e){}
+  if(currentMode === 'kiosk' || window._kioskOrg) return;
+  try{ var ap = document.getElementById('main-app'); if(ap && ap.style.display !== 'none' && currentMode) renderByTab(); }catch(e){}
+}
+function dayRollCheck(){
+  try{
+    var t = todayStr();
+    if(t === _dayNow){ _dayPend = false; return false; }
+    if(!dayRollOk()){ _dayPend = true; return false; }
+    var prev = _dayNow; _dayNow = t; _dayPend = false;
+    dayRollApply(prev, t);
+    return true;
+  }catch(e){ return false; }
+}
 
 // ── 로그인 ──
 /* v250: getFbOrgId() 가 아니라 orgIdFromUrlOrDefault() 를 쓴다 —
@@ -8516,7 +8569,7 @@ function initApp(){
   try{ if(window._isDriverAcct && typeof driverAccessCheck==='function') driverAccessCheck(); }catch(e){}
   // Firebase 동기화 (비동기)
   startFirstSync();   /* ★ v288(59-B2): 1초 어림짐작 대신 **파이어베이스가 뜨면 바로** 받는다 */
-  document.getElementById('today-date').textContent=`${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 (${['일','월','화','수','목','금','토'][now.getDay()]})`;
+  document.getElementById('today-date').textContent=todayHeadText();   /* ★ 90-D: 자정 넘김 때도 같은 글(dayRollApply) */
   document.getElementById('org-name-display').textContent=orgSettings.name;
   applyOrgNameFit();
   document.getElementById('org-icon').textContent=orgIconOf();document.getElementById('org-icon-input')&&(document.getElementById('org-icon-input').value=orgIconOf());   /* ★ 81-A */
@@ -9041,7 +9094,7 @@ function loadDeliveryAt(){ try{ return JSON.parse(localStorage.getItem(deliveryA
 function csAtSetLocal(mg){ try{ localStorage.setItem(deliveryAtKey(), JSON.stringify((mg&&mg.deliveryAt)||{})); localStorage.setItem(dropoffAtKey(), JSON.stringify((mg&&mg.dropoffAt)||{})); }catch(e){} }
 
 // ── 하차 알림 (문자 기본, 하차 템플릿 승인 시 알림톡) ──
-/* ★★ 77-D: 학원 하차 = **UO_4686**(단추 없음 · 12-01 승인 · UJ_4933 대체 — 옛 코드는 쓰는 곳 0) · 공공 UJ_4932 그대로. */
+/* ★★ 77-D: 학원 하차 = **UO_4686**(단추 없음 · 12-01 승인 · 옛 학원 하차 코드 대체 — 90-D 에 서버 허용 목록에서도 뺐다) · 공공 UJ_4932 그대로. */
 var BIZ_DROPOFF_TEMPLATE_CODES = { academy:'UO_4686', public:'UJ_4932' }; // 하차 알림톡 (승인 완료)
 /* ★ 77-D2: UO_4686 본문 꼴 확정 — 「📍 하차 장소」 줄 **있음**(부록 원본 2 ③ · 사장님 확인 12-02 09:46).
    77-D 에 두었던 두 꼴 고르기 칸과 「없음」 갈래는 **지웠다**(안 쓰는 길 0). */
@@ -16538,8 +16591,8 @@ var ALIGO_TEMPLATE_CODE = ''; // 템플릿 코드
 var ALIGO_SENDER = ''; // 발신번호 (알리고 등록번호)
 
 // 업종별 알림톡 템플릿코드 (마스터 관리, 승인된 코드)
-/* ★★ 77-D: 학원 출석 = **UO_4685**(「패밀리 링크 열기」 단추를 뺀 재신청 · 12-01 승인 · 본문은 UI_7310 과 같다).
-   옛 UI_7310 은 쓰는 곳 0(서버 `TPL_ALLOWED` 에는 되돌릴 길로 남김) · 단추는 서버가 템플릿 코드로 뺀다.
+/* ★★ 77-D: 학원 출석 = **UO_4685**(「패밀리 링크 열기」 단추를 뺀 재신청 · 12-01 승인 · 본문은 옛 학원 출석 템플릿과 같다).
+   옛 코드는 90-D 에 서버 `TPL_ALLOWED` 에서도 뺐다 · 단추는 서버가 템플릿 코드로 뺀다.
    ★ 서버 `lib/alimtalk-core.js TPL_BY_BIZ` · `lib/send-guard.js TPL_ALLOWED` 와 **셋을 같이** 본다. */
 var BIZ_TEMPLATE_CODES = {
   academy:   'UO_4685',

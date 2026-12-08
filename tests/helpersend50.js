@@ -55,7 +55,7 @@ const sms = (src, S, tok, rcv, guard) =>
        { org: ORG, receiver: rcv, msg: '곧 도착합니다', title: 't' }, tok, 'https://cosroad.com');
 const alim = (src, S, tok, rcv, guard) =>
   call(src, Object.assign(S, guard ? { guardSrc: guard } : {}),
-       { org: ORG, receiver: rcv, tpl_code: 'UI_7310', name: '가하은', message: '하차했습니다' },
+       { org: ORG, receiver: rcv, tpl_code: 'UO_4685', name: '가하은', message: '하차했습니다' }, /* 90-D(v365): 옛 학원 코드(출석·하차)는 허용 목록에서 빠졌다 → 지금 쓰는 새 코드로 같은 뜻을 잰다 */
        tok, 'https://cosroad.com');
 
 (async () => {
@@ -199,7 +199,7 @@ const alim = (src, S, tok, rcv, guard) =>
     ck('whoIsCalling 이 helper claim 을 읽는다', /helper: t\.helper === true,/.test(g), true);
     ck('상한 숫자는 그대로(300·3000·50)',
        /ORG_PER_MIN  = 300/.test(g) && /ORG_PER_DAY  = 3000/.test(g) && /REQ_MAX_RCV  = 50/.test(g), true);
-    ck('템플릿 목록도 그대로 6개', (g.match(/'U[IJ]_\d+'/g) || []).length, 6);
+    ck('템플릿 목록 — 옛 꼴(U[IJ]) 넷(90-D 에 옛 학원 둘을 뺐다 · 새 UO 둘은 다른 꼴)', (g.match(/'U[IJ]_\d+'/g) || []).length, 4);
   }
 
   console.log('\n' + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass + '건'

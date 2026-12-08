@@ -39,7 +39,7 @@ import { postSms, smsOk } from '../lib/sms-core.js';
      **「그날 귀가 알림이 실제로 나갔나」**(`leaveSentToday`) + **「그래도 또 보내야 하나」**
      (`DP.dropNeedsNotify`)다. 까닭은 아래 판정 자리의 쪽지에 적었다.
      그래서 v327 까지 쓰던 `kstDateStr2`·`leftAlready` 는 **없앴다**(부르는 곳 0). */
-const DROPOFF_TPLS = ['UJ_4933', 'UJ_4932', 'UO_4686'];   /* ★ 77-D: 학원 하차 새 코드 UO_4686 도 같은 판정 */
+const DROPOFF_TPLS = ['UJ_4932', 'UO_4686'];   /* ★ 77-D: 학원 하차 새 코드 UO_4686 도 같은 판정 · ★ 90-D: 옛 학원 하차 코드는 허용 목록과 함께 뺐다 */
 /* 그 `memberId` 가 **지금 보내는 그 번호의 주인**인가 — 남의 «회원» id 를 적어 보내
    남의 기록을 들여다보지 못하게 한다(앱은 늘 같은 사람의 id·번호를 함께 보낸다).
    ★ 위 `callerCarScope`·`orgPhones` 가 **번호**를 그 차량 «회원» 로 이미 좁혔으므로,

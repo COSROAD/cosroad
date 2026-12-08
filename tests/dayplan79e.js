@@ -147,7 +147,7 @@ function alimState(over) {
   return S;
 }
 const alimBody = (over) => Object.assign({ org: ORG, receiver: '010-1111-1111',
-  tpl_code: 'UJ_4933', name: '가하은', message: '하차했습니다', biz: 'academy' }, over || {});
+  tpl_code: 'UO_4686', name: '가하은', message: '하차했습니다', biz: 'academy' }, over || {}); /* 90-D(v365): 옛 학원 코드(출석·하차)는 허용 목록에서 빠졌다 → 지금 쓰는 새 코드로 같은 뜻을 잰다 */
 
 (async () => {
 
@@ -174,7 +174,7 @@ console.log(NL + '════ ⓞ 대조 시험 — v327 에는 이랬다(그�
   const S = alimState({});
   S.docs['orgs/' + ORG + '/data/attendanceTime'] = {
     value: JSON.stringify({ [KDATE]: { 3: { t: '08:10', out: '17:05' } } }) };
-  const r = await SE.call(oldAL, S, alimBody({ memberId: '3', receiver: '010-3333-3333' }), 'drvTok');
+  const r = await SE.call(oldAL, S, alimBody({ memberId: '3', receiver: '010-3333-3333', tpl_code: 'UJ_4932' }), 'drvTok');   /* 90-D: 옛 판·지금 허용 목록 둘 다에 있는 하차 코드로 재현 */
   ck('★★★ v327 재현 — 하원 알림 **끈** 업체인데 하차 알림이 **안 갔다**',
     r.code + '/' + String((r.body || {}).skipped) + '/' + (S.aligo || []).length, '200/left/0');
 }
@@ -334,7 +334,7 @@ console.log(NL + '════ ④ 하차 판정 표 — 켬/끔 × 나감/안 �
   /* ★ 하차 템플릿이 아니면 이 가드를 안 지난다 */
   const S4 = alimState({ carId: 'car1', leaveSent: { 3: true } });
   const r4 = await SE.call(SE.SRC.alim, S4, alimBody({ memberId: '3', receiver: '010-3333-3333',
-    tpl_code: 'UI_7310' }), 'drvTok');
+    tpl_code: 'UO_4685' }), 'drvTok');
   ck('★ 등원 템플릿은 이 가드를 안 지난다', (S4.aligo || []).length, 1);
 }
 

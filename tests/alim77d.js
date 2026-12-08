@@ -217,7 +217,7 @@ const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
   ck('앱 하차 학원 = UO_4686', (/academy:'(\w+)'/.exec(appCodes('BIZ_DROPOFF_TEMPLATE_CODES')) || [])[1], 'UO_4686');
   ck('앱이 보내는 코드 전부 TPL_ALLOWED 안', ['UO_4685', 'UI_7550', 'UI_7542', 'UI_7257', 'UO_4686', 'UJ_4932'].every((c) => SGM.TPL_ALLOWED.indexOf(c) >= 0), true);
   ck('★ 옛 UI_7310·UJ_4933 — 앱 코드 표에서 쓰는 곳 0', /UI_7310|UJ_4933/.test(appCodes('BIZ_TEMPLATE_CODES') + appCodes('BIZ_DROPOFF_TEMPLATE_CODES')), false);
-  ck('  옛 코드는 서버 허용 목록에 남김(되돌릴 길 · 옛 앱)', SGM.TPL_ALLOWED.indexOf('UI_7310') >= 0 && SGM.TPL_ALLOWED.indexOf('UJ_4933') >= 0, true);
+  ck('  옛 코드는 서버 허용 목록에서도 뺐다(90-D · 12-02 뒤 새 코드로 문제없이 나감)', SGM.TPL_ALLOWED.indexOf('UI_7310') < 0 && SGM.TPL_ALLOWED.indexOf('UJ_4933') < 0, true);
   ck('위치 판·귀가 코드는 앱이 보내는 목록에 0(서버만 보낸다)', /UO_43|UO_468[78]|UN_74/.test(appCodes('BIZ_TEMPLATE_CODES') + appCodes('BIZ_DROPOFF_TEMPLATE_CODES') + SGM.TPL_ALLOWED.join(',')), false);
 
   /* ═══ ⑥ 완료 시각 ═══ */

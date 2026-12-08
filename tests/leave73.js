@@ -256,7 +256,7 @@ console.log('\n════ ④ 하원이 **먼저**면 기사 하차 알림톡�
     return S;
   };
   const body = (over) => Object.assign({ org: SORG, receiver: '010-1111-1111',
-    tpl_code: 'UJ_4933', name: '가하은', message: '하차했습니다', biz: 'academy' }, over || {});
+    tpl_code: 'UO_4686', name: '가하은', message: '하차했습니다', biz: 'academy' }, over || {}); /* 90-D(v365): 옛 학원 코드(출석·하차)는 허용 목록에서 빠졌다 → 지금 쓰는 새 코드로 같은 뜻을 잰다 */
 
   /* ㉠ 귀가 알림이 **실제로 나갔으면** — 보내지 않고 `skipped:'left'`(v319 약속 그대로) */
   const S = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } }, true);
@@ -290,14 +290,14 @@ console.log('\n════ ④ 하원이 **먼저**면 기사 하차 알림톡�
 
   /* ㉤ 하차 템플릿이 아니면 이 가드를 안 지난다(등원 알림톡은 그대로) */
   const S5 = base({ [KDATE]: { 1: { t: '08:10', out: '17:05' } } });
-  const r5 = await SE.call(SE.SRC.alim, S5, body({ memberId: '1', tpl_code: 'UI_7310' }), 'drvTok');
+  const r5 = await SE.call(SE.SRC.alim, S5, body({ memberId: '1', tpl_code: 'UO_4685' }), 'drvTok');
   ck('㉤ 하차 템플릿이 아니면 그대로 나간다', r5.code + '/' + (S5.aligo || []).length, '200/1');
 
   /* ★ 77-D: 「둘」은 **v319 회차의 약속**이다 — 그 커밋의 글로 잰다(77-D 가 학원 하차 새 코드 UO_4686 을 더했다) */
   const _T73 = require('./thisref.js');
   ck('★ 하차 템플릿은 **둘**(학원 UJ_4933 · 공공 UJ_4932) — v319 커밋 글',
     /DROPOFF_TPLS = \['UJ_4933', 'UJ_4932'\]/.test(LF(_T73.srcAt(_T73.thisRef(319), 'api/send-alimtalk.js') || '')), true);
-  ck('  (지금은 UO_4686 도 같은 판정 — 77-D)', /DROPOFF_TPLS = \['UJ_4933', 'UJ_4932', 'UO_4686'\]/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
+  ck('  (지금은 UO_4686 도 같은 판정 — 77-D · 90-D 에 옛 학원 하차 코드는 뺐다)', /DROPOFF_TPLS = \['UJ_4932', 'UO_4686'\]/.test(LF(fs.readFileSync(COS_ROOT + '/api/send-alimtalk.js', 'utf8'))), true);
 }
 
 console.log('\n════ ⑤ 물류·택배는 **영향 0** · 기간 끝난 업체는 403');

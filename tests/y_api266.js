@@ -48,7 +48,7 @@ function base(over) {
   return S;
 }
 const SMS = (over) => ({ org: ORG, receiver: '010-1111-1111', msg: '알림장 시험', title: 'T', ...(over || {}) });
-const ALIM = (over) => ({ org: ORG, tpl_code: 'UI_7310', receiver: '010-1111-1111', name: '가', message: '시험', biz: 'academy', ...(over || {}) });
+const ALIM = (over) => ({ org: ORG, tpl_code: 'UO_4685', receiver: '010-1111-1111', name: '가', message: '시험', biz: 'academy', ...(over || {}) });
 const lastForm = (S) => (S.aligo.length ? S.aligo[S.aligo.length - 1].form : new URLSearchParams(''));
 
 (async () => {
@@ -239,7 +239,7 @@ console.log('\n⑦ 업체별 1분 · 하루 상한');
 /* ══ ⑧ 알림톡 템플릿 ═══════════════════════════════════════════════════ */
 console.log('\n⑧ 알림톡 — 아는 템플릿만');
 {
-  for (const t of ['UI_7310', 'UI_7550', 'UI_7542', 'UI_7257', 'UJ_4933', 'UJ_4932']) {
+  for (const t of ['UO_4685', 'UI_7550', 'UI_7542', 'UI_7257', 'UO_4686', 'UJ_4932']) { /* 90-D(v365): 옛 학원 코드(출석·하차)는 허용 목록에서 빠졌다 → 지금 쓰는 새 코드로 같은 뜻을 잰다 */
     const S = base();
     ck('아는 템플릿 ' + t + ' → 200', (await call(SRC.alim, S, ALIM({ tpl_code: t }), 'ownerTok')).code, 200);
   }
@@ -376,7 +376,7 @@ console.log('\n⑬ 글로 확인');
   const _T = require('./thisref.js');
   const g266 = _T.srcAt(_T.thisRef(266), 'lib/send-guard.js') || g;
   ck('알림톡 템플릿 6개 — v266 커밋 글', (g266.match(/U[IJ]_\d{4}/g) || []).length, 6);
-  ck('  (지금은 학원 출석·하차 새 코드 둘을 더해 8 — 77-D)', ((/TPL_ALLOWED = \[[^\]]*\]/.exec(g) || [''])[0].match(/U[IJO]_\d{4}/g) || []).length, 8);
+  ck('  (지금은 학원 새 코드 둘을 더하고(77-D) 옛 학원 둘을 빼서(90-D) 6)',((/TPL_ALLOWED = \[[^\]]*\]/.exec(g) || [''])[0].match(/U[IJO]_\d{4}/g) || []).length, 6);
   const sms = fs.readFileSync('' + COS_ROOT + '/api/send-sms.js', 'utf8');
   const alim = fs.readFileSync('' + COS_ROOT + '/api/send-alimtalk.js', 'utf8');
   ck('send-sms 가 화면이 보낸 키를 안 쓴다', /b\.apikey|b\.userid|b\.sender/.test(sms), false);

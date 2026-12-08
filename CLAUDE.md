@@ -42,7 +42,7 @@
       세어져 학생 250명 학원이 하루 500 을 넘고, 버스 닿을 때 1분 30명 출석이면 1분 60 에 걸렸다)
       ★ 숫자를 바꿀 곳은 **셋**: `lib/send-guard.js` 상수(429 문구는 상수를 읽는다)
       · `index.html` HELP_QA 「문자·알림톡이 안 나가요」 · 이 줄.
-    · 알림톡 `tpl_code` 는 **서버가 아는 6개만** — `TPL_ALLOWED` 와 `index.html` 의
+    · 알림톡 `tpl_code` 는 **서버가 아는 6개만**(90-D 에 옛 학원 출석·하차 둘을 빼고 새 둘 UO_4685·UO_4686 을 넣은 여섯) — `TPL_ALLOWED` 와 `index.html` 의
       `BIZ_TEMPLATE_CODES`·`BIZ_DROPOFF_TEMPLATE_CODES` 를 **같이** 고쳐야 한다
     · 문의 알림은 `mode:'inquiry'` — 화면은 **번호를 안 보내고** 서버가 `billing.notifyPhone` 으로 정한다.
       앞머리 「[코스로드 문의]」도 서버가 붙인다. 비로그인 허용 · IP 1분 1회·하루 5회 · 본문 500자
@@ -330,6 +330,9 @@
     · 제공 기록(`logProvide`)에 **subject·source·service** — 운행 문서(carLive)의 `by`·`source` · 운행이 없으면(위치 안 켠 차의 하원 PIN 귀가 등) 빈칸으로 남긴다 · 옛 「기사 기기(운행 중 위치)」 글은 없앴다.
     · 마스터 열람 = `admin-account action:'liveRecords'`(마스터만 · 업체·날짜·기사 uid · 좌표 0 · 번호 끝 4자리) → 마스터 패널 「📍 위치 확인자료」 한 칸(표 + CSV · `masterLiveRecHtml`) — 업체 관리자·기사 화면 0.
     · 묶음: 스텁 `live77h.mjs` · 에뮬레이터 `rulestest/t77h.mjs` · 크롬 `pw262/run77h.mjs`(진짜 api/live·admin-account 를 가짜 Firestore 로 돌려 마스터 화면에 이음).
+    · ★★ **90-D(v365): Firestore TTL** — 세 기록(받음·제공·동의)에 **`expireTs`**(Timestamp · `expireAt` 과 같은 시각 · `expireOf` 한 벌 · 공식 예시대로 `Timestamp.fromDate`) ·
+      `firebase-admin/firestore` 는 **그 자리에서** 받는다(못 받으면 그 칸만 빠짐 · `expireAt`·`cleanOrg` 그대로 받침) · TTL 정책은 사장님이 콘솔 Time-to-live 에서 컬렉션 그룹 셋 × 필드 `expireTs`.
+      (공식: 필드는 Date and time 꼴 · 없거나 다른 꼴이면 그 문서는 건너뜀 · 보통 24시간 안에 지움 · TTL 지우기도 삭제 요금)
   - `rc-quick.js` optimize **77-C**: 응답에 **`stops:[{i,sec}]`·`endSec` 를 더했다**(로드잡이 받는 `ok·order·timeSec·distanceM` 은
     바이트 그대로 · `tests/live77c.mjs` ④가 d5868d4 판과 맞댄다). 근거는 티맵 공식 「경유지 순서 최적화」 Response —
     Point `arriveTime`(YYYYMMDDHH24MISS)·`deliveryTime`·`waitTime`·`pointType`(S·B1…·E) · 요청 `startTime`(YYYYMMDDHHMM).
@@ -670,6 +673,11 @@
     · 저절로 안 하는 때 `verAutoOk`: 입력 중·고친 칸(80-C `liveEditing`) · 창 열림(`_anyPanelOpen`) · 저장 중(`_csSaveRun`·`_lsSaving`·`_mpSaving`) · 기사·도우미 운행 중(`wxDrvBeforeRun` 아님).
     · 출석 기기(`_kioskOrg`)는 띠 + **1분 동안 안 누르면 저절로**(`VER_KIOSK_IDLE_MS`) — 기기 칸은 그대로라 로그인 유지가 남는다.
     · ★ 시험 함정: `sw.js` 서비스워커가 붙은 뒤의 요청은 **Playwright `page.route` 를 비켜 간다** → 새로고침 뒤 가짜 version.json 이 안 먹었다 · 묶음은 `serviceWorkers:'block'`.
+    · ★★ **90-D(v365): 자정 넘김** — 「오늘」을 처음 한 번만 정하던 자리(머리줄 날짜 · 요일 탭 `currentDay` · 날짜 넷 `driverAttViewDate`·`deliverySelDate`·`attViewDate`·`invoiceDate` ·
+      연월 넷 `attCalYear/Month`·`payViewYear/Month`·`logiPayYear/Month`·`invListYear/Month` · 탑승 토글 `rideRollover`)를 **이 확인 길에 얹어**(보일 때 · 30분 · 누른 뒤 0.4초 · 새 타이머 0)
+      `dayRollCheck` 가 자정을 넘긴 것을 알아채면 **「지난 오늘」 그대로인 값만** 오늘로 옮기고 다시 그린다(사람이 고른 날짜·요일은 그대로) ·
+      입력 중·창 열림·저장 중·**운행 중**이면 미룸(`_dayPend` · 운행은 시작한 날 화면 그대로 → 퇴근 뒤) · 기록 날짜는 옮기지 않음 · 출석 기기는 다시 그리지 않음(날짜는 서버 KST) ·
+      새 날짜 칸을 「처음 한 번 todayStr()」로 만들면 **`dayRollApply` 에 한 줄 더한다**.
     · 앱 오류 모으기: `error`·`unhandledrejection` → **`api/client-log.js`**(api 14개 · sendBeacon · text/plain) → Vercel 로그 **`[APP_ERR] v= kind= role= tab= ua= msg= at=`** 한 줄 ·
       Firestore 기록 0(셈만 `lib/rate-limit.js` `client-log` IP 1분 10·1시간 60 · 하루 1,000) · 늘 204 · 본문 2KB · 허용 출처 셋 · env 새로 0 · 규칙 0줄.
       보내는 칸 일곱(판·업종·역할·탭·기기·글 300자·파일 이름:줄:칸) — **업체·«회원»·전화·주소·토큰·주소창 0** · 전화 꼴·메일은 화면(`clogScrub`)과 서버(`scrub`)가 **같은 한 벌**로 가린다(묶음이 맞댄다) ·
@@ -1261,7 +1269,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **133** · 에뮬레이터 **34** · 크롬 **89**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **134** · 에뮬레이터 **34** · 크롬 **90**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).
