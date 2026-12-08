@@ -145,7 +145,7 @@ console.log(NL + '════ ⑦ MAP_KEYS 같은 꼴 표');
   ck('  payrollManual — 읽을 때 holidays·cars 채움', /if\(!d\.holidays \|\| typeof d\.holidays!=='object'\) d\.holidays=\{\};/.test(fnSrc(APP, 'loadPayrollManual')) && /if\(!d\.cars \|\| typeof d\.cars!=='object'\) d\.cars=\{\};/.test(fnSrc(APP, 'loadPayrollManual')), true);
   ck('  taxSched — 읽는 자리마다 done·custom 받침', /\(loadTaxSched\(\)\.custom\) \|\| \{\}/.test(APP) && /\(loadTaxSched\(\)\.done\) \|\| \{\}/.test(APP) && /d\.done = d\.done \|\| \{\};/.test(APP) && /d\.custom = d\.custom \|\| \{\};/.test(APP), true);
   ck('  drivelogManual·payrollManual.cars — 차량·달 둘 다 받침', /var c=\(d\[carId\] && typeof d\[carId\]==='object'\) \? d\[carId\] : \{\};/.test(fnSrc(APP, 'driveLogManualGet')) && /var c=\(d\.cars\[carId\] && typeof d\.cars\[carId\]==='object'\) \? d\.cars\[carId\] : \{\};/.test(fnSrc(APP, 'payrollManualGet')), true);
-  ck('  payrollManual.otOk — 쓰기 전 채움 · 읽기 받침', /if\(!d\.otOk \|\| typeof d\.otOk!=='object' \|\| Array\.isArray\(d\.otOk\)\) d\.otOk=\{\};/.test(APP) && /d\.otOk && typeof d\.otOk==='object' && d\.otOk\[/.test(APP), true);
+  ck('  payrollManual.otOk — 쓰기 전 채움 · 읽기 받침', /if\(!d\.otOk \|\| typeof d\.otOk!=='object' \|\| Array\.isArray\(d\.otOk\)\) d\.otOk=\{\};/.test(APP) && /\(?d\.otOk && typeof d\.otOk==='object'\)?( &&| \?) d\.otOk\[/.test(APP), true);   /* 90-F(v367) 가 같은 받침을 삼항 꼴로 썼다 — 두 꼴 다 받침 */
 }
 
 const AT = THIS_REF ? LF(TR.srcAt(THIS_REF)) : APP;

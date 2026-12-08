@@ -733,7 +733,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 366;
+const APP_VERSION = 367;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -2936,7 +2936,7 @@ function calcStaffWorkMinutes(rec, staff){
      ② 기본 출근 **전에** 찍으면 → 기본 출근으로 계산(일찍 와도 앞당겨 안 셈)
      ③ 기본 퇴근 **뒤에** 찍으면 → 기본 퇴근으로 계산(늦게 찍어도 초과 안 셈)
      ④ 늦게 출근·일찍 퇴근은 → **실제 시각**(덜 일한 만큼 덜 셈)
-     ⑤ 그날 관리자가 **「초과 인정」**을 켜면 그날만 실제 시각대로 — `payrollManual.otOk[사람키_날짜]`(기본 끔)
+     ⑤ 그날 관리자가 **「초과 인정」**을 켜면 그날만 실제 시각대로 — `payrollManual.otOk[사람키_날짜]`(기본 끔) — ★ 90-F 에 **쪽마다·1시간 문턱**으로 바뀜(아래 90-F 쪽지)
      ⑥ 휴게 자동 차감(v241 · 직원만)은 **계산된** 근무분에 종전 문턱(8시간 1시간 · 4시간 30분)
      ⑦ 퇴근 안 찍은 날은 종전대로 계산 안 함
    ★ 근무분은 **`calcPayMinutes` 한 벌** — 급여상세·명세서(공유 포함)·엑셀·근태 화면·대시보드·PIN 결과 글이 모두 이것만 부른다.
@@ -2946,9 +2946,33 @@ function _m2hm(m){ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padSt
 function payBaseOf(person){ return { in: vs(person && person.baseIn), out: vs(person && person.baseOut) }; }
 /* 기사 — 차량 + 급여 칸(driverPay)의 기본 근무시간 */
 function payPersonOfCar(car){ var p=carPay(car||{}); return { id: String((car&&car.id)||''), baseIn: p.baseIn, baseOut: p.baseOut }; }
-function payOtOk(pid, ds){
-  try{ var d=loadPayrollManual(); return !!(d.otOk && typeof d.otOk==='object' && d.otOk[attKey(pid, ds)]); }catch(e){ return false; }
+/* ══ ★★ 90-F(사장님 12-08 19:15·19:19·19:21): 초과는 **출근 쪽·퇴근 쪽 따로** 1시간 문턱 → 관리자가 쪽마다 인정·불인정 · 주말·공휴일은 찍은 그대로 ══
+   ① 출근 쪽 = 기본 출근보다 **먼저** 일한 분(기본 출근 전에 끝난 근무면 그 근무 전부) · 퇴근 쪽 = 기본 퇴근보다 **뒤에** 일한 분(기본 퇴근 뒤에 시작한 근무면 그 근무 전부).
+      **두 쪽을 합치지 않는다**(일찍 40분 + 늦게 40분 = 둘 다 묻지 않음) · 쪽마다 60분(`PAY_OT_MIN`) **미만**이면 기본으로 자름(묻지 않음) · **이상**이면 그 쪽 「초과 인정 대기」.
+   ② 결정 = `payrollManual.otOk[사람키_날짜] = {in:true|false, out:true|false}`(칸 없음 = 대기 또는 문턱 미만) · 인정 → 그 쪽만 찍은 시각 · 불인정·대기 → 그 쪽은 기본(v366 과 같은 금액) ·
+      **옛 `true`(86-B 그날 「초과 인정」) = 두 쪽 모두 인정**(옛 금액 그대로).
+   ③ 토·일·임시공휴일(`payIsSpecialDay` 한 벌 — 급여 특근 판정도 이것) = 기본 시간을 안 쓰고 **찍은 시각 그대로**(묻지 않음) · 법정공휴일 자동 판정은 없다(종전).
+   ④ 기본 칸이 빈 사람은 종전 그대로(`calcPayMinutes` 가 종전 함수를 부른다).
+   ★ 인정·불인정 단추는 **그 쪽이 60분을 넘을 때만**(대기 목록 · 근태 시각 창) — 넘지 않으면 어디에도 없다(사장님 19:21) · 옛 `true` 가 켜진 날은 끌 수 있게 두 쪽 다 보인다.
+   ★ 로그아웃 짝: 새 전역·기기 칸·리스너·타이머 0(자료는 종전 `payrollManual.otOk` 칸 · 깊이 그대로 2). */
+var PAY_OT_MIN = 60;
+function payIsSpecialDay(ds){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(ds||''))) return false;
+  var dow=new Date(ds+'T12:00:00').getDay();
+  if(dow===0 || dow===6) return true;
+  try{ return payrollHolidays(ds.slice(0,7)).indexOf(ds)>=0; }catch(e){ return false; }
 }
+function payOtState(pid, ds){
+  try{
+    var d=loadPayrollManual(); var v=(d.otOk && typeof d.otOk==='object') ? d.otOk[attKey(pid, ds)] : undefined;
+    if(v===true) return { in:true, out:true, legacy:true };
+    if(v && typeof v==='object') return { in:(v.in===true ? true : (v.in===false ? false : null)), out:(v.out===true ? true : (v.out===false ? false : null)), legacy:false };
+  }catch(e){}
+  return { in:null, out:null, legacy:false };
+}
+/* 두 쪽 모두 인정(옛 `true` 포함) */
+function payOtOk(pid, ds){ var s=payOtState(pid, ds); return s.in===true && s.out===true; }
+/* 옛 길(두 쪽 함께 켜고 끄기) — 켜면 옛 꼴 `true` 그대로 */
 function payOtSet(pid, ds, on){
   var d=loadPayrollManual();
   if(!d.otOk || typeof d.otOk!=='object' || Array.isArray(d.otOk)) d.otOk={};
@@ -2957,24 +2981,39 @@ function payOtSet(pid, ds, on){
   if(!Object.keys(d.otOk).length) delete d.otOk;
   savePayrollManual(d);
 }
-/* 계산에 쓸 출근·퇴근(분) — 기본 칸이 없거나 기록이 모자라면 null */
+/* 한 쪽만 — val true(인정)·false(불인정)·null(결정 지움) · 옛 `true` 는 두 쪽 인정으로 풀어서 고친다 */
+function payOtSide(pid, ds, side, val){
+  if(side!=='in' && side!=='out') return;
+  var d=loadPayrollManual();
+  if(!d.otOk || typeof d.otOk!=='object' || Array.isArray(d.otOk)) d.otOk={};
+  var k=attKey(pid, ds), cur=d.otOk[k];
+  var o=(cur===true) ? { in:true, out:true } : ((cur && typeof cur==='object') ? { in:cur.in, out:cur.out } : {});
+  if(val===true || val===false) o[side]=val; else delete o[side];
+  if(o.in!==true && o.in!==false) delete o.in;
+  if(o.out!==true && o.out!==false) delete o.out;
+  if(o.in===undefined && o.out===undefined) delete d.otOk[k]; else d.otOk[k]=o;
+  if(!Object.keys(d.otOk).length) delete d.otOk;
+  savePayrollManual(d);
+}
+/* 계산에 쓸 출근·퇴근(분) — 기본 칸이 없거나 기록이 모자라면 null · side 에 쪽마다 {min,big,state,pending,use} */
 function payEffTimes(rec, person, ds){
   if(!rec || !rec.in || !rec.out) return null;
   var b=payBaseOf(person); if(!b.in && !b.out) return null;
   var i=_hm2m(rec.in), o=_hm2m(rec.out); if(i==null || o==null) return null;
   if(o<i) o+=1440;                                   /* 자정 넘김(종전 calcWorkMinutes 와 같은 보정) */
-  var ot = !!(ds && person && person.id!=null && payOtOk(person.id, ds));
-  var ei=i, eo=o;
-  if(!ot){
-    var bi=_hm2m(b.in), bo=_hm2m(b.out);
-    if(bi!=null && i<bi) ei=bi;                        /* ② 일찍 출근 → 기본 출근 */
-    if(bo!=null){
-      if(bi!=null ? bo<bi : bo<i) bo+=1440;            /* 밤샘 기본(22:00~06:00) */
-      if(o>bo) eo=bo;                                  /* ③ 늦게 퇴근 → 기본 퇴근 */
-    }
-  }
-  if(eo<ei) eo=ei;                                     /* 기본 시간과 겹치지 않으면 0(초과 인정으로만 센다) */
-  return { inM:ei, outM:eo, in:_m2hm(ei), out:_m2hm(eo), chIn:(ei!==i), chOut:(eo!==o), ot:ot };
+  var st=(ds && person && person.id!=null) ? payOtState(person.id, ds) : { in:null, out:null, legacy:false };
+  var special=!!(ds && payIsSpecialDay(ds));
+  var bi=_hm2m(b.in), bo=_hm2m(b.out);
+  if(bo!=null && (bi!=null ? bo<bi : bo<i)) bo+=1440; /* 밤샘 기본(22:00~06:00) */
+  var inMin=(bi!=null && i<bi) ? (Math.min(o, bi)-i) : 0;          /* 출근 쪽 — 기본 출근보다 먼저 일한 분 */
+  var outMin=(bo!=null && o>bo) ? (o-Math.max(i, bo)) : 0;         /* 퇴근 쪽 — 기본 퇴근보다 뒤에 일한 분 */
+  var side=function(min, state){ var big=(min>=PAY_OT_MIN); return { min:min, big:big, state:state, pending:(big && state===null && !special), use:(special || state===true) }; };
+  var sIn=side(inMin, st.in), sOut=side(outMin, st.out);
+  var ei=sIn.use ? i : ((bi!=null && i<bi) ? bi : i);             /* 대기·불인정·문턱 미만 → 기본 출근 */
+  var eo=sOut.use ? o : ((bo!=null && o>bo) ? bo : o);             /* 대기·불인정·문턱 미만 → 기본 퇴근 */
+  if(eo<ei) eo=ei;                                     /* 기본 시간과 안 겹치는 근무가 인정 전이면 0 */
+  return { inM:ei, outM:eo, in:_m2hm(ei), out:_m2hm(eo), chIn:(ei!==i), chOut:(eo!==o),
+           ot:(st.in===true && st.out===true), special:special, legacy:!!st.legacy, side:{ in:sIn, out:sOut } };
 }
 /* 휴게 차감(분) — 직원만 · v241 문턱 그대로 */
 function payBreakCut(m, person, isStaff){
@@ -2992,8 +3031,13 @@ function calcPayMinutes(rec, person, ds, isStaff){
 /* 바뀐 날만 — 「출근 08:41 → 09:00 · 퇴근 18:22 → 18:00」(초과 인정이면 그 말) · 없으면 '' */
 function payAdjText(rec, person, ds){
   var e=payEffTimes(rec, person, ds); if(!e) return '';
+  if(e.special) return '';                           /* ★ 90-F: 주말·공휴일은 찍은 시각 그대로(바뀐 것 없음) */
   if(e.ot) return '초과 인정(찍은 시각 그대로)';
-  var a=[]; if(e.chIn) a.push('출근 '+rec.in+' → '+e.in); if(e.chOut) a.push('퇴근 '+rec.out+' → '+e.out);
+  var a=[];
+  if(e.chIn) a.push('출근 '+rec.in+' → '+e.in+(e.side.in.pending ? ' (초과 인정 대기)' : ''));
+  else if(e.side.in.state===true && e.side.in.min>0) a.push('출근 쪽 초과 인정');
+  if(e.chOut) a.push('퇴근 '+rec.out+' → '+e.out+(e.side.out.pending ? ' (초과 인정 대기)' : ''));
+  else if(e.side.out.state===true && e.side.out.min>0) a.push('퇴근 쪽 초과 인정');
   return a.join(' · ');
 }
 /* 근무시간 옆 작은 글씨 — 휴게(종전 문구 그대로) + 바뀐 날 「계산」 */
@@ -3205,8 +3249,8 @@ function buildPayrollData(ym){
       if(mins!=null){
         var hrs=Math.round(mins/60*100)/100;
         var dow=dayDows[d-1];
-        if(holSet[ds] || dow===0 || dow===6){
-          /* 임시공휴일·주말 근무는 전부 특근 */
+        if(payIsSpecialDay(ds)){
+          /* 임시공휴일·주말 근무는 전부 특근 — ★ 90-F: 판정 한 벌 payIsSpecialDay(근무분 계산과 같은 판정) */
           hours['특근'][d-1]=hrs;
         } else {
           hours['기본'][d-1]=Math.min(8, hrs);
@@ -3808,6 +3852,58 @@ function refreshDriverAttHost(){
   if(host){ host.innerHTML = buildDriverAttHtml(); return; }
   renderDriverAttendance();
 }
+/* ══ ★★ 90-F: 「⏱ 초과 인정 대기」 — 관리자 근태 화면 위 · 관리 탭 머리 숫자 · 대시보드 한 줄 (기사·도우미·직원 화면 0) ══
+   한 줄 = **한 쪽**(같은 날 두 쪽이 다 넘으면 두 줄) · [인정] [불인정] 을 누르면 바로 저장(`payOtSide`) · 급여는 다음 그리기에서 다시 셈.
+   ★ 대기는 **60분을 넘은 쪽 가운데 결정 안 한 것**뿐이다(`payEffTimes` 의 side.pending 한 벌) — 넘지 않으면 목록에도 단추에도 없다. */
+function otDurText(min){ var h=Math.floor(min/60), m=min%60; return (h ? h+'시간' : '')+(h && m ? ' ' : '')+(m ? m+'분' : (h ? '' : '0분')); }
+function otHostTab(){ var b=getBizType(); return (b==='academy' || b==='public') ? 'cars' : 'attendance'; }
+function payOtPendingList(){
+  var out=[];
+  try{
+    var att=loadDriverAtt(), persons={};
+    (loadStaff()||[]).forEach(function(s){ if(s && s.id!=null) persons[String(s.id)]={ p:s, name:vs(s.name)||'직원' }; });
+    (cars||[]).forEach(function(c){ if(c && c.id!=null && !persons[String(c.id)]) persons[String(c.id)]={ p:payPersonOfCar(c), name:vs(c.driver)||vs(c.name)||String(c.id) }; });
+    Object.keys(att).forEach(function(k){
+      var m=/^(.*)_(\d{4}-\d{2}-\d{2})$/.exec(k); if(!m) return;
+      var pr=persons[m[1]]; if(!pr) return;
+      var e=payEffTimes(att[k], pr.p, m[2]); if(!e) return;
+      ['in','out'].forEach(function(sd){
+        var s=e.side[sd]; if(!s.pending) return;
+        out.push({ pid:m[1], ds:m[2], side:sd, min:s.min, name:pr.name, at:(sd==='in' ? att[k].in : att[k].out), base:(sd==='in' ? payBaseOf(pr.p).in : payBaseOf(pr.p).out) });
+      });
+    });
+  }catch(e){}
+  out.sort(function(a, b){ return a.ds<b.ds ? 1 : (a.ds>b.ds ? -1 : (a.name<b.name ? -1 : (a.name>b.name ? 1 : (a.side==='in' ? -1 : 1)))); });
+  return out;
+}
+function otPendHtml(){
+  var L=payOtPendingList(); if(!L.length) return '';
+  var h='<div id="ot-pend" style="background:#FFFAEB;border:1.5px solid #FEC84B;border-radius:12px;padding:12px;margin-bottom:12px;">';
+  h+='<div style="font-size:14px;font-weight:800;color:#B54708;margin-bottom:4px;">⏱ 초과 인정 대기 '+fmtNum(L.length)+'</div>';
+  h+='<div style="font-size:11px;color:#93370D;margin-bottom:8px;line-height:1.5;">기본 근무시간보다 1시간 넘게 일찍 오거나 늦게 남은 쪽이에요 — 인정하면 그 쪽은 찍은 시각대로, 불인정하면 기본 시간까지만 급여에 들어가요(결정 전에는 기본 시간으로 셈)</div>';
+  L.forEach(function(r){
+    var lbl=(r.side==='in') ? ('출근 쪽 · 기본 '+r.base+' · 찍은 '+r.at+' · 일찍 '+otDurText(r.min)) : ('퇴근 쪽 · 기본 '+r.base+' · 찍은 '+r.at+' · 늦게 '+otDurText(r.min));
+    h+='<div class="ot-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #FEDF89;border-radius:9px;padding:8px 10px;margin-top:6px;">'
+      +'<div style="flex:1 1 180px;min-width:0;"><div style="font-size:13px;font-weight:800;color:#344054;">'+escapeMasterHtml(r.ds.slice(5).replace('-','/'))+' · '+escapeMasterHtml(r.name)+'</div>'
+      +'<div style="font-size:12px;color:#667085;">'+escapeMasterHtml(lbl)+'</div></div>'
+      +'<button onclick="otDecide('+jsArg(r.pid)+','+jsArg(r.ds)+','+jsArg(r.side)+',true)" style="padding:7px 12px;background:#12B76A;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">인정</button>'
+      +'<button onclick="otDecide('+jsArg(r.pid)+','+jsArg(r.ds)+','+jsArg(r.side)+',false)" style="padding:7px 12px;background:#F2F4F7;color:#344054;border:1px solid #D0D5DD;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">불인정</button>'
+      +'</div>';
+  });
+  return h+'</div>';
+}
+function otDecide(pid, ds, side, ok){
+  payOtSide(pid, ds, side, ok===true);
+  try{ showToast((ok ? '✅ 인정했어요 — ' : '☑ 불인정했어요 — ')+ds.slice(5).replace('-','/')+' '+(side==='in' ? '출근' : '퇴근')+' 쪽'); }catch(e){}
+  try{ refreshDriverAttHost(); }catch(e){}
+  try{ renderAdminNav(); }catch(e){}
+  try{ if(document.getElementById('pv-modal')) renderPayrollView(); }catch(e){}
+}
+/* 대시보드 맨 위 한 줄 — 대기가 없으면 빈 글(바이트 그대로) */
+function otPendDashHtml(){
+  var n=payOtPendingList().length; if(!n) return '';
+  return '<div onclick="switchAdminTab('+jsArg(otHostTab())+')" style="background:#FFFAEB;border:1.5px solid #FEC84B;border-radius:12px;padding:11px 14px;margin:0 0 12px;cursor:pointer;font-size:13px;font-weight:800;color:#B54708;">⏱ 초과 인정 대기 '+fmtNum(n)+'건 — 근태에서 인정·불인정을 골라 주세요 ›</div>';
+}
 function buildDriverAttHtml(){
   var att = loadDriverAtt();
   // 기사 배정된 차량만
@@ -3823,6 +3919,7 @@ function buildDriverAttHtml(){
      안내한 자리에 아예 없었다(학원·공공은 근태 블록이 차량 탭 안이라 우연히 같은 화면이었다).
      ★ 이 블록 한 곳에 두면 **네 업종 모두** 근태 화면에서 보인다(안내와 코드가 맞는다). */
   h += staffMigrateCardHtml();
+  h += otPendHtml();          /* ★ 90-F: 초과 인정 대기(60분 넘은 쪽만 · 없으면 빈 글) */
   /* PIN 판 — 물류·택배 관리자 화면에는 PIN 판이 없어서 여기에 둔다(v241) */
   h += '<button onclick="openPinCheckin(\'work\')" style="width:100%;padding:12px;background:#EA580C;color:white;border:none;border-radius:11px;font-size:13px;font-weight:800;cursor:pointer;margin-bottom:12px;">🔢 PIN 출퇴근 체크</button>';
   /* ★★ v323(78-C): 「🔍 PIN 겹침 찾기」 단추를 **지웠다** (사장님 결정 11-29).
@@ -4480,15 +4577,33 @@ function openAttTimeEdit(pid, ds){
       +'<div style="flex:1;"><label style="font-size:11px;color:#667085;font-weight:700;">출근</label><input id="att-t-in" type="time" value="'+escapeMasterHtml(vs(rec.in))+'" style="'+IN+'"/></div>'
       +'<div style="flex:1;"><label style="font-size:11px;color:#667085;font-weight:700;">퇴근</label><input id="att-t-out" type="time" value="'+escapeMasterHtml(vs(rec.out))+'" style="'+IN+'"/></div>'
     +'</div>'
-    +'<label style="display:flex;align-items:center;gap:8px;background:#F9FAFB;border:1px solid #EAECF0;border-radius:9px;padding:10px 11px;margin:10px 0 4px;cursor:pointer;">'
-      +'<input id="att-t-ot" type="checkbox"'+(payOtOk(pid, ds)?' checked':'')+' style="width:18px;height:18px;"/>'
-      +'<span style="font-size:12px;font-weight:700;color:#344054;">초과 인정 — 이날은 찍은 시각 그대로 계산</span></label>'
-    +'<div style="font-size:11px;color:#98A2B3;line-height:1.6;margin-bottom:12px;">'+((b.in||b.out)?'기본 근무시간보다 일찍 오거나 늦게 찍은 만큼은 이걸 켜야 급여에 들어가요':'기본 근무시간이 비어 있어 찍은 시각 그대로 계산해요')+'</div>'
+    +attOtSidesHtml(rec, person, pid, ds)
+    +'<div style="font-size:11px;color:#98A2B3;line-height:1.6;margin:10px 0 12px;">'+((b.in||b.out)?(payIsSpecialDay(ds)?'주말·공휴일은 찍은 시각 그대로 계산해요':'기본 근무시간보다 1시간 넘게 일찍 오거나 늦게 남은 쪽만 인정·불인정을 고를 수 있어요 — 그 밖은 기본 시간까지 계산해요'):'기본 근무시간이 비어 있어 찍은 시각 그대로 계산해요')+'</div>'
     +'<button onclick="saveAttTimeEdit('+jsArg(String(pid))+','+jsArg(String(ds))+')" style="width:100%;padding:13px;background:#12B76A;color:white;border:none;border-radius:11px;font-size:14px;font-weight:800;cursor:pointer;">💾 저장</button>'
     +'<button onclick="closeAttTimeEdit()" style="width:100%;padding:11px;background:#F2F4F7;color:#667085;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-top:7px;">닫기</button>'
     +'<div onclick="attTimeToInfo('+jsArg(String(pid))+')" style="text-align:center;font-size:12px;color:#7C3AED;font-weight:700;cursor:pointer;margin-top:12px;">'+(st?'👤 직원 정보 고치기 ›':'🚐 기사 정보는 차량관리에서 ›')+'</div>'
     +'</div>';
   document.body.appendChild(w);
+}
+/* ★ 90-F: 시각 창의 쪽마다 칸 — **그 쪽이 60분을 넘었거나 이미 정해 둔 쪽**(옛 `true` 포함)만 · 넘지 않으면 칸 없음 */
+function attOtSides(rec, person, pid, ds){
+  var e=payEffTimes(rec, person, ds), st=payOtState(pid, ds), out=[];
+  ['in','out'].forEach(function(sd){
+    var big=!!(e && e.side[sd].big && !e.special);
+    if(big || st[sd]!==null) out.push({ side:sd, min:(e ? e.side[sd].min : 0), state:st[sd] });
+  });
+  return out;
+}
+function attOtSidesHtml(rec, person, pid, ds){
+  var L=attOtSides(rec, person, pid, ds); if(!L.length) return '';
+  return L.map(function(r){
+    var lbl=(r.side==='in' ? '출근 쪽 초과' : '퇴근 쪽 초과')+(r.min>0 ? ' · '+(r.side==='in' ? '일찍 ' : '늦게 ')+otDurText(r.min) : '');
+    var v=(r.state===true) ? 'y' : (r.state===false ? 'n' : '');
+    return '<div style="display:flex;align-items:center;gap:8px;background:#F9FAFB;border:1px solid #EAECF0;border-radius:9px;padding:9px 11px;margin-top:8px;">'
+      +'<span style="flex:1;font-size:12px;font-weight:700;color:#344054;">'+escapeMasterHtml(lbl)+'</span>'
+      +'<select id="att-t-ot-'+r.side+'" style="padding:6px 8px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px;">'
+      +'<option value=""'+(v===''?' selected':'')+'>결정 전</option><option value="y"'+(v==='y'?' selected':'')+'>인정</option><option value="n"'+(v==='n'?' selected':'')+'>불인정</option></select></div>';
+  }).join('');
 }
 function closeAttTimeEdit(){ var w=document.getElementById('att-time-modal'); if(w) w.remove(); }
 function attTimeToInfo(pid){
@@ -4503,14 +4618,16 @@ function saveAttTimeEdit(pid, ds){
   var okT=function(t){ return t==='' || /^\d{2}:\d{2}$/.test(t); };
   if(!okT(vin) || !okT(vout)){ alert('시각을 00:00 꼴로 넣어 주세요.'); return; }
   if(vout && !vin){ alert('출근 시각을 먼저 넣어 주세요.'); return; }
-  var ot=!!(document.getElementById('att-t-ot')||{}).checked;
+  /* ★ 90-F: 쪽마다 고른 값(칸이 있는 쪽만) — '' 결정 전 · y 인정 · n 불인정 */
+  var _otPick={}; ['in','out'].forEach(function(sd){ var el=document.getElementById('att-t-ot-'+sd); if(el) _otPick[sd]=(el.value==='y') ? true : (el.value==='n' ? false : null); });
   var att=loadDriverAtt(), k=attKey(pid, ds);
   var cur=att[k]||{};
   if(vin) cur.in=vin; else delete cur.in;
   if(vout) cur.out=vout; else delete cur.out;
   if(cur.in || cur.out) att[k]=cur; else delete att[k];
   saveDriverAtt(att);
-  if(ot!==payOtOk(pid, ds)) payOtSet(pid, ds, ot);
+  var _stNow=payOtState(pid, ds);
+  Object.keys(_otPick).forEach(function(sd){ if(_otPick[sd]!==_stNow[sd]) payOtSide(pid, ds, sd, _otPick[sd]); });
   closeAttTimeEdit();
   try{ showToast('✅ '+ds+' 출퇴근 시각을 고쳤어요'); }catch(e){}
   try{ refreshDriverAttHost(); }catch(e){}
@@ -7893,11 +8010,11 @@ var HELP_QA=[
   {role:'admin', keys:['운행기록부','세무','증빙','방문지','계기판사진'], t:'운행기록부 내보내기',
    a:'1. 기사 출근·퇴근 체크 때 계기판 km 입력이 쌓여야 해요 (관리자는 차계부 📏 계기판으로 보완)\n1-1. 「주행 전」은 그날 출근 때 넣은 값이 우선이고, 출근 입력이 없으면 직전 기록일의 값을 자동으로 써요 — 그래서 첫 사용일도 출근 값만 넣으면 빈칸 없이 채워져요\n2. 차량 관리 → 차계부 → 「📄 운행기록부 내보내기」 → 월 선택\n3. 차종·출퇴근 거리는 차량 정보에 입력해 두면 자동 반영\n4. 엑셀 없이 보고 싶으면 「📋 운행기록부 보기」 — 완성된 양식이 화면에 그대로 떠요. 과세기간 칸(▾)을 눌러 월을 바꿔요\n5. 회색 칸(부서·방문지)만 눌러 직접 입력하면 바로 저장되고, 맨 아래 칸에 월말 계기판 사진도 넣을 수 있어요 (엑셀·인쇄에 함께 나감)\n6. 내보낸 엑셀의 회색 칸은 잠겨 있어요 — 흰 칸에만 입력, 잠금 해제는 엑셀 검토 → 시트 보호 해제\n7. 인쇄물은 2쪽이에요 — 1쪽 운행기록, 2쪽 주유·정비 내역 + 계기판 사진(크게)'},
   {role:'admin', keys:['직원','직원근태','기사외','알바','휴게','휴게시간','직원출퇴근','직원급여'], t:'기사 말고 직원 출퇴근은?',
-   a:'1. 직원은 차량과 별개예요 — 근태 화면의 「👤 직원 근태」에서 「＋ 직원 추가」로 등록해요\n2. 넣는 값: 이름(필수)·연락처·PIN 4자리·시급·식대·공제방식(3.3%/4대보험)·「휴게시간 자동 차감」\n3. <b>PIN 이 있는 직원은 자기 폰으로 찍어요</b> (v294) — 로그인 화면 「🚐 기사 로그인」에서 업체 번호 6자리 + 자기 PIN 4자리로 들어오면 「🌅 출근」·「🌆 퇴근」만 있는 화면이 나와요 (동승 차량 배정이 없어도 돼요)\n3-1. 폰이 없거나 고장일 때는 <b>관리자 기기에서</b> 찍어요 — 직원 카드의 「출근/퇴근」 단추를 관리자가 눌러도 되고, 「🔢 PIN 출퇴근 체크」 판에서 직원이 자기 PIN 4자리를 눌러도 돼요. 이 판은 <b>기사·직원 PIN 만</b> 받아요 (v293) — «회원» 출석 PIN 을 누르면 안내만 뜨고 기록되지 않아요\n3-2. 판으로 찍어도 <b>그 사람 폰에 바로 보여요</b> (v294) — 어느 쪽으로 찍든 같은 근태로 들어가요\n3-3. <b>출퇴근 시각이 틀렸으면</b> 근태 화면 그 사람 줄의 <b>「✏ 시각」</b> — 그날 출근·퇴근 시각과 「초과 인정」만 고치는 작은 창이에요 (86-B · 기사 줄에도 있어요). 이름·연락처·PIN·시급·식대·공제·휴게·기본 근무시간은 그 창 아래 <b>「👤 직원 정보 고치기 ›」</b>(등록 창)에서 고쳐요 · 기사 정보는 차량관리에서요\n   · PIN 은 <b>저장할 때 서버가 겹치는지 봐요</b> (v323) — «회원»·기사·직원 가운데 누가 쓰는 번호면 저장을 막고 알려 줘요. 그러니 겹칠 걱정 없이 정하시면 돼요\n4. 기사와는 방식이 달라요 — 기사는 자기 폰 운행 화면의 「🌅 출근」·「🌆 퇴근」 단추로 찍어요 (기사 화면에는 PIN 판이 없어요)\n4-1. <b>동승 도우미</b>(차량에 함께 타는 직원)는 거기에 더해 그 차량의 운행·«회원» 화면도 보여요 — 출퇴근은 위 3번과 같아요 (v294부터 <b>배정이 없는 직원도</b> 자기 폰으로 출퇴근만 할 수 있어요)\n5. 휴게시간 자동 차감(기본 켬): 출퇴근 차이가 8시간 이상이면 1시간, 4시간 이상이면 30분을 빼요. 4시간 미만은 안 빼요 — 직원마다 끌 수 있어요\n6. 기사는 휴게를 빼지 않아요 (종전 그대로)\n7. 근무시간 옆에 「(휴게 1시간 제외)」처럼 작게 적어 줘요\n8. 급여상세(화면·엑셀)에 기사 다음 순서로 직원도 함께 나와요 — 기본/잔업/특근 분류·시급·공제 계산은 기사와 같아요\n9. PIN은 기사·«회원»과 겹치면 안 돼요 — 겹치면 저장할 때 알려 줘요\n9-1. <b>PIN 은 서버에만 안전하게 보관돼요</b> — 한 번 정하면 화면에 다시 보이지 않고, 「PIN 설정됨」으로만 나와요. 잊으셨으면 새 번호로 다시 정하시면 돼요\n9-2. 근태 화면 위에 <b>「🔢 옛 직원 PIN 옮기기」</b> 노란 칸이 보이면 한 번 눌러 주세요 (v313부터 네 업종 모두 <b>근태 화면</b>에서 보여요 — 물류·택배는 전에 차량관리 탭에 있었어요) — 예전에 업체 자료 안에 그대로 있던 PIN 을 서버로 옮깁니다 (PIN 판 출퇴근은 그대로 돼요)\n10. 직원을 지워도 출퇴근 기록은 남아요. 화면·급여상세에서만 빠져요\n10-1. PIN 이 있는 직원을 지울 때는 <b>서버에서 PIN 을 먼저 지워요</b> (v300) — 그래야 그 사람이 더는 로그인할 수 없어요. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 「서버에서 이 직원의 PIN 을 지우지 못해 삭제를 멈췄어요」라고 알려 드려요. 그때는 명단에 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요\n10-2. 이용 기간이 끝난 업체는 직원 삭제도 막혀요 — 연장하시면 바로 됩니다\n10-3. <b>동승 도우미로 배정된 직원은 먼저 배정을 해제해 주세요</b> (v304) — 「○○님은 1호차 동승 도우미예요. 차량관리에서 동승 도우미 배정을 먼저 해제해 주세요」가 떠요. 전에는 말없이 배정을 비웠는데, 어느 차량인지 보이도록 바꿨어요 (출퇴근 기록은 그대로 남아요)'},
+   a:'1. 직원은 차량과 별개예요 — 근태 화면의 「👤 직원 근태」에서 「＋ 직원 추가」로 등록해요\n2. 넣는 값: 이름(필수)·연락처·PIN 4자리·시급·식대·공제방식(3.3%/4대보험)·「휴게시간 자동 차감」\n3. <b>PIN 이 있는 직원은 자기 폰으로 찍어요</b> (v294) — 로그인 화면 「🚐 기사 로그인」에서 업체 번호 6자리 + 자기 PIN 4자리로 들어오면 「🌅 출근」·「🌆 퇴근」만 있는 화면이 나와요 (동승 차량 배정이 없어도 돼요)\n3-1. 폰이 없거나 고장일 때는 <b>관리자 기기에서</b> 찍어요 — 직원 카드의 「출근/퇴근」 단추를 관리자가 눌러도 되고, 「🔢 PIN 출퇴근 체크」 판에서 직원이 자기 PIN 4자리를 눌러도 돼요. 이 판은 <b>기사·직원 PIN 만</b> 받아요 (v293) — «회원» 출석 PIN 을 누르면 안내만 뜨고 기록되지 않아요\n3-2. 판으로 찍어도 <b>그 사람 폰에 바로 보여요</b> (v294) — 어느 쪽으로 찍든 같은 근태로 들어가요\n3-3. <b>출퇴근 시각이 틀렸으면</b> 근태 화면 그 사람 줄의 <b>「✏ 시각」</b> — 그날 출근·퇴근 시각과, 기본 근무시간보다 1시간 넘게 일찍·늦게 일한 쪽의 「초과 인정」만 고치는 작은 창이에요 (86-B · 90-F · 기사 줄에도 있어요). 이름·연락처·PIN·시급·식대·공제·휴게·기본 근무시간은 그 창 아래 <b>「👤 직원 정보 고치기 ›」</b>(등록 창)에서 고쳐요 · 기사 정보는 차량관리에서요\n   · PIN 은 <b>저장할 때 서버가 겹치는지 봐요</b> (v323) — «회원»·기사·직원 가운데 누가 쓰는 번호면 저장을 막고 알려 줘요. 그러니 겹칠 걱정 없이 정하시면 돼요\n4. 기사와는 방식이 달라요 — 기사는 자기 폰 운행 화면의 「🌅 출근」·「🌆 퇴근」 단추로 찍어요 (기사 화면에는 PIN 판이 없어요)\n4-1. <b>동승 도우미</b>(차량에 함께 타는 직원)는 거기에 더해 그 차량의 운행·«회원» 화면도 보여요 — 출퇴근은 위 3번과 같아요 (v294부터 <b>배정이 없는 직원도</b> 자기 폰으로 출퇴근만 할 수 있어요)\n5. 휴게시간 자동 차감(기본 켬): 출퇴근 차이가 8시간 이상이면 1시간, 4시간 이상이면 30분을 빼요. 4시간 미만은 안 빼요 — 직원마다 끌 수 있어요\n6. 기사는 휴게를 빼지 않아요 (종전 그대로)\n7. 근무시간 옆에 「(휴게 1시간 제외)」처럼 작게 적어 줘요\n8. 급여상세(화면·엑셀)에 기사 다음 순서로 직원도 함께 나와요 — 기본/잔업/특근 분류·시급·공제 계산은 기사와 같아요\n9. PIN은 기사·«회원»과 겹치면 안 돼요 — 겹치면 저장할 때 알려 줘요\n9-1. <b>PIN 은 서버에만 안전하게 보관돼요</b> — 한 번 정하면 화면에 다시 보이지 않고, 「PIN 설정됨」으로만 나와요. 잊으셨으면 새 번호로 다시 정하시면 돼요\n9-2. 근태 화면 위에 <b>「🔢 옛 직원 PIN 옮기기」</b> 노란 칸이 보이면 한 번 눌러 주세요 (v313부터 네 업종 모두 <b>근태 화면</b>에서 보여요 — 물류·택배는 전에 차량관리 탭에 있었어요) — 예전에 업체 자료 안에 그대로 있던 PIN 을 서버로 옮깁니다 (PIN 판 출퇴근은 그대로 돼요)\n10. 직원을 지워도 출퇴근 기록은 남아요. 화면·급여상세에서만 빠져요\n10-1. PIN 이 있는 직원을 지울 때는 <b>서버에서 PIN 을 먼저 지워요</b> (v300) — 그래야 그 사람이 더는 로그인할 수 없어요. 인터넷이 끊겼거나 서버가 응답하지 않으면 <b>삭제를 멈추고</b> 「서버에서 이 직원의 PIN 을 지우지 못해 삭제를 멈췄어요」라고 알려 드려요. 그때는 명단에 그대로 남아 있으니 <b>잠시 뒤 다시</b> 지우시면 돼요\n10-2. 이용 기간이 끝난 업체는 직원 삭제도 막혀요 — 연장하시면 바로 됩니다\n10-3. <b>동승 도우미로 배정된 직원은 먼저 배정을 해제해 주세요</b> (v304) — 「○○님은 1호차 동승 도우미예요. 차량관리에서 동승 도우미 배정을 먼저 해제해 주세요」가 떠요. 전에는 말없이 배정을 비웠는데, 어느 차량인지 보이도록 바꿨어요 (출퇴근 기록은 그대로 남아요)'},
   {role:'admin', keys:['근태','출퇴근','달력'], t:'근태 달력으로 출근 현황 보기',
    a:'1. 관리자 → 근태 화면 맨 위에 월 달력이 있어요 (◀ ▶ 로 월 이동, 「📅 달력」 버튼으로 접기/펼치기)\n2. 날짜 칸의 「3명」은 그날 출근한 기사·직원 수 — ⚠ 가 붙으면 퇴근 체크를 안 한 사람이 있다는 뜻이에요\n3. 날짜를 누르면 아래에 그날 상세(기사별 출근·퇴근 시각, 근무시간, 계기판 km)가 열려요. 같은 날짜를 다시 누르면 닫혀요\n4. 퇴근이 「미체크」로 빨갛게 뜨면 그 기사는 근무시간이 계산되지 않아요 — 아래 목록에서 퇴근을 체크해 주세요'},
   {role:'admin', keys:['급여','급여상세','시급','공제','임시공휴일','잔업','4대보험','요율','국민연금','건강보험','기본근무','기본출근','초과인정'], t:'급여상세 내보내기',
-   a:'1. 기사는 차량 정보, 직원은 근태관리 「👤 직원 근태」에 시급·식대·공제 방식(3.3%/4대보험) 입력\n2. 근태 화면 → 「📋 급여상세 보기」 → 완성된 양식이 화면에 그대로 떠요 (제목의 월 표시(▾)를 눌러 월 변경)\n3. 기본/잔업/특근 자동 분류 — 잔업·특근 모두 시급의 1.5배로 계산돼요\n3-1. <b>기본 근무시간</b>(86-B) — 직원 정보 창·차량관리 기사 급여 줄에 「기본 출근 · 기본 퇴근」을 넣으면, 기본 출근보다 일찍 찍어도 기본 출근부터, 기본 퇴근보다 늦게 찍어도 기본 퇴근까지만 급여에 세요. 지각·조퇴는 찍은 시각 그대로 덜 세요. 기록(찍은 시각)은 바뀌지 않아요 · 비우면 종전처럼 찍은 시각 그대로예요\n3-2. 더 일한 날은 근태의 그 사람 줄 「✏ 시각」에서 <b>「초과 인정」</b>을 켜면 그날만 찍은 시각 그대로 세요 · 급여상세에서 기본 근무시간으로 바뀐 날은 숫자 옆 작은 ↺ 와 아래 「↺ 기본 근무시간으로 계산한 날」 줄로 보여요(시간 칸을 누르면 그날 시각 창이 열려요)\n4. 회색 칸(심야·주휴수당·명절휴가비 시간, 심야·명절휴가비 시급)만 눌러 직접 입력하면 바로 저장·재계산\n5. 하단 「임시공휴일」에 날짜를 넣으면 그날 근무는 특근으로 자동 이동\n6. 엑셀은 「📄 급여상세 내보내기」 — 화면과 같은 값으로 만들어져요\n7. 4대보험 요율은 근태 화면에서 매년 수정 (급여상세 버튼 아래 요율 칸 — 양식 하단엔 읽기 전용으로 보여요)\n8. 내보낸 엑셀의 회색 칸은 잠겨 있어요 — 흰 칸에만 입력, 잠금 해제는 엑셀 검토 → 시트 보호 해제\n9. 인쇄는 가로 A4로 나와요 (날짜가 31칸이라 세로에는 안 들어가요). 기사 한 명당 한 장씩 나오니까 각자에게 그대로 떼어 주시면 돼요 (4대보험 요율표·임시공휴일은 맨 마지막 장에)\n10. 인쇄본은 한 사람을 위아래 2단(앞 15일 / 나머지)으로 나눠 칸을 넓게 쓰고, 날짜는 「1(목)」처럼 요일까지 나와요 (토 파랑·일 빨강, 임시공휴일은 빨강+공휴)\n11. 사람마다 급여명세서를 카톡으로 보낼 수 있어요 — 아래 「급여명세서 카톡으로 보내기」 참고'},
+   a:'1. 기사는 차량 정보, 직원은 근태관리 「👤 직원 근태」에 시급·식대·공제 방식(3.3%/4대보험) 입력\n2. 근태 화면 → 「📋 급여상세 보기」 → 완성된 양식이 화면에 그대로 떠요 (제목의 월 표시(▾)를 눌러 월 변경)\n3. 기본/잔업/특근 자동 분류 — 잔업·특근 모두 시급의 1.5배로 계산돼요\n3-1. <b>기본 근무시간</b>(86-B) — 직원 정보 창·차량관리 기사 급여 줄에 「기본 출근 · 기본 퇴근」을 넣으면, 기본 출근보다 일찍 찍어도 기본 출근부터, 기본 퇴근보다 늦게 찍어도 기본 퇴근까지만 급여에 세요. 지각·조퇴는 찍은 시각 그대로 덜 세요. 기록(찍은 시각)은 바뀌지 않아요 · 비우면 종전처럼 찍은 시각 그대로예요\n3-2. <b>초과 인정 — 출근 쪽·퇴근 쪽 따로</b>(v367) — 기본 출근보다 <b>1시간 넘게 일찍</b> 왔거나 기본 퇴근보다 <b>1시간 넘게 늦게</b> 남은 쪽만 근태 화면 위 <b>「⏱ 초과 인정 대기」</b>에 떠요(관리 탭 머리에 작은 숫자 · 현황에도 한 줄) — 쪽마다 <b>[인정]</b>(그 쪽은 찍은 시각 그대로) · <b>[불인정]</b>(기본 시간까지)을 눌러요 · 1시간이 안 되는 쪽은 묻지 않고 기본 시간까지 세요(일찍 40분 + 늦게 40분처럼 합치지 않아요) · 정한 것은 그 사람 줄 「✏ 시각」에서 쪽마다 바꿀 수 있어요\n3-3. <b>토·일·임시공휴일</b>은 기본 근무시간을 쓰지 않고 찍은 시각 그대로 세요(특근) · 급여상세에서 기본 근무시간으로 바뀐 날은 숫자 옆 작은 ↺ 와 아래 「↺ 기본 근무시간으로 계산한 날」 줄로 보여요(시간 칸을 누르면 그날 시각 창이 열려요)\n4. 회색 칸(심야·주휴수당·명절휴가비 시간, 심야·명절휴가비 시급)만 눌러 직접 입력하면 바로 저장·재계산\n5. 하단 「임시공휴일」에 날짜를 넣으면 그날 근무는 특근으로 자동 이동\n6. 엑셀은 「📄 급여상세 내보내기」 — 화면과 같은 값으로 만들어져요\n7. 4대보험 요율은 근태 화면에서 매년 수정 (급여상세 버튼 아래 요율 칸 — 양식 하단엔 읽기 전용으로 보여요)\n8. 내보낸 엑셀의 회색 칸은 잠겨 있어요 — 흰 칸에만 입력, 잠금 해제는 엑셀 검토 → 시트 보호 해제\n9. 인쇄는 가로 A4로 나와요 (날짜가 31칸이라 세로에는 안 들어가요). 기사 한 명당 한 장씩 나오니까 각자에게 그대로 떼어 주시면 돼요 (4대보험 요율표·임시공휴일은 맨 마지막 장에)\n10. 인쇄본은 한 사람을 위아래 2단(앞 15일 / 나머지)으로 나눠 칸을 넓게 쓰고, 날짜는 「1(목)」처럼 요일까지 나와요 (토 파랑·일 빨강, 임시공휴일은 빨강+공휴)\n11. 사람마다 급여명세서를 카톡으로 보낼 수 있어요 — 아래 「급여명세서 카톡으로 보내기」 참고'},
   {role:'admin', keys:['급여명세서','임금명세서','명세서카톡','급여카톡','지급일','급여공유'], t:'급여명세서 카톡으로 보내기',
    a:'1. 근태 화면 → 「📋 급여상세 보기」 → 사람 이름 칸의 「💬 카톡」을 누르세요 (인쇄·PDF·엑셀에는 이 단추가 안 나와요)\n2. 확인창에 이름·대상월·실지급액이 보이고, 그 아래 「지급일」 칸이 있어요 — 지급일은 반드시 넣어야 보내기가 열려요 (임금명세서 필수 항목이에요)\n3. 한 번 넣으면 그 \'일\'을 기억해서, 다음부터는 대상월 다음 달의 그 날짜가 기본값으로 채워져요 (그 달 말일보다 크면 말일로 맞춰요)\n4. 「💬 카톡으로 보내기」를 누르면 카카오톡이 열려요. 컴퓨터면 「🔗 링크 복사」로 복사해 붙여넣으면 돼요\n5. 카톡 카드에는 이름·대상월·지급일·기관 이름만 보여요 — 금액은 카드에 안 나와요 (단톡방 미리보기에 급여가 비치지 않게 했어요)\n6. 링크를 열면 임금명세서 양식이 나와요 — 성명(기사/직원) · 대상 기간 · 지급일 · 항목별 시간×시급과 금액 · 식대 · 지급 합계 · 공제 내역과 합계 · 실지급액 · 출근일수와 총 근로시간(출퇴근 기록 기준 — 주휴수당·명절휴가비 시간은 빠져요)\n7. 링크는 7일 뒤 자동으로 만료돼요 (급여라서 거래명세서 30일보다 짧게 뒀어요)\n8. 링크에는 그 사람 자료만 담겨요 — 연락처·PIN·차량번호나 다른 사람 급여는 들어가지 않아요 (같은 이름이 둘 이상일 때만 구분용으로 연락처 끝 4자리를 이름 뒤에 붙여요)\n9. 4대보험 공제는 요율 기준 참고 계산이에요 — 실제 고지액과 다를 수 있어요\n10. 이 양식이 법에서 정한 임금명세서 요건을 모두 갖췄는지는 앱이 판단하지 않아요 — 노무사와 한 번 확인하세요'},
   {role:'all', keys:['승인대기','승인','입금','계좌','대기','잠김'], t:'승인 대기 화면이 나와요',
@@ -10601,9 +10718,11 @@ function renderAdminNav(){
       btn.textContent = '⊞';
     }
   }
+  var _otN = 0; try{ _otN = payOtPendingList().length; }catch(e){}   /* ★ 90-F: 근태 탭 머리 숫자 */
+  var _otTab = otHostTab();
   nav.innerHTML = getOrderedAdminTabs().map(function(t){
     var active = t.id===currentAdminTab ? ' active' : '';
-    var lbl = adminTabLabel(t);
+    var lbl = adminTabLabel(t) + ((_otN && t.id===_otTab) ? ' <span class="ot-badge" style="display:inline-block;min-width:16px;padding:0 5px;border-radius:9px;background:#F79009;color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center;">⏱'+_otN+'</span>' : '');
     if(showGrid){
       return '<button class="admin-nav-btn'+active+'" data-tab="'+t.id+'" onclick="switchAdminTab(\''+t.id+'\')">'
         +'<span class="nav-ico">'+t.ico+'</span><span>'+lbl+'</span></button>';
@@ -11427,7 +11546,7 @@ function renderDashboard(){
     }
   }catch(e){}
   return `
-  ${_acctBox}${_carPhoneTodo}${dropPendDashHtml()}${wxDashHtml()}
+  ${_acctBox}${_carPhoneTodo}${dropPendDashHtml()}${otPendDashHtml()}${wxDashHtml()}
   <div class="stat-grid">
     <div class="stat-card" onclick="showDashDetail('all')" style="cursor:pointer;"><div class="stat-num">${total}</div><div class="stat-label">전체 ${T('회원')}</div><div class="stat-sub">${_subInfo}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
     <div class="stat-card" onclick="showDashDetail('today')" style="cursor:pointer;"><div class="stat-num">${todayOn.length}</div><div class="stat-label">오늘(${currentDay}) ${_onWord}</div><div class="stat-sub">${_offWord} ${todayAll.length-todayOn.length}${_unit}</div><div style="font-size:10px;color:var(--admin);margin-top:4px;">▶ 클릭해서 보기</div></div>
