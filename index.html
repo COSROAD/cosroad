@@ -733,7 +733,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 372;
+const APP_VERSION = 373;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -9844,6 +9844,16 @@ function wxDrvClose(){
   try{ localStorage.setItem('tkd_wxcard_off', todayStr()); }catch(e){}
   var el=document.getElementById('wx-drv-card'); if(el) el.remove();
 }
+/* ★★ 89-D(v373 · Owner 12-10 승인): 날씨 그림 7종(img/wx/*.webp · 128px 투명) — 꼴(kind) → 파일 한 벌 · 뜻 글자(word)는 alt ·
+   그림이 안 열리면 이모지로(종전) · 홈 `ico` 와 같은 표(묶음이 맞댄다) · 서버 `lib/weather-core.js ICON`(이모지)은 그대로 · 기억·기기 칸 0 */
+var WX_ICON_FILE = { sun:'sun', cloud:'cloud_sun', overcast:'cloud', rain:'rain', shower:'shower', snow:'snow', sleet:'sleet' };
+function wxIconHtml(d, px){
+  var f = d && WX_ICON_FILE[d.kind];
+  if(!f) return escapeMasterHtml(d && d.icon);
+  return '<img class="wx-ico" src="img/wx/'+f+'.webp" alt="'+escapeMasterHtml(d.word)+'" width="'+px+'" height="'+px+'" data-e="'+escapeMasterHtml(d.icon)+'"'
+    + ' style="display:inline-block;vertical-align:middle;width:'+px+'px;height:'+px+'px;object-fit:contain;"'
+    + ' onerror="this.replaceWith(document.createTextNode(this.getAttribute(\'data-e\')||\'\'))">';
+}
 /* 기사(도우미·둘러보기) 첫 화면 카드 자리 — 운행 전·좌표 있음·오늘 안 닫음일 때만 */
 function wxDrvCardHtml(){
   if(currentMode!=='driver' || !wxCoords() || wxDrvClosedToday() || !wxDrvBeforeRun()) return '';
@@ -9858,11 +9868,11 @@ function wxFill(){
     else {
       var t=D.days[0];
       a.innerHTML='<div onclick="_wx.open=!_wx.open;wxFill()" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;font-size:13px;color:#344054;">'
-        +'<span>📍 '+escapeMasterHtml(D.area||'')+'</span><b>오늘 '+escapeMasterHtml(t.icon)+' '+escapeMasterHtml(t.word)+' '+wxT(t.min)+' / '+wxT(t.max)+'</b>'
+        +'<span>📍 '+escapeMasterHtml(D.area||'')+'</span><b>오늘 '+wxIconHtml(t,18)+' '+escapeMasterHtml(t.word)+' '+wxT(t.min)+' / '+wxT(t.max)+'</b>'
         +(t.pop!=null?'<span style="color:#2E6BD6;">☔ '+fmtNum(t.pop)+'%</span>':'')
         +'<span style="margin-left:auto;color:var(--admin);font-weight:700;font-size:12px;">'+(_wx.open?(D.days.length+'일 접기 ▴'):(D.days.length+'일 날씨 ▾'))+'</span></div>'
         +(_wx.open?'<div style="display:grid;grid-template-columns:repeat('+D.days.length+',minmax(0,1fr));gap:4px;margin-top:8px;">'+D.days.map(function(d,i){
-            return '<div style="text-align:center;background:#F9FAFB;border-radius:8px;padding:5px 1px;font-size:11px;line-height:1.35;"><div>'+escapeMasterHtml(wxDayLabel(d.date,i))+'</div><div style="font-size:16px;">'+escapeMasterHtml(d.icon)+'</div><div style="font-weight:700;">'+wxT(d.min)+'/'+wxT(d.max)+'</div>'+(d.pop!=null?'<div style="color:#2E6BD6;">'+fmtNum(d.pop)+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
+            return '<div style="text-align:center;background:#F9FAFB;border-radius:8px;padding:5px 1px;font-size:11px;line-height:1.35;"><div>'+escapeMasterHtml(wxDayLabel(d.date,i))+'</div><div style="font-size:16px;line-height:24px;height:24px;">'+wxIconHtml(d,24)+'</div><div style="font-weight:700;">'+wxT(d.min)+'/'+wxT(d.max)+'</div>'+(d.pop!=null?'<div style="color:#2E6BD6;">'+fmtNum(d.pop)+'%</div>':'')+'</div>'; }).join('')+'</div>':'')
 
         +wxFxHtml(t.kind);                    /* ★ 86-C2: 비·눈이면 이 상자 안에만 */
       a.style.display='block';
@@ -9875,7 +9885,7 @@ function wxFill(){
       var t2=D.days[0];
       b.innerHTML='<button onclick="wxDrvClose()" aria-label="오늘은 닫기" style="position:absolute;top:6px;right:6px;z-index:2;width:30px;height:30px;border:none;background:transparent;color:#667085;font-size:16px;cursor:pointer;">✕</button>'
         +'<div style="font-size:12px;color:#475467;">📍 '+escapeMasterHtml(D.area||'')+' · 오늘 날씨</div>'
-        +'<div style="display:flex;align-items:center;gap:10px;margin-top:4px;"><span style="font-size:30px;line-height:1;">'+escapeMasterHtml(t2.icon)+'</span>'
+        +'<div style="display:flex;align-items:center;gap:10px;margin-top:4px;"><span style="font-size:30px;line-height:1;">'+wxIconHtml(t2,30)+'</span>'
         +'<div><div style="font-size:16px;font-weight:800;color:#101828;">'+escapeMasterHtml(t2.word)+' '+wxT(t2.min)+' / '+wxT(t2.max)+'</div>'
         +(t2.pop!=null?'<div style="font-size:12px;color:#2E6BD6;">☔ 비 올 확률 '+fmtNum(t2.pop)+'%</div>':'')+'</div></div>'
         +'<div style="margin-top:6px;font-size:13px;font-weight:700;color:#175CD3;">'+escapeMasterHtml(wxGreet(t2))+'</div>'

@@ -21,8 +21,17 @@ const ck = (label, got, want) => {
   if (ok) pass++; else fail++;
   console.log('  ' + (ok ? '✔' : '✘') + ' ' + String(label).padEnd(56) + String(got).slice(0, 60) + (ok ? '' : '   (기대 ' + want + ')'));
 };
-const HOME = COS_ROOT + '/home.html';
-const APP = COS_ROOT + '/index.html';
+/* ★ 89-D(v373): 이 묶음은 86-C·89-C 회차 약속(이모지 아이콘 · 봄 SVG 층)이다 — 89-D 가 날씨 아이콘을 그림으로,
+   봄 그림칸을 새 그림으로 바꿨으므로 **27308b4(v372) 판**에 못 박는다(그 판 home·index 를 떠서 띄운다).
+   COS_SRC_NEW_REF='' 를 주면 작업트리를 본다. 89-D 의 새 꼴은 run89d.js 가 잰다. */
+const fs86 = require('fs'), cp86 = require('child_process');
+const PIN86 = ('COS_SRC_NEW_REF' in process.env) ? process.env.COS_SRC_NEW_REF : '27308b4';
+const HOME = PIN86 ? (__dirname.replace(/\\/g, '/') + '/pin_run86c_home.html') : COS_ROOT + '/home.html';
+const APP = PIN86 ? (__dirname.replace(/\\/g, '/') + '/pin_run86c_index.html') : COS_ROOT + '/index.html';
+if (PIN86) {
+  fs86.writeFileSync(HOME, cp86.execSync('git -C ' + COS_ROOT + ' show ' + PIN86 + ':home.html', { maxBuffer: 1 << 28 }));
+  fs86.writeFileSync(APP, cp86.execSync('git -C ' + COS_ROOT + ' show ' + PIN86 + ':index.html', { maxBuffer: 1 << 28 }));
+}
 const ORG = 'biz_acme';
 
 function td(i) { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }

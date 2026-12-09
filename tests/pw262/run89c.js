@@ -13,7 +13,10 @@ let n = 0, bad = 0;
 const say = (ok, label, got) => { n++; if (!ok) bad++; console.log('  ' + (ok ? 'o' : 'X') + ' ' + String(label).padEnd(58) + (got == null ? '' : String(got).slice(0, 100))); };
 const TYPE = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript' };
 function serve() {
-  const srv = http.createServer((req, res) => { let q = String(req.url).split('?')[0]; if (q === '/') q = '/home.html'; const f = path.join(COS_ROOT, decodeURIComponent(q));
+  const srv = http.createServer((req, res) => { let q = String(req.url).split('?')[0]; if (q === '/') q = '/home.html';
+    /* ★ 89-D(v373): 계절 넷 SVG 층은 89-C 약속 — 봄이 새 그림(층 0)으로 바뀌었으므로 그 칸만 27308b4(v372) 홈으로 잰다 */
+    if (q === '/home_v372.html') { res.writeHead(200, { 'Content-Type': TYPE['.html'] }); return res.end(require('child_process').execSync('git -C ' + COS_ROOT + ' show 27308b4:home.html', { maxBuffer: 1 << 26 })); }
+    const f = path.join(COS_ROOT, decodeURIComponent(q));
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); });
   return new Promise((r) => srv.listen(0, '127.0.0.1', () => r({ srv, port: srv.address().port })));
 }
@@ -128,7 +131,7 @@ const OTHER = { academy: ['거래명세서 작성', '물류'], public: ['거래�
     const ctx = await b.newContext({ viewport: { width: 1400, height: 860 } });
     const p = await ctx.newPage();
     await p.route('**', (r) => (r.request().url().indexOf('http://127.0.0.1:') === 0 ? r.continue() : r.abort()));
-    await p.goto('http://127.0.0.1:' + S0.port + '/home.html', { waitUntil: 'domcontentloaded' });
+    await p.goto('http://127.0.0.1:' + S0.port + '/home_v372.html', { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__cosWx && window.__cosWx.preview);
     const ss = await p.evaluate(() => ['spring', 'summer', 'autumn', 'winter'].map((sn) => { window.__cosWx.preview(sn, ''); const l = document.querySelector('.wx-season-layer'); return sn + ':' + (l && l.getAttribute('data-season')) + ':' + (l ? l.childNodes.length : 0); }));
     say(ss.every((x) => { const a = x.split(':'); return a[0] === a[1] && Number(a[2]) > 5; }), '★ 계절 넷 — 나무·바닥 층(이모지 아님 · SVG 도형)', ss.join(' '));
