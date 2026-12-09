@@ -733,7 +733,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 371;
+const APP_VERSION = 372;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -1252,6 +1252,16 @@ function splitCarState(){
       var a = ensure(cid); if(a){ a.routeOrder = a.routeOrder||{}; a.routeOrder[String(k).slice(i+1)] = _ro[k]; }
     });
   }catch(e){}
+  /* ★ 90-J: 앞·끝 고정도 같은 꼴로 */
+  try{
+    var _rf = loadRouteFix();
+    Object.keys(_rf||{}).forEach(function(k){
+      var i = String(k).indexOf('|'); var v = _rf[k]; if(i < 1 || !v || typeof v!=='object' || Array.isArray(v)) return;
+      var cid = String(k).slice(0, i);
+      if(!(cars||[]).some(function(c){ return String(c.id)===cid; })) return;
+      var a = ensure(cid); if(a){ a.routeFix = a.routeFix||{}; a.routeFix[String(k).slice(i+1)] = v; }
+    });
+  }catch(e){}
   /* 출퇴근 — `carId_날짜` 는 그 차량 문서의 `att[날짜]` · `st…` 는 직원 몫으로 */
   try{
     var at = loadDriverAtt();
@@ -1269,7 +1279,7 @@ function splitCarState(){
 /* 차량 문서들 + 직원 근태를 **합쳐** 로컬 다섯 키에 넣는다 (관리자용).
    화면이 보는 모양은 지금과 **똑같다** — 그래서 관리자 화면 코드가 안 바뀐다. */
 function mergeCarState(byCar, staffAtt){
-  var ride={}, carlog={records:[],plans:{}}, dv={}, dp={}, att={}, dva={}, dpa={}, ro={};
+  var ride={}, carlog={records:[],plans:{}}, dv={}, dp={}, att={}, dva={}, dpa={}, ro={}, rf={};
   Object.keys(byCar||{}).forEach(function(cid){
     var s = byCar[cid] || {};
     Object.keys(s.ride||{}).forEach(function(id){ var r=(ride[id]=ride[id]||{}); r.on = s.ride[id].on; if(s.ride[id].offDay) r.offDay = s.ride[id].offDay; });
@@ -1282,9 +1292,10 @@ function mergeCarState(byCar, staffAtt){
     Object.keys(s.delivAt||{}).forEach(function(id){ dva[id]=s.delivAt[id]; });     /* ★ 77-D */
     Object.keys(s.dropAt||{}).forEach(function(id){ dpa[id]=s.dropAt[id]; });
     Object.keys(s.routeOrder||{}).forEach(function(k){ if(Array.isArray(s.routeOrder[k])) ro[String(cid)+'|'+k]=s.routeOrder[k]; });   /* ★ 90-I */
+    Object.keys(s.routeFix||{}).forEach(function(k){ var v=s.routeFix[k]; if(v && typeof v==='object' && !Array.isArray(v)) rf[String(cid)+'|'+k]=v; });   /* ★ 90-J */
   });
   Object.keys(staffAtt||{}).forEach(function(k){ att[k]=staffAtt[k]; });
-  return { rideState: ride, carlog: carlog, deliveryDone: dv, dropoffDone: dp, driverAtt: att, deliveryAt: dva, dropoffAt: dpa, routeOrder: ro };
+  return { rideState: ride, carlog: carlog, deliveryDone: dv, dropoffDone: dp, driverAtt: att, deliveryAt: dva, dropoffAt: dpa, routeOrder: ro, routeFix: rf };
 }
 /* 합친 출퇴근을 옛 모양(`{carId_날짜:…}`)으로 — 급여·근태 화면이 쓰던 그 모양 그대로.
    ★ 이것이 있어서 buildPayrollData·근태 네 화면이 **한 줄도 안 바뀐다**(v272 carPay 와 같은 방법). */
@@ -1391,6 +1402,7 @@ function carStatePatch(base, now, withAtt){
     delivAt:   _csMapDiff(base.delivAt,   now.delivAt),     /* ★ 77-D */
     dropAt:    _csMapDiff(base.dropAt,    now.dropAt),
     routeOrder: _csMapDiff(base.routeOrder, now.routeOrder),   /* ★ 90-I: 「코스|요일|구간」 한 칸이 한 레코드 */
+    routeFix:   _csMapDiff(base.routeFix,   now.routeFix),     /* ★ 90-J: 같은 칸 단위 */
     plans:     _csMapDiff((base.carlog||{}).plans, (now.carlog||{}).plans),
     recs:      _csRecDiff((base.carlog||{}).records, (now.carlog||{}).records)
   };
@@ -1400,7 +1412,7 @@ function carStatePatch(base, now, withAtt){
 function carStatePatchEmpty(p){
   if(!p) return true;
   var n = 0;
-  ['ride','rideOff','delivDone','dropDone','delivAt','dropAt','plans','routeOrder'].forEach(function(k){
+  ['ride','rideOff','delivDone','dropDone','delivAt','dropAt','plans','routeOrder','routeFix'].forEach(function(k){
     n += Object.keys((p[k]||{}).set||{}).length + ((p[k]||{}).del||[]).length;
   });
   n += ((p.recs||{}).put||[]).length + ((p.recs||{}).drop||[]).length;
@@ -1419,6 +1431,7 @@ function carStateApply(srv, p){
   if(p.dropAt)  out.dropAt  = _csMapApply(out.dropAt  || {}, p.dropAt);
   /* ★ 90-I: 바뀐 것이 있을 때만 칸을 만든다(옛 문서 꼴 그대로) */
   if(p.routeOrder && (Object.keys(p.routeOrder.set||{}).length || (p.routeOrder.del||[]).length)) out.routeOrder = _csMapApply(out.routeOrder || {}, p.routeOrder);
+  if(p.routeFix && (Object.keys(p.routeFix.set||{}).length || (p.routeFix.del||[]).length)) out.routeFix = _csMapApply(out.routeFix || {}, p.routeFix);   /* ★ 90-J */
   out.carlog.plans   = _csMapApply(out.carlog.plans, p.plans);
   out.carlog.records = _csRecApply(out.carlog.records, p.recs);
   if(p.att) out.att = _csAttApply(out.att, p.att);
@@ -2373,6 +2386,7 @@ function driverCarStateLocal(cid){
     Object.keys(dpa||{}).forEach(function(id){ if(_dropCarOf(id)===cid) mine.dropAt[id]=dpa[id]; });
   }catch(e){}
   try{ var _ro = loadRouteOrder(); Object.keys(_ro||{}).forEach(function(k){ if(String(k).indexOf(cid+'|')===0 && Array.isArray(_ro[k])){ mine.routeOrder = mine.routeOrder||{}; mine.routeOrder[String(k).slice(cid.length+1)] = _ro[k]; } }); }catch(e){}   /* ★ 90-I */
+  try{ var _rf = loadRouteFix(); Object.keys(_rf||{}).forEach(function(k){ var v=_rf[k]; if(String(k).indexOf(cid+'|')===0 && v && typeof v==='object' && !Array.isArray(v)){ mine.routeFix = mine.routeFix||{}; mine.routeFix[String(k).slice(cid.length+1)] = v; } }); }catch(e){}   /* ★ 90-J */
   return mine;
 }
 /* 서버에서 받은 값 R 에 **아직 안 올린 내 변경**(기준본 B → 지금 로컬 L)을 얹는다.
@@ -2479,6 +2493,7 @@ function _addsOnlyCs(srvCs, p){
     delivAt:   _addsOnlyMap(s.delivAt,   p.delivAt),
     dropAt:    _addsOnlyMap(s.dropAt,    p.dropAt),
     routeOrder: _addsOnlyMap(s.routeOrder, p.routeOrder || {set:{},del:[]}),
+    routeFix:   _addsOnlyMap(s.routeFix,   p.routeFix   || {set:{},del:[]}),
     plans:     _addsOnlyMap((s.carlog||{}).plans, p.plans),
     recs:      _addsOnlyRec((s.carlog||{}).records, p.recs)
   };
@@ -8010,7 +8025,7 @@ var HELP_QA=[
   {role:'admin', keys:['주소','검색','좌표','위치'], t:'주소 검색 요령',
    a:'1. 건물명 또는 도로명+번지까지 입력하세요 (예: 유원아파트 5동)\n2. 기관에서 가까운 곳이 먼저 나와요\n3. 카카오 지도에 없는 곳은 네이버 결과로 보조 검색돼요'},
   {role:'all', keys:['최적화','코스','경로','순서','순서정하기','경유지'], t:'코스 최적화',
-   a:'1. 운행 화면 → 「🔀 최적화」\n2. T맵 실시간 교통을 반영해 최적 순서로 정렬돼요\n3. <b>위치(좌표)가 없는 지점</b>은 카드에 <b>「⚠ 위치 확인 필요」</b>로 보여요 (v326) — 그분은 최적화·T맵 안내에서 <b>빠지고</b> 「위치가 없는 N명은 빼고 계산해요」라고 알려 드려요\n4. 그 지점은 «회원» 수정 → 주소 「📍 검색」으로 위치를 잡아 주세요. <b>기관 좌표로 대신 넣지 않아요</b> — 엉뚱한 곳으로 안내되면 더 위험하니까요\n5. 요일별 장소를 쓰는 분은 <b>그 요일 장소의 위치</b>를 봐요 (고른 요일 기준)\n6. <b>순서를 직접 정할 수도 있어요</b> (90-I) — 순서 목록 머리의 「✏ 순서 정하기」 → 줄마다 ▲▼ 로 옮기고 「저장」 · 관리자·기사·동승 도우미 모두 같은 단추예요\n7. 저장하면 「📌 직접 정한 순서」가 붙고 카드·T맵 길안내도 그 순서를 따라요 · 차량·코스·요일·픽업/하차마다 따로 저장되고 <b>지울 때까지 그대로</b>예요 (날이 바뀌어도)\n8. 정한 순서가 있으면 아래 단추가 「🔀 도착 예정 셈」으로 바뀌어요 — 순서는 그대로 두고 T맵으로 도착 예정만 셈해요\n9. 그날 빠진 곳은 건너뛰고, 새로 생긴 곳은 끝에 붙어요 · 다시 자동으로 하려면 「↺ 자동 순서로」'},
+   a:'1. 운행 화면 → 「🔀 최적화」\n2. T맵 실시간 교통을 반영해 최적 순서로 정렬돼요\n3. <b>위치(좌표)가 없는 지점</b>은 카드에 <b>「⚠ 위치 확인 필요」</b>로 보여요 (v326) — 그분은 최적화·T맵 안내에서 <b>빠지고</b> 「위치가 없는 N명은 빼고 계산해요」라고 알려 드려요\n4. 그 지점은 «회원» 수정 → 주소 「📍 검색」으로 위치를 잡아 주세요. <b>기관 좌표로 대신 넣지 않아요</b> — 엉뚱한 곳으로 안내되면 더 위험하니까요\n5. 요일별 장소를 쓰는 분은 <b>그 요일 장소의 위치</b>를 봐요 (고른 요일 기준)\n6. <b>순서를 직접 정할 수도 있어요</b> (90-I) — 순서 목록 머리의 「✏ 순서 정하기」 → 줄마다 ▲▼ 로 옮기고 「저장」 · 관리자·기사·동승 도우미 모두 같은 단추예요\n7. 저장하면 「📌 직접 정한 순서」가 붙고 카드·T맵 길안내도 그 순서를 따라요 · 차량·코스·요일·픽업/하차마다 따로 저장되고 <b>지울 때까지 그대로</b>예요 (날이 바뀌어도)\n8. 정한 순서가 있으면 아래 단추가 「🔀 도착 예정 셈」으로 바뀌어요 — 순서는 그대로 두고 T맵으로 도착 예정만 셈해요\n9. 그날 빠진 곳은 건너뛰고, 새로 생긴 곳은 끝에 붙어요 · 다시 자동으로 하려면 「↺ 자동 순서로」\n10. <b>맨 앞·맨 끝만 고정할 수도 있어요</b> (90-J) — 「✏ 순서 정하기」 위 고르기에서 「앞·끝만 고정」 → 줄마다 [맨 앞] [맨 끝] 을 눌러 고르고 「저장」 · 「🔀 최적화」가 맨 앞 → (나머지 자동) → 맨 끝 순서로 정해요\n11. 고정과 직접 순서는 함께 쓰지 않아요 — 하나를 저장하면 다른 하나는 지워져요 · 그날 고정한 곳이 빠졌거나 끝났으면 그 고정만 건너뛰어요\n12. 정한 순서·고정이 있으면 보호자 위치 화면의 번호도 그 차례를 따라요'},
   {role:'all', keys:['티맵','tmap','5곳','출발','내비'], t:'T맵 5곳씩 이어가기',
    a:'1. 「T맵 출발 →」을 누르면 남은 순서의 앞 5곳만 안내돼요 (티맵 앱 제한)\n2. 도착할 때마다 완료 체크\n3. 다시 「T맵 출발」을 누르면 다음 5곳이 이어져요\n💡 경유지에 못 갔으면 "아리아, 경유지 취소"라고 말하면 다음 지점으로 넘어가요'},
   {role:'all', keys:['공유','위치공유','카톡공유','출발알림','픽업출발','귀가출발','납품출발','배송출발'], t:'출발 알림 보내기 (옛 「📍 공유」)',
@@ -9303,7 +9318,7 @@ function loadDropoffAt(){ try{ return JSON.parse(localStorage.getItem(dropoffAtK
 function deliveryAtKey(){ try{ return 'tkd_delivery_at_'+getFbOrgId(); }catch(e){ return 'tkd_delivery_at_org'; } }
 function loadDeliveryAt(){ try{ return JSON.parse(localStorage.getItem(deliveryAtKey())||'{}'); }catch(e){ return {}; } }
 function csAtSetLocal(mg){ try{ localStorage.setItem(deliveryAtKey(), JSON.stringify((mg&&mg.deliveryAt)||{})); localStorage.setItem(dropoffAtKey(), JSON.stringify((mg&&mg.dropoffAt)||{})); }catch(e){}
-  saveRouteOrderLocal((mg&&mg.routeOrder)||{}); }   /* ★ 90-I: 직접 정한 순서도 같은 네 자리(동기화·리스너 둘·차량 바뀜)에서 */
+  saveRouteOrderLocal((mg&&mg.routeOrder)||{}); saveRouteFixLocal((mg&&mg.routeFix)||{}); }   /* ★ 90-I: 직접 정한 순서도 같은 네 자리(동기화·리스너 둘·차량 바뀜)에서 · ★ 90-J 앞·끝 고정도 */
 /* ══ ★★ 90-I(v371 · 사장님 12-09 11:54 「경유지를 고정하거나 순서를 정할 수 있으면」) — 경유지 순서 직접 정하기 ══
    사장님 답: ① 관리자·기사(도우미) 모두 ② ▲▼ 로 전부 손으로 줄 세움 → 그 순서대로 T맵 도착 예정만 다시 셈 ③ 지울 때까지 유지.
    · 저장 자리 = 차량 기록 문서 **`carState/{차량}.routeOrder["코스|요일|구간"] = [id 차례]`** — 기사·도우미가 이미 쓰는
@@ -9323,7 +9338,8 @@ function routeOrderSlot(){ return String(currentCarId||'') + '|' + routeLegKey()
 function routeOrderNow(){ var o = loadRouteOrder()[routeOrderSlot()]; return (Array.isArray(o) && o.length) ? o.map(String) : null; }
 /* 정한 차례로 줄 세우기 — 모르는(새) 곳은 원래 차례 그대로 끝에 · 정한 순서가 없으면 그대로 돌려준다 */
 function routeOrderSort(list){
-  var o = routeOrderNow(); if(!o) return list;
+  var o = routeOrderNow();
+  if(!o){ var _f = routeFixNow(); return _f ? routeFixApply(list, _f) : list; }   /* ★ 90-J: 앞·끝 고정 */
   var pos = {}; o.forEach(function(id, i){ if(!(id in pos)) pos[id] = i; });
   var known = list.filter(function(s){ return String(s.id) in pos; })
                   .sort(function(a, b){ return pos[String(a.id)] - pos[String(b.id)]; });
@@ -9336,7 +9352,20 @@ function routeOrderFreshN(list){
 }
 /* 편집 상태 — 화면에만(저장 전) · 차량·요일·코스·구간이 바뀌면 버린다 */
 var _roEdit = null, _roEditSlot = '';
-function routeEditStart(){ _roEdit = getActiveStudents().map(function(s){ return String(s.id); }); _roEditSlot = routeOrderSlot(); renderDrive(); }
+var _roMode = 'order', _roFix = { first:'', last:'' };   /* ★ 90-J: 편집 고르기 — 「직접 순서」 / 「앞·끝만 고정」(화면 상태만) */
+function routeEditStart(){
+  _roEdit = getActiveStudents().map(function(s){ return String(s.id); }); _roEditSlot = routeOrderSlot();
+  var f = routeFixNow(); _roMode = f ? 'fix' : 'order'; _roFix = f ? { first: f.first, last: f.last } : { first:'', last:'' };
+  renderDrive();
+}
+function routeEditMode(m){ if(!_roEdit) return; _roMode = (m==='fix') ? 'fix' : 'order'; renderDrive(); }
+function routeFixPick(which, id){
+  if(!_roEdit) return; id = String(id);
+  var other = which==='first' ? 'last' : 'first';
+  _roFix[which] = (_roFix[which]===id) ? '' : id;          /* 다시 누르면 풀림 */
+  if(_roFix[which] && _roFix[other]===id) _roFix[other] = '';  /* 한 곳이 앞·끝 둘 다일 수는 없다 */
+  renderDrive();
+}
 function routeEditMove(i, d){
   if(!_roEdit) return; var j = i + d; if(j < 0 || j >= _roEdit.length) return;
   var t = _roEdit[i]; _roEdit[i] = _roEdit[j]; _roEdit[j] = t; renderDrive();
@@ -9344,7 +9373,9 @@ function routeEditMove(i, d){
 function routeEditCancel(){ _roEdit = null; renderDrive(); }
 function routeEditSave(){
   if(!_roEdit) return;
+  if(_roMode === 'fix') return routeFixSave();
   var slot = routeOrderSlot(), all = loadRouteOrder();
+  var _rfAll = loadRouteFix(); if(_rfAll[slot]){ delete _rfAll[slot]; saveRouteFixLocal(_rfAll); }   /* ★ 90-J: 전체 순서를 저장하면 고정은 뜻이 없다 */
   var prev = Array.isArray(all[slot]) ? all[slot].map(String) : [];
   var act = {}; _roEdit.forEach(function(id){ act[id] = 1; });
   var full = prev.slice(); _roEdit.forEach(function(id){ if(full.indexOf(id) < 0) full.push(id); });
@@ -9355,14 +9386,133 @@ function routeEditSave(){
   try{ saveCarState(); }catch(e){}
   showToast('📌 이 순서로 저장했어요 — 「🔀 도착 예정 셈」을 누르면 이 순서대로 도착 예정을 셈해요');
   renderDrive();
+  try{ liveEta(); }catch(e){}
+}
+function routeFixSave(){
+  var slot = routeOrderSlot(), all = loadRouteFix();
+  if(_roFix.first || _roFix.last) all[slot] = { first: _roFix.first || '', last: _roFix.last || '' }; else delete all[slot];
+  saveRouteFixLocal(all);
+  var ro = loadRouteOrder(); if(ro[slot]){ delete ro[slot]; saveRouteOrderLocal(ro); }   /* 고정을 저장하면 전체 순서는 지운다 */
+  _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
+  try{ saveCarState(); }catch(e){}
+  showToast((_roFix.first || _roFix.last) ? '📌 맨 앞·맨 끝을 고정했어요 — 「🔀 최적화」를 누르면 나머지를 자동으로 정해요' : '고정을 풀었어요');
+  renderDrive();
+  try{ liveEta(); }catch(e){}
 }
 function routeOrderClearAsk(){
   showConfirmModal(function(){
     var all = loadRouteOrder(); delete all[routeOrderSlot()]; saveRouteOrderLocal(all);
+    var rf = loadRouteFix(); delete rf[routeOrderSlot()]; saveRouteFixLocal(rf);   /* ★ 90-J: 고정도 */
     _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
     try{ saveCarState(); }catch(e){}
-    showToast('↺ 자동 순서로 돌렸어요'); renderDrive();
-  }, '직접 정한 순서를 지우고 자동 순서로 돌릴까요?', '자동 순서로');
+    showToast('↺ 자동 순서로 돌렸어요'); renderDrive(); try{ liveEta(); }catch(e){}
+  }, '직접 정한 순서·고정을 지우고 자동 순서로 돌릴까요?', '자동 순서로');
+}
+/* ══ ★★ 90-J(v372 · 사장님 12-09 17:35 「가로 하고요」) — 맨 앞·맨 끝 고정 + 나머지 자동 ══
+   · 그 칸(차량·코스·요일·구간)마다 「맨 앞 고정」 한 곳 · 「맨 끝 고정」 한 곳(둘 다·하나만·없음) · 지울 때까지 유지.
+   · 저장 = 같은 차량 문서 **`carState/{차량}.routeFix["코스|요일|구간"] = {first, last}`**(90-I routeOrder 와 같은 자리 · 규칙 0줄) ·
+     폰 칸 `tkd_route_fix_<업체>` = { "차량|코스|요일|구간": {first, last} }(업체 자료 · 로그아웃은 새로 받기가 거둔다).
+   · **전체 순서(routeOrder)와 함께 쓰지 않는다** — 하나를 저장하면 같은 칸의 다른 하나를 지운다.
+   · 「🔀 최적화」: 맨 앞 → (T맵이 정한 가운데) → 맨 끝 · 그날 빠졌거나 끝난 고정 곳은 그 고정만 건너뛴다. */
+function routeFixKey(){ try{ return 'tkd_route_fix_'+getFbOrgId(); }catch(e){ return 'tkd_route_fix_org'; } }
+function loadRouteFix(){ try{ var o=JSON.parse(localStorage.getItem(routeFixKey())||'{}'); return (o && typeof o==='object' && !Array.isArray(o)) ? o : {}; }catch(e){ return {}; } }
+function saveRouteFixLocal(o){ try{ localStorage.setItem(routeFixKey(), JSON.stringify(o||{})); }catch(e){} }
+function routeFixNow(){
+  var o = loadRouteFix()[routeOrderSlot()];
+  if(!o || typeof o!=='object') return null;
+  var f = { first: o.first!=null && o.first!=='' ? String(o.first) : '', last: o.last!=null && o.last!=='' ? String(o.last) : '' };
+  return (f.first || f.last) ? f : null;
+}
+/* 고정 곳을 앞·끝으로 — 나머지 차례는 그대로(없는 고정은 건너뜀) */
+function routeFixApply(list, f){
+  var a = null, z = null, mid = [];
+  list.forEach(function(s){
+    var id = String(s.id);
+    if(f.first && id===f.first && !a) a = s;
+    else if(f.last && id===f.last && !z) z = s;
+    else mid.push(s);
+  });
+  return (a ? [a] : []).concat(mid, z ? [z] : []);
+}
+/* 카드 차례 — 고정·직접 순서가 있는 칸에서 「🔀」 결과(optimizedOrder)가 있으면 그 차례 · 아니면 routeOrderSort(90-I 그대로) ·
+   고정·순서가 없는 칸의 종전 「🔀 최적화」 카드 차례는 **안 바꾼다**(지시 밖) */
+function routeCardSort(list){
+  if(optimizedOrder && (routeFixNow() || routeOrderNow())){
+    var pos = {}; optimizedOrder.forEach(function(s, i){ pos[String(s.id)] = i; });
+    var a = list.filter(function(s){ return String(s.id) in pos; }).sort(function(x, y){ return pos[String(x.id)] - pos[String(y.id)]; });
+    return a.concat(list.filter(function(s){ return !(String(s.id) in pos); }));
+  }
+  return routeOrderSort(list);
+}
+function routeFixName(id){ var m = _mById(id); return m ? m.name : ''; }
+/* 위치 화면(보호자) 번호용 순서 id — 직접 정한 순서·고정·최적화가 있을 때만(없으면 빈 목록 = 서버 종전 차례).
+   끝난 곳도 **제 자리**에 둔다(그래야 번호가 운행 중에 밀리지 않는다). */
+function liveOrderIds(){
+  try{
+    if(optimizedOrder) return optimizedOrder.map(function(s){ return String(s.id); });
+    if(!routeOrderNow() && !routeFixNow()) return [];
+    var lg = isLogiBiz();
+    var all = members.filter(function(m){ return m.days.includes(currentDay) && (lg || dayCourseOf(m,currentDay)===currentCourseId) && legCarOf(m)===currentCarId; }).map(legView);
+    return routeOrderSort(all).map(function(s){ return String(s.id); });
+  }catch(e){ return []; }
+}
+/* 「🔀 최적화」 — 고정이 있을 때. 하나도 안 걸리면(그날 빠짐·끝남) 거짓 → 종전 최적화 그대로.
+   T맵 호출: 맨 끝만 = 1(optimize · 가운데 1곳 이하면 sequential 1) · 맨 앞 있음 = 2(optimize + 업체 출발 기준 sequential) · 가운데 1곳 이하 = sequential 1. */
+async function routeFixOptimize(all, active, f){
+  var a = f.first ? (active.find(function(s){ return String(s.id)===f.first; }) || null) : null;
+  var z = f.last ? (active.find(function(s){ return String(s.id)===f.last && s!==a; }) || null) : null;
+  if(!a && !z) return false;
+  var mids = active.filter(function(s){ return s!==a && s!==z; });
+  var base = { lat: orgSettings.destLat, lon: orgSettings.destLon };
+  var endPt = z;
+  if(!endPt && mids.length){
+    var far = mids[0], farD = -1;
+    mids.forEach(function(s){ var d = dist(base, s); if(d > farD){ farD = d; far = s; } });
+    endPt = far; mids = mids.filter(function(s){ return s!==far; });
+  }
+  var noGeo = all.filter(function(s){ return active.indexOf(s) < 0; });
+  var btn = document.getElementById('optimize-btn'); if(btn){ btn.textContent='⏳ 최적화 중...'; btn.classList.add('loading'); }
+  var midOrder = mids.slice(), optData = null, stage = 'opt';
+  var post = async function(body){
+    var r = await fetch('https://cosroad.vercel.app/api/rc-quick', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    var d = await r.json();
+    if(!d || !d.ok) throw new Error((d && d.message) || 'T맵 응답 없음');
+    return d;
+  };
+  try{
+    if(mids.length >= 2){
+      var st = a || { lon: orgSettings.destLon, lat: orgSettings.destLat, name: orgSettings.destName+'(출발)' };
+      optData = await post({ action:'optimize', sx: st.lon, sy: st.lat, sname: a ? a.name : st.name,
+        ex: endPt.lon, ey: endPt.lat, ename: endPt.name,
+        vias: mids.map(function(s){ return { name:s.name, lat:s.lat, lon:s.lon }; }) });
+      var ord = optData.order || [];
+      midOrder = ord.length ? ord.map(function(i){ return mids[i]; }) : mids;
+    }
+    var seq = (a ? [a] : []).concat(midOrder, endPt ? [endPt] : []);
+    optimizedOrder = seq.concat(noGeo);
+    stage = 'eta';
+    if(optData && !a){
+      etaPlanFromOptimize(optData, mids, endPt);            /* 업체에서 출발한 최적화라 그 시각이 곧 전 구간 */
+    } else {
+      var last = seq[seq.length-1], vias = seq.slice(0, -1);
+      var sd = await post({ action:'sequential', sx: orgSettings.destLon, sy: orgSettings.destLat, sname: orgSettings.destName+'(출발)',
+        ex: last.lon, ey: last.lat, ename: last.name, vias: vias.map(function(s){ return { name:s.name, lat:s.lat, lon:s.lon }; }) });
+      etaPlanFromOptimize(sd, vias, last);
+    }
+    etaRecalc();
+    renderDrive();
+    showStatus('✅ 맨 앞·맨 끝은 그대로 · 나머지는 T맵으로 최적화했어요','success');
+  }catch(e){
+    console.error('고정 최적화 실패('+stage+'):', e && e.message);
+    if(stage === 'opt') optimizedOrder = (a ? [a] : []).concat(nearestNeighbor(mids), endPt ? [endPt] : [], noGeo);
+    _etaPlan = null; etaMap = {}; renderDrive();
+    showStatus(stage === 'opt' ? '⚠️ T맵 연결 실패 — 맨 앞·맨 끝은 그대로, 나머지는 직선거리로 임시 정렬했어요'
+                               : '⚠️ 도착 예정을 셈하지 못했어요 — 순서는 그대로예요','warn');
+  }
+  if(btn) btn.classList.remove('loading');
+  optBtnLabel();
+  try{ liveEta(); }catch(e){}
+  return true;
 }
 /* 아래 줄 「🔀」 단추 글 — 정한 순서가 있으면 순서를 안 바꾸고 도착 예정만 센다 */
 function optBtnLabel(){
@@ -9371,8 +9521,11 @@ function optBtnLabel(){
 }
 /* 운행 순서 머리줄·편집 줄 — renderDrive 한 벌(관리자·기사·도우미) */
 function routeHeadExtraHtml(activeSt){
-  var has = !!routeOrderNow(), h = '';
-  if(has) h += '<span style="font-size:11px;font-weight:800;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:1px 6px;margin-left:6px;">📌 직접 정한 순서</span>';
+  var hasO = !!routeOrderNow(), fx = hasO ? null : routeFixNow(), has = hasO || !!fx, h = '';
+  var pin = function(t){ return '<span style="font-size:11px;font-weight:800;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:1px 6px;margin-left:6px;">' + t + '</span>'; };
+  if(hasO) h += pin('📌 직접 정한 순서');
+  /* ★ 90-J: 「📌 맨 앞: ○○ · 맨 끝: ○○ — 나머지는 자동」 */
+  if(fx) h += pin('📌 ' + [fx.first ? '맨 앞: ' + escapeMasterHtml(routeFixName(fx.first)) : '', fx.last ? '맨 끝: ' + escapeMasterHtml(routeFixName(fx.last)) : ''].filter(Boolean).join(' · ') + ' — 나머지는 자동');
   if(!_roEdit && activeSt.length >= 2)
     h += '<button onclick="routeEditStart()" style="margin-left:6px;padding:3px 8px;border:1px solid #D0D5DD;background:#fff;border-radius:8px;font-size:11px;font-weight:700;color:#344054;cursor:pointer;">✏ 순서 정하기</button>';
   if(has && !_roEdit)
@@ -9383,6 +9536,18 @@ function routeEditRowsHtml(activeSt){
   var byId = {}; activeSt.forEach(function(s){ byId[String(s.id)] = s; });
   var ids = _roEdit.filter(function(id){ return byId[id]; });
   var n = ids.length, h = '';
+  /* ★ 90-J: 고르기 둘 — 「직접 순서」(▲▼) / 「앞·끝만 고정」([맨 앞][맨 끝]) */
+  var tb = function(m, t){ var on = (_roMode===m); return '<button onclick="routeEditMode(\'' + m + '\')" style="flex:1;padding:8px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ' + (on ? 'var(--primary)' : '#D0D5DD') + ';background:' + (on ? 'var(--primary)' : '#fff') + ';color:' + (on ? '#fff' : '#344054') + ';">' + t + '</button>'; };
+  h += '<div style="display:flex;gap:6px;margin:4px 0 8px;">' + tb('order', '직접 순서') + tb('fix', '앞·끝만 고정') + '</div>';
+  if(_roMode === 'fix'){
+    h += '<div style="font-size:11px;color:#667085;margin-bottom:6px;">맨 앞·맨 끝으로 둘 곳만 고르세요 — 나머지는 「🔀 최적화」가 정해요 (다시 누르면 풀려요)</div>';
+    ids.forEach(function(id, i){
+      var s = byId[id];
+      var fb = function(which, t){ var on = (_roFix[which]===id); return '<button aria-label="' + t + ' 고정" onclick="routeFixPick(\'' + which + '\',' + jsArg(id).split('"').join('&quot;') + ')" style="padding:5px 8px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ' + (on ? '#B54708' : '#D0D5DD') + ';background:' + (on ? '#FFFAEB' : '#fff') + ';color:' + (on ? '#B54708' : '#344054') + ';margin-left:4px;">' + (on ? '✓ ' : '') + t + '</button>'; };
+      h += '<div class="route-stop"><div class="stop-dot"></div><div class="stop-name">' + escapeMasterHtml(s.name) + '</div>' + fb('first', '맨 앞') + fb('last', '맨 끝') + '</div>';
+    });
+  } else
+
   ids.forEach(function(id, i){
     var s = byId[id];
     var bs = function(on){ return 'width:34px;height:30px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;font-size:13px;cursor:pointer;' + (on ? '' : 'opacity:.3;'); };
@@ -9946,7 +10111,7 @@ function renderDrive(){
   tabHtml += '</div></div>';
   document.getElementById('drive-tabs').innerHTML = tabHtml;
 
-  const clsSt=routeOrderSort(todayM.filter(m=>(_logiDrive||dayCourseOf(m,currentDay)===currentCourseId)&&legCarOf(m)===currentCarId).map(legView));   /* v273 · v326 그날 코스·장소 · ★ 90-I 정한 순서(없으면 그대로) */
+  const clsSt=routeCardSort(todayM.filter(m=>(_logiDrive||dayCourseOf(m,currentDay)===currentCourseId)&&legCarOf(m)===currentCarId).map(legView));   /* v273 · v326 그날 코스·장소 · ★ 90-I 정한 순서(없으면 그대로) */
   const activeSt=getActiveStudents();
   const course=courses.find(c=>c.id===currentCourseId)||courses[0];
   const car=cars.find(c=>c.id===currentCarId)||cars[0];
@@ -10217,6 +10382,7 @@ async function optimizeRoute(){
   if(_noGeoN>0) showToast('⚠ 위치가 없는 '+fmtNum(_noGeoN)+TUnit()+'은 빼고 계산해요 — '+T('회원')+' 수정에서 「📍 검색」으로 잡아 주세요');
   if(active.length<2){alert(조사(T('회원'),'이','가')+' 2'+TUnit()+' 이상이어야 최적화할 수 있어요.');return;}
   if(routeOrderNow()) return routeSeqEta(_all, active);   /* ★ 90-I: 직접 정한 순서 — 순서는 그대로 · 도착 예정만 */
+  { var _fx = routeFixNow(); if(_fx && await routeFixOptimize(_all, active, _fx)) return; }   /* ★ 90-J: 맨 앞·맨 끝 고정 + 나머지 자동 */
   const btn=document.getElementById('optimize-btn');btn.textContent='⏳ 최적화 중...';btn.classList.add('loading');
   try{
     /* 【원칙】 출발 = 기관(등록 주소) · 도착 = 가장 먼 방문지 · 나머지는 경유
@@ -10606,7 +10772,7 @@ async function liveStart(leg){
   if(_live && _live.leg===leg) return true;
   if(_live) stopLive('leg');
   var org = getFbOrgId(), carId = driverLockedCarId();
-  var body = { action:'start', leg: leg, eta: etaMap||{}, native: (typeof liveNative==='function' && liveNative()) };   /* ★ 77-H: 안드로이드 앱(Fused)인지 — 서버는 안드로이드 UA 일 때만 믿는다(확인자료 취득경로) */
+  var body = { action:'start', leg: leg, eta: etaMap||{}, order: liveOrderIds(), native: (typeof liveNative==='function' && liveNative()) };   /* ★ 77-H: 안드로이드 앱(Fused)인지 — 서버는 안드로이드 UA 일 때만 믿는다(확인자료 취득경로) */
   var r = await liveApi(body, true);
   /* ★ 77-G3: ⚙ 에서 동의를 거둔 사람은 **다시 묻지 않는다** — 위치만 안 올린다(출발 알림은 위치 없는 판 · 다시 켜기는 ⚙ 다시 동의) */
   if(r.body && r.body.why==='revoked') return false;
@@ -10656,7 +10822,7 @@ function livePos(pos){
 }
 function liveEta(){
   var L = _live; if(!L) return;
-  liveApi({ action:'eta', org: L.org, carId: L.carId, key: L.key, eta: etaMap||{} }, false);
+  liveApi({ action:'eta', org: L.org, carId: L.carId, key: L.key, eta: etaMap||{}, order: liveOrderIds() }, false);   /* ★ 90-J: 위치 화면 번호 차례 */
 }
 /* 끝 — **한 벌**. 여러 번 불려도 된다(멱등) · 서버 stop 도 멱등 */
 function stopLive(why){

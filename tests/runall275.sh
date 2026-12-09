@@ -156,5 +156,6 @@ run g90g.mjs      node g90g.mjs
 run pin90h.js      node pin90h.js
 run pin90h2.js     node pin90h2.js
 run route90i.mjs   node route90i.mjs
+run route90j.mjs   node route90j.mjs
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 140 · 140 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 141 · 141 · 0)"

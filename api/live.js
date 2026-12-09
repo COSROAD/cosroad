@@ -150,6 +150,8 @@ async function doStart(A, req, res, b, now) {
     source: LV.sourceOf(req.headers && req.headers['user-agent'], b.native === true),   /* ★ 77-H: 취득경로(확인자료) */
     lat: null, lon: null, acc: null, at: 0, eta: LV.cleanEta(b.eta), ended: false
   };
+  /* ★ 90-J: 순서 id 목록 — 있을 때만 칸을 만든다(없으면 문서 꼴 종전 그대로) */
+  const ord = LV.cleanOrder(b.order); if (ord.length) run.order = ord;
   await A.db.collection(LV.COL_CAR).doc(LV.carDocId(org, carId)).set(run);
   return send(res, 200, { ok: true, runId: run.runId, key: key, expiresAt: run.expiresAt, every: LV.PUSH_EVERY });
 }
@@ -257,11 +259,14 @@ async function doConsent(A, req, res, b, now) {
 async function doEta(A, res, b, now) {
   if (!idOk(b.org) || !idOk(b.carId) || !LV.isKey(b.key)) return no(res, 400, 'bad', '요청이 올바르지 않아요.');
   const eta = LV.cleanEta(b.eta);
+  const ord = LV.cleanOrder(b.order);   /* ★ 90-J: 보내 왔으면(빈 목록 포함 · 배열일 때만) 그 값으로 · 안 보냈으면 그대로 */
   const ref = runRef(A, b);
   const out = await A.db.runTransaction(async (tx) => {
     const r = checkRun(await tx.get(ref), b.key, now);
     if (!r.c) return r;
-    tx.set(ref, Object.assign({}, r.c, { eta: eta }));
+    const upd = { eta: eta };
+    if (Array.isArray(b.order)) upd.order = ord;
+    tx.set(ref, Object.assign({}, r.c, upd));
     return { ok: true };
   });
   if (!out.ok) return no(res, out.code, out.why, out.message);

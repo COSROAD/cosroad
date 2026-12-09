@@ -134,7 +134,11 @@ function seed(org) {
 }
 
 
-const APP = LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
+/* ★ 90-J(v372): 이 묶음은 그 회차 약속이라 앱 글을 **그 커밋**(v364)에서 읽는다 — 90-J 가 liveStart·liveEta 에 순서 칸(order)을 더해
+   작업트리로 재면 거짓으로 깨진다(CLAUDE.md 검사 묶음 규칙 · srcAt(thisRef(N))). 커밋 전에는 작업트리. */
+const _TRP = await import(pathToFileURL(COS_ROOT + '/tests/thisref.js').href).then((m) => m.default || m);
+const _RP = _TRP.thisRef(364);
+const APP = _RP ? LF(_TRP.srcAt(_RP)) : LF(fs.readFileSync(COS_ROOT + '/index.html', 'utf8'));
 const CORE = LF(fs.readFileSync(COS_ROOT + '/lib/live-core.js', 'utf8'));
 const LIVESRC = LF(fs.readFileSync(COS_ROOT + '/api/live.js', 'utf8'));
 const VIEW = LF(fs.readFileSync(COS_ROOT + '/share/view.js', 'utf8'));
