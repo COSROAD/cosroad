@@ -111,7 +111,8 @@
       자리 = `driverPins`·`staffPins` 문서 한 칸(규칙 그대로 = 앱 거부) · **로그인은 해시 그대로**(driver-auth 0줄) · 새 env 0.
       · `viewPin`(소유자·마스터만 — `canManage` 안 씀 · `_test` 출입 계정도 403 · 읽기라 기간 안 봄) → 풀린 값이 **지금 해시와 맞을 때만** 4자리 · 아니면 `why:'old'` ·
         기록 `[pin-view] org kind(driver|helper|staff) by(owner|master)`(PIN 0) · `Cache-Control: no-store`.
-      · 지우기(문서째)·**기기 풀기(`pinSeal` 칸만)** 때 암호문도 지움(지시 7) · `driverInfo.canView` · 옮기기 둘도 암호문 둠.
+      · 지우기(문서째) 때 암호문도 지움 · ★ **90-H2(v370): 기기 풀기는 암호문을 안 건드린다**(풀어도 보기 그대로 · 90-H 지시 7 을 사장님 12-09 12:04 되돌림) · `driverInfo.canView` · 옮기기 둘도 암호문 둠.
+      · ★ 90-H2: **아이디가 `_test` 로 끝나는 시험 업체에 한해** 테스트 출입 계정도 본다(`isTestAccessFor` · by=test) · 정식 업체 출입 계정은 403 그대로 · 묶음 `pin90h2.js`(`pin90h` 는 60bd162 에 고정).
       · 화면 「👁 PIN 보기」(기사 카드 · 직원 수정 창) → 4자리 **10초** 뒤 가림 · 복사 단추 0 · 옛 PIN 은 「예전에 정한 PIN 이라 보이지 않아요…」.
       · «회원» 출석 PIN·출석기기 코드는 대상 아님 · 묶음 `pin90h.js` · `pw262/run90h.js`.
   - `driver-auth.js` 기사 로그인·출퇴근 (firebase-admin, v255) — `login` / `checkin` / `checkout` / `pinCheckin`
@@ -1291,7 +1292,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **138** · 에뮬레이터 **34** · 크롬 **94**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **139** · 에뮬레이터 **34** · 크롬 **94**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

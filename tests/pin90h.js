@@ -13,6 +13,8 @@ const COS_ROOT = require('path').resolve(__dirname, '..').replace(/\\/g, '/');
 const cp = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+/* ★ 90-H2(v370)가 기기 풀기·시험 업체 출입 계정을 바꿨다 — 이 묶음은 **90-H 회차 약속**이라 서버를 그 커밋(60bd162)에 고정한다 */
+process.env.COS_API_NEW_REF = process.env.COS_API_NEW_REF || '60bd162';
 const E = require('./drvenv.js');
 const { SRC, makeState, call } = E;
 const { thisRef } = require('./thisref.js');

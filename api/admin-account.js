@@ -370,32 +370,22 @@ export default async function handler(req, res) {
       return fail(res, 500, '번호를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     }
 
-    /* ★ 90-H: 그 문서에서 **암호문 칸만** 뺀다(해시·나머지는 그대로 · 없으면 아무것도 안 한다) */
-    const pinSealDrop = async (col, docId) => {
-      try {
-        const ref = A.db.collection(col).doc(docId);
-        const s0 = await ref.get();
-        if (!s0.exists) return;
-        const v = Object.assign({}, s0.data() || {});
-        if (!('pinSeal' in v)) return;
-        delete v.pinSeal;
-        await ref.set(v);
-      } catch (e) {}
-    };
-
-    /* ── 90-H: PIN 보기 — **그 업체 소유자·마스터만** ──────────────────────────────
+    /* ── 90-H: PIN 보기 — **그 업체 소유자·마스터** (+ 90-H2: 시험 업체의 테스트 출입 계정) ─────────
        · `canManage` 를 쓰지 않는다 — 그것은 `_test` 출입 허용 계정도 통과시킨다(지시: 소유자·마스터).
+       · ★ 90-H2(사장님 12-09 12:04 「권고대로」): 아이디가 `_test` 로 **끝나는** 시험 업체에 한해 테스트 출입 계정도 본다(by=test) —
+         판정은 `isTestAccessFor`(업체 아이디 `/_test$/` = `lib/live-core.js isLiveTestOrg` 와 같은 글자 · 출입 켜짐·승인·탈퇴 아님 · 기사 아님) ·
+         **정식 업체는 출입 계정 403 그대로**(isTestAccessFor 가 업체 아이디를 먼저 본다).
          기사·도우미·직원·출석 기기·익명은 `users` 문서에 승인 소유자 칸이 없어 `isOwnerOf` 가 거짓 → 403.
        · 읽기라 **이용 기간은 안 본다**(만료 업체는 읽기만 — `driverInfo` 와 같은 태도).
        · 암호문이 없거나 못 풀면(옛 PIN) `why:'old'` · 풀린 값이 **지금 해시와 맞을 때만** 돌려준다.
-       · 기록 한 줄 `[pin-view] org kind by` — PIN·이름·전화 0. */
+       · 기록 한 줄 `[pin-view] org kind by(owner|master|test)` — PIN·이름·전화 0. */
     if (action === 'viewPin') {
       res.setHeader('Cache-Control', 'no-store');
       const org = String(b.org || '').trim();
       const carId = String(b.carId || '').trim();
       const staffId = String(b.staffId || '').trim();
       if (!org || (!carId && !staffId) || (carId && staffId)) return fail(res, 400, '기관·차량(또는 직원) 정보가 빠졌어요.');
-      const by = isMaster ? 'master' : ((await isOwnerOf(org)) ? 'owner' : '');
+      const by = isMaster ? 'master' : ((await isOwnerOf(org)) ? 'owner' : ((await isTestAccessFor(org)) ? 'test' : ''));
       if (!by) return fail(res, 403, '이 업체의 PIN 을 볼 권한이 없어요.');
       const secret = secretOf();
       if (!secret) return fail(res, 500, '서버 인증 설정이 아직 안 됐어요. 관리자에게 알려 주세요.');
@@ -542,9 +532,8 @@ export default async function handler(req, res) {
       try { await A.db.collection('driverDevices').doc(devId).delete(); } catch (e) {
         return fail(res, 500, '기기를 풀지 못했어요. 잠시 뒤 다시 시도해 주세요.');
       }
-      /* ★ 90-H(지시 7): 기기를 풀면 **보기용 암호문도 지운다** — PIN(해시)은 그대로라 로그인은 된다.
-         다시 보려면 PIN 을 한 번 다시 정한다(그때 새 암호문이 생긴다). 출석 기기는 PIN 이 없다. */
-      if (!kiosk) await pinSealDrop(staffId ? 'staffPins' : 'driverPins', org + '_' + (staffId || carId));
+      /* ★ 90-H2(사장님 12-09 12:04): 기기 풀기는 **보기용 암호문을 건드리지 않는다** — PIN 이 그대로이니 「👁 PIN 보기」도 그대로다.
+         암호문이 바뀌는 때는 PIN 지우기(문서째)·PIN 바꾸기(새 암호문)뿐이다(90-H 의 「기기 풀기 때 지움」을 되돌림). */
       return res.status(200).json({ ok: true });
     }
 
