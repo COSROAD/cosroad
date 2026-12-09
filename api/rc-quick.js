@@ -92,7 +92,18 @@ export default async function handler(req, res) {
        공식 상품 주소는 routeOptimization10/20/30/100 (경유지 수별 상품·단가가 다름).
        옛 주소(optimized-order)는 현재 상품에 없어 항상 거절되므로 교체함 (2026-07-22).
        경유지 수에 맞는 가장 싼 상품을 자동 선택: ≤10→10(44원) ≤20→20(55원) ≤30→30(66원) ≤100→100(77원) */
-    if (action === 'optimize') {
+    /* ★★ 90-I(v371 · 사장님 12-09 「경유지 순서를 직접 정하기」): **`sequential`** — 순서를 **바꾸지 않고** 그대로 가는 길의 도착 예정.
+       공식 문서(tmapapi.tmapmobility.com 「다중 경유지 안내 30」 · 2026-12-09 크롬으로 읽음 · 진짜 호출 0):
+         Resource URI https://apis.openapi.sk.com/tmap/routes/routeSequential30?version={version} · REST / Post Method
+         요청 = 최적화와 같은 칸(startX·startY·startTime(YYYYMMDDHHMM)·endX·endY·viaPoints[viaPointId·viaPointName·viaX·viaY·viaTime]…)
+         「경유지는 최대 30개까지」(100·200 상품 따로) · 응답 Point properties = index·viaPointId·arriveTime(YYYYMMDDHH24MISS)
+         ·deliveryTime·waitTime·pointType(S·B1…·E) — **최적화와 같은 꼴**이라 아래 읽는 코드를 그대로 쓴다.
+         경유지 최적화 안내 FAQ: 「본 API는 경유지 입력 순서와 관계없이 각 배송지에 대한 최적화된 경로를 찾아줍니다」(= 다중 경유지 안내는 입력 순서).
+       요금(openapi.sk.com API 사용 요금 · Free/Premium): 다중 경유지 30 「100건 / 일 · 22원 / 건」 · 100 「50건 / 일 · 33원」 · 200 「20건 / 일 · 44원」
+         (최적화 10 「50건 / 일 · 44원」) · 같은 TMAP 상품 묶음(경로) — 키·허용 출처·횟수 제한 그대로 · 새 env 0.
+       ★ 응답 꼴은 `optimize` 와 같다(order 는 보낸 차례 그대로 0,1,2…) · `optimize` 응답 바이트는 그대로다. */
+    if (action === 'optimize' || action === 'sequential') {
+      const seq = (action === 'sequential');
       const { sx, sy, sname, ex, ey, ename, vias } = req.body;
       if (!sx || !sy || !ex || !ey || !Array.isArray(vias)) {
         return res.status(400).json({ ok: false, message: '좌표 또는 경유지 누락' });
@@ -101,8 +112,8 @@ export default async function handler(req, res) {
       if (String(sx) === String(ex) && String(sy) === String(ey)) {
         return res.status(400).json({ ok: false, message: '출발지와 도착지가 같습니다.' });
       }
-      if (vias.length > 100) {
-        return res.status(400).json({ ok: false, message: '경유지는 100곳까지 가능합니다 (현재 ' + vias.length + '곳).' });
+      if (vias.length > (seq ? 200 : 100)) {
+        return res.status(400).json({ ok: false, message: '경유지는 ' + (seq ? 200 : 100) + '곳까지 가능합니다 (현재 ' + vias.length + '곳).' });
       }
 
       /* 좌표 빠진 지점 잡기 — 값이 비면 티맵이 9401(필수 파라메터 없음)을 내고,
@@ -125,7 +136,8 @@ export default async function handler(req, res) {
             + ' — 해당 지점의 주소를 「주소 검색」으로 다시 등록해 주세요.'
         });
       }
-      const size = vias.length <= 10 ? '10' : vias.length <= 20 ? '20' : vias.length <= 30 ? '30' : '100';
+      const size = seq ? (vias.length <= 30 ? '30' : vias.length <= 100 ? '100' : '200')
+                       : (vias.length <= 10 ? '10' : vias.length <= 20 ? '20' : vias.length <= 30 ? '30' : '100');
 
       /* startTime: 한국시간 yyyyMMddHHmm (필수 입력) */
       const kst = new Date(Date.now() + 9 * 3600 * 1000);
@@ -136,7 +148,7 @@ export default async function handler(req, res) {
       /* 티맵 규칙: 이름(startName·endName·viaPointName)은 URL 인코딩해서 보내야 함.
          인코딩 없이 한글을 보내면 400 이 남. */
       /* 공식 샘플과 동일한 본문 구성 — 빈 값이라도 키가 다 있어야 함 (9401 방지) */
-      const r = await fetch('https://apis.openapi.sk.com/tmap/routes/routeOptimization' + size + '?version=1', {
+      const r = await fetch('https://apis.openapi.sk.com/tmap/routes/' + (seq ? 'routeSequential' : 'routeOptimization') + size + '?version=1', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', appKey: TMAP },
         body: JSON.stringify({
