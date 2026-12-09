@@ -153,5 +153,6 @@ run misc90d.mjs      node misc90d.mjs
 run login90e.js      node login90e.js
 run pay90f.js      node pay90f.js
 run g90g.mjs      node g90g.mjs
+run pin90h.js      node pin90h.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 137 · 137 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 138 · 138 · 0)"

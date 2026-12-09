@@ -181,7 +181,8 @@ const helperDoc = (S, id) => S.docs['orgs/' + ORG + '/drivers/hlp_' + ORG + '_' 
     ck('쓰는 환경변수 그대로', [...new Set(envs)].sort().join(','),
       'process.env.FIREBASE_SERVICE_ACCOUNT,process.env.OTP_SECRET');
     ck('해시 재료가 기사와 같다', /sha256\(String\(pin\) \+ '\|' \+ String\(org\) \+ '\|' \+ String\(secret\)\)/.test(adm2), true);
-    ck('console.log 에 pin 을 안 넣는다', /console\.log\([^)]*\bpin\b/.test(adm2 + drv2), false);
+    /* ★ 90-H: 기록 꼬리표 '[pin-view]' 는 글자 — 따옴표 안 글을 지우고 **변수** pin 만 찾는다 */
+    ck('console.log 에 pin 을 안 넣는다', /console\.log\([^)]*\bpin\b/.test((adm2 + drv2).replace(/'[^'\n]*'/g, "''")), false);
   }
 
   console.log('\n' + (fail ? '✘ 실패 ' + fail + '건 / 통과 ' + pass + '건'

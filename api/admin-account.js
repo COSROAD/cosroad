@@ -19,7 +19,7 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { createHash, randomInt } from 'crypto';
+import { createHash, randomInt, hkdfSync, createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 /* v263: 이용 기간 날짜 셈 — 승인·연장·기간 정하기가 **같은 한 벌**을 쓴다 (lib/period.js) */
 import { approvePeriod, extendPeriod, dateStrEnd, dateStr, isAliveUser } from '../lib/period.js';
 import { PLANS } from '../lib/price.js';
@@ -84,6 +84,42 @@ const driverUidOf = (org, carId) => 'drv_' + org + '_' + carId;
 /* 동승 도우미 uid — **사람 기준**이다(차량 기준인 기사 uid 와 다르다).
    도우미가 탈 차량은 수시로 바뀌므로 uid 에 차량을 넣으면 안 된다(코스로드43 설계 2-2). */
 const helperUidOf = (org, staffId) => 'hlp_' + org + '_' + staffId;
+
+/* ── 90-H(v369 · 사장님 12-08 19:50): 관리자가 기사·직원 PIN 을 볼 수 있게 ──────────────
+   해시는 되돌릴 수 없다 → PIN 을 **정하거나 바꿀 때** 해시와 함께 **암호문**(`pinSeal`)도 둔다.
+   · 로그인은 **그대로 해시로** 맞춘다(driver-auth 0줄) — 암호문은 「보기」에만 쓴다.
+   · AES-256-GCM · 키 = `OTP_SECRET` 에서 HKDF-SHA256 으로 갈라 만든다(용도 글자 `pin-view`)
+     → **새 환경변수 0** · 해시 재료와 같은 비밀이지만 **다른 키**다(용도가 섞이지 않는다).
+   · 덧붙인 자료(AAD) = 업체·종류(car|staff)·id → 다른 문서로 옮겨 붙인 암호문은 풀리지 않는다.
+   · 꼴: `'v1.' + base64(iv 12 | tag 16 | 암호문)` · 자리: `driverPins`·`staffPins` 문서의 한 칸
+     (규칙 파일에 두 컬렉션 글자 0회 = 앱은 읽기·쓰기 모두 거부 — 그 자리 그대로).
+   ★ 암호문·키·PIN 은 응답(viewPin 하나 빼고)·로그 어디에도 넣지 않는다. */
+const PIN_SEAL_SALT = 'cosroad-pin-seal-v1';
+const pinSealKey = (secret) => Buffer.from(hkdfSync('sha256', Buffer.from(String(secret), 'utf8'),
+  Buffer.from(PIN_SEAL_SALT, 'utf8'), Buffer.from('pin-view', 'utf8'), 32));
+const pinSealAad = (org, kind, id) => Buffer.from('pin|' + org + '|' + kind + '|' + id, 'utf8');
+function pinSealOf(pin, org, kind, id, secret) {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', pinSealKey(secret), iv);
+  c.setAAD(pinSealAad(org, kind, id));
+  const ct = Buffer.concat([c.update(String(pin), 'utf8'), c.final()]);
+  return 'v1.' + Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64');
+}
+/* 못 풀면(옛 PIN · 비밀이 바뀜 · 다른 문서 것) 빈 값 — 던지지 않는다 */
+function pinSealOpen(seal, org, kind, id, secret) {
+  try {
+    const s = String(seal || '');
+    if (s.indexOf('v1.') !== 0) return '';
+    const raw = Buffer.from(s.slice(3), 'base64');
+    if (raw.length < 29) return '';
+    const d = createDecipheriv('aes-256-gcm', pinSealKey(secret), raw.subarray(0, 12));
+    d.setAAD(pinSealAad(org, kind, id));
+    d.setAuthTag(raw.subarray(12, 28));
+    const p = Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8');
+    return /^\d{4}$/.test(p) ? p : '';
+  } catch (e) { return ''; }
+}
+const PIN_OLD_MSG = '예전에 정한 PIN 이라 보이지 않아요 — 한 번 다시 정하면 그다음부터 보여요';
 
 export default async function handler(req, res) {
   const origin = req.headers.origin || '';
@@ -334,6 +370,58 @@ export default async function handler(req, res) {
       return fail(res, 500, '번호를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     }
 
+    /* ★ 90-H: 그 문서에서 **암호문 칸만** 뺀다(해시·나머지는 그대로 · 없으면 아무것도 안 한다) */
+    const pinSealDrop = async (col, docId) => {
+      try {
+        const ref = A.db.collection(col).doc(docId);
+        const s0 = await ref.get();
+        if (!s0.exists) return;
+        const v = Object.assign({}, s0.data() || {});
+        if (!('pinSeal' in v)) return;
+        delete v.pinSeal;
+        await ref.set(v);
+      } catch (e) {}
+    };
+
+    /* ── 90-H: PIN 보기 — **그 업체 소유자·마스터만** ──────────────────────────────
+       · `canManage` 를 쓰지 않는다 — 그것은 `_test` 출입 허용 계정도 통과시킨다(지시: 소유자·마스터).
+         기사·도우미·직원·출석 기기·익명은 `users` 문서에 승인 소유자 칸이 없어 `isOwnerOf` 가 거짓 → 403.
+       · 읽기라 **이용 기간은 안 본다**(만료 업체는 읽기만 — `driverInfo` 와 같은 태도).
+       · 암호문이 없거나 못 풀면(옛 PIN) `why:'old'` · 풀린 값이 **지금 해시와 맞을 때만** 돌려준다.
+       · 기록 한 줄 `[pin-view] org kind by` — PIN·이름·전화 0. */
+    if (action === 'viewPin') {
+      res.setHeader('Cache-Control', 'no-store');
+      const org = String(b.org || '').trim();
+      const carId = String(b.carId || '').trim();
+      const staffId = String(b.staffId || '').trim();
+      if (!org || (!carId && !staffId) || (carId && staffId)) return fail(res, 400, '기관·차량(또는 직원) 정보가 빠졌어요.');
+      const by = isMaster ? 'master' : ((await isOwnerOf(org)) ? 'owner' : '');
+      if (!by) return fail(res, 403, '이 업체의 PIN 을 볼 권한이 없어요.');
+      const secret = secretOf();
+      if (!secret) return fail(res, 500, '서버 인증 설정이 아직 안 됐어요. 관리자에게 알려 주세요.');
+      const sealKind = carId ? 'car' : 'staff';
+      const id = carId || staffId;
+      let v = null;
+      try {
+        const sn = await A.db.collection(carId ? 'driverPins' : 'staffPins').doc(org + '_' + id).get();
+        if (sn.exists) v = sn.data() || {};
+      } catch (e) { return fail(res, 500, 'PIN 을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+      if (!v || !v.pinHash) return fail(res, 404, 'PIN 이 정해져 있지 않아요.', 'nopin');
+      let kind = carId ? 'driver' : 'staff';
+      if (staffId) {
+        try {
+          const h = await A.db.collection('orgs').doc(org).collection('drivers').doc(helperUidOf(org, staffId)).get();
+          if (h.exists && String((h.data() || {}).carId || '')) kind = 'helper';
+        } catch (e) {}
+      }
+      let pin = v.pinSeal ? pinSealOpen(v.pinSeal, org, sealKind, id, secret) : '';
+      if (pin && pinHashOf(pin, org, secret) !== v.pinHash) pin = '';
+      const opened = !!pin;   /* 기록에는 「풀렸나」 참·거짓만 — 값은 0 */
+      console.log('[pin-view] org=' + org + ' kind=' + kind + ' by=' + by + (opened ? '' : ' old=1'));
+      if (!pin) return res.status(200).json({ ok: false, why: 'old', message: PIN_OLD_MSG });
+      return res.status(200).json({ ok: true, pin: pin });
+    }
+
     /* ── f) 기사 PIN 정하기·바꾸기 ── */
     if (action === 'setDriverPin') {
       const org = String(b.org || '').trim();
@@ -358,8 +446,9 @@ export default async function handler(req, res) {
         if (dup) return fail(res, 409, '그 PIN 은 이미 다른 기사가 쓰고 있어요. 다른 번호로 정해 주세요.');
       } catch (e) { return fail(res, 500, 'PIN 을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
       try {
+        /* ★ 90-H: 해시와 함께 **보기용 암호문** — 로그인은 해시 그대로 */
         await A.db.collection('driverPins').doc(org + '_' + carId)
-          .set({ org: org, carId: carId, pinHash: want, updatedAt: Date.now() });
+          .set({ org: org, carId: carId, pinHash: want, pinSeal: pinSealOf(pin, org, 'car', carId, secret), updatedAt: Date.now() });
       } catch (e) { return fail(res, 500, 'PIN 을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
       /* PIN 을 바꾸면 **기기 묶기를 풀고 토큰을 무효로** — 기사가 바뀐 경우를 위해서다.
          (차량 기준 uid 라 사람이 바뀌어도 uid 가 같다 — 그래서 토큰을 끊어 줘야 한다) */
@@ -453,6 +542,9 @@ export default async function handler(req, res) {
       try { await A.db.collection('driverDevices').doc(devId).delete(); } catch (e) {
         return fail(res, 500, '기기를 풀지 못했어요. 잠시 뒤 다시 시도해 주세요.');
       }
+      /* ★ 90-H(지시 7): 기기를 풀면 **보기용 암호문도 지운다** — PIN(해시)은 그대로라 로그인은 된다.
+         다시 보려면 PIN 을 한 번 다시 정한다(그때 새 암호문이 생긴다). 출석 기기는 PIN 이 없다. */
+      if (!kiosk) await pinSealDrop(staffId ? 'staffPins' : 'driverPins', org + '_' + (staffId || carId));
       return res.status(200).json({ ok: true });
     }
 
@@ -470,6 +562,8 @@ export default async function handler(req, res) {
           const c = String(v.carId || ''); if (!c) return;
           out[c] = out[c] || {};
           out[c].hasPin = true;
+          /* ★ 90-H: 「👁 PIN 보기」를 줄 수 있는가(암호문이 있는가) — **값은 안 보낸다** */
+          out[c].canView = !!v.pinSeal;
           out[c].pinAt = v.updatedAt || null;
         });
         const ds = await A.db.collection('driverDevices').where('org', '==', org).get();
@@ -533,7 +627,7 @@ export default async function handler(req, res) {
         seen[want] = carId;
         try {
           await A.db.collection('driverPins').doc(org + '_' + carId)
-            .set({ org: org, carId: carId, pinHash: want, updatedAt: Date.now() });
+            .set({ org: org, carId: carId, pinHash: want, pinSeal: pinSealOf(pin, org, 'car', carId, secret), updatedAt: Date.now() });
           moved++;
         } catch (e) { bad++; }
       }
@@ -666,8 +760,9 @@ export default async function handler(req, res) {
         if (dupSt) return fail(res, 409, '그 PIN 은 이미 다른 직원이 쓰고 있어요. 다른 번호로 정해 주세요.');
       } catch (e) { return fail(res, 500, 'PIN 을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
       try {
+        /* ★ 90-H: 해시와 함께 **보기용 암호문** */
         await A.db.collection('staffPins').doc(org + '_' + staffId)
-          .set({ org: org, staffId: staffId, pinHash: want, updatedAt: Date.now() });
+          .set({ org: org, staffId: staffId, pinHash: want, pinSeal: pinSealOf(pin, org, 'staff', staffId, secret), updatedAt: Date.now() });
       } catch (e) { return fail(res, 500, 'PIN 을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
       /* 도우미 로그인(43-B)이 열렸으므로 **토큰을 끊는다** — 옛 PIN 으로 받은 토큰은 못 쓴다 */
       try { await A.auth.revokeRefreshTokens(helperUidOf(org, staffId)); } catch (e) {}
@@ -729,7 +824,7 @@ export default async function handler(req, res) {
         seen[want] = staffId;
         try {
           await A.db.collection('staffPins').doc(org + '_' + staffId)
-            .set({ org: org, staffId: staffId, pinHash: want, updatedAt: Date.now() });
+            .set({ org: org, staffId: staffId, pinHash: want, pinSeal: pinSealOf(pin, org, 'staff', staffId, secret), updatedAt: Date.now() });
           moved++;
         } catch (e) { bad++; }
       }
