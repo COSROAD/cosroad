@@ -15,7 +15,11 @@ const OUT = path.join(DIR, 'pdf256');
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.COS_SRC_OLD_REF || '05a0f30';
 const OLD = cp.execSync('git -C ' + COS_ROOT + ' show ' + BASE + ':index.html', { maxBuffer: 1 << 28 }).toString().replace(/\r\n/g, '\n');
-const NEW = E.SRC_NEW;
+/* ★ 90-K(v375): 이 묶음은 v256 보정3 회차 약속(CSS 만 바꿨으니 HTML 같음)이다 — 새 쪽도 그 커밋(8596363)에 못 박는다.
+   작업트리를 보면 90-K 의 법정공휴일 자동(2026-10 의 10-05·10-09 가 「공휴」)으로 급여 HTML 이 바뀌어 거짓으로 깨진다.
+   COS_SRC_NEW_REF='' 를 주면 작업트리를 본다. */
+const NEW_REF = ('COS_SRC_NEW_REF' in process.env) ? process.env.COS_SRC_NEW_REF : '8596363';
+const NEW = NEW_REF ? cp.execSync('git -C ' + COS_ROOT + ' show ' + NEW_REF + ':index.html', { maxBuffer: 1 << 28 }).toString().replace(/\r\n/g, '\n') : E.SRC_NEW;
 const SUF = '__cosroad_default';
 
 let pass = 0, fail = 0;

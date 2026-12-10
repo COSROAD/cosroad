@@ -734,7 +734,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 374;
+const APP_VERSION = 375;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -1263,6 +1263,16 @@ function splitCarState(){
       var a = ensure(cid); if(a){ a.routeFix = a.routeFix||{}; a.routeFix[String(k).slice(i+1)] = v; }
     });
   }catch(e){}
+  /* ★ 90-K: 마지막 결과 차례도 같은 꼴로 */
+  try{
+    var _rl = loadRouteLast();
+    Object.keys(_rl||{}).forEach(function(k){
+      var i = String(k).indexOf('|'); var v = _rl[k]; if(i < 1 || !v || typeof v!=='object' || !Array.isArray(v.ids)) return;
+      var cid = String(k).slice(0, i);
+      if(!(cars||[]).some(function(c){ return String(c.id)===cid; })) return;
+      var a = ensure(cid); if(a){ a.routeLast = a.routeLast||{}; a.routeLast[String(k).slice(i+1)] = v; }
+    });
+  }catch(e){}
   /* 출퇴근 — `carId_날짜` 는 그 차량 문서의 `att[날짜]` · `st…` 는 직원 몫으로 */
   try{
     var at = loadDriverAtt();
@@ -1280,7 +1290,7 @@ function splitCarState(){
 /* 차량 문서들 + 직원 근태를 **합쳐** 로컬 다섯 키에 넣는다 (관리자용).
    화면이 보는 모양은 지금과 **똑같다** — 그래서 관리자 화면 코드가 안 바뀐다. */
 function mergeCarState(byCar, staffAtt){
-  var ride={}, carlog={records:[],plans:{}}, dv={}, dp={}, att={}, dva={}, dpa={}, ro={}, rf={};
+  var ride={}, carlog={records:[],plans:{}}, dv={}, dp={}, att={}, dva={}, dpa={}, ro={}, rf={}, rl={};
   Object.keys(byCar||{}).forEach(function(cid){
     var s = byCar[cid] || {};
     Object.keys(s.ride||{}).forEach(function(id){ var r=(ride[id]=ride[id]||{}); r.on = s.ride[id].on; if(s.ride[id].offDay) r.offDay = s.ride[id].offDay; });
@@ -1294,9 +1304,10 @@ function mergeCarState(byCar, staffAtt){
     Object.keys(s.dropAt||{}).forEach(function(id){ dpa[id]=s.dropAt[id]; });
     Object.keys(s.routeOrder||{}).forEach(function(k){ if(Array.isArray(s.routeOrder[k])) ro[String(cid)+'|'+k]=s.routeOrder[k]; });   /* ★ 90-I */
     Object.keys(s.routeFix||{}).forEach(function(k){ var v=s.routeFix[k]; if(v && typeof v==='object' && !Array.isArray(v)) rf[String(cid)+'|'+k]=v; });   /* ★ 90-J */
+    Object.keys(s.routeLast||{}).forEach(function(k){ var v=s.routeLast[k]; if(v && typeof v==='object' && Array.isArray(v.ids)) rl[String(cid)+'|'+k]=v; });   /* ★ 90-K */
   });
   Object.keys(staffAtt||{}).forEach(function(k){ att[k]=staffAtt[k]; });
-  return { rideState: ride, carlog: carlog, deliveryDone: dv, dropoffDone: dp, driverAtt: att, deliveryAt: dva, dropoffAt: dpa, routeOrder: ro, routeFix: rf };
+  return { rideState: ride, carlog: carlog, deliveryDone: dv, dropoffDone: dp, driverAtt: att, deliveryAt: dva, dropoffAt: dpa, routeOrder: ro, routeFix: rf, routeLast: rl };
 }
 /* 합친 출퇴근을 옛 모양(`{carId_날짜:…}`)으로 — 급여·근태 화면이 쓰던 그 모양 그대로.
    ★ 이것이 있어서 buildPayrollData·근태 네 화면이 **한 줄도 안 바뀐다**(v272 carPay 와 같은 방법). */
@@ -1404,6 +1415,7 @@ function carStatePatch(base, now, withAtt){
     dropAt:    _csMapDiff(base.dropAt,    now.dropAt),
     routeOrder: _csMapDiff(base.routeOrder, now.routeOrder),   /* ★ 90-I: 「코스|요일|구간」 한 칸이 한 레코드 */
     routeFix:   _csMapDiff(base.routeFix,   now.routeFix),     /* ★ 90-J: 같은 칸 단위 */
+    routeLast:  _csMapDiff(base.routeLast,  now.routeLast),    /* ★ 90-K: 같은 칸 단위 */
     plans:     _csMapDiff((base.carlog||{}).plans, (now.carlog||{}).plans),
     recs:      _csRecDiff((base.carlog||{}).records, (now.carlog||{}).records)
   };
@@ -1413,7 +1425,7 @@ function carStatePatch(base, now, withAtt){
 function carStatePatchEmpty(p){
   if(!p) return true;
   var n = 0;
-  ['ride','rideOff','delivDone','dropDone','delivAt','dropAt','plans','routeOrder','routeFix'].forEach(function(k){
+  ['ride','rideOff','delivDone','dropDone','delivAt','dropAt','plans','routeOrder','routeFix','routeLast'].forEach(function(k){
     n += Object.keys((p[k]||{}).set||{}).length + ((p[k]||{}).del||[]).length;
   });
   n += ((p.recs||{}).put||[]).length + ((p.recs||{}).drop||[]).length;
@@ -1433,6 +1445,7 @@ function carStateApply(srv, p){
   /* ★ 90-I: 바뀐 것이 있을 때만 칸을 만든다(옛 문서 꼴 그대로) */
   if(p.routeOrder && (Object.keys(p.routeOrder.set||{}).length || (p.routeOrder.del||[]).length)) out.routeOrder = _csMapApply(out.routeOrder || {}, p.routeOrder);
   if(p.routeFix && (Object.keys(p.routeFix.set||{}).length || (p.routeFix.del||[]).length)) out.routeFix = _csMapApply(out.routeFix || {}, p.routeFix);   /* ★ 90-J */
+  if(p.routeLast && (Object.keys(p.routeLast.set||{}).length || (p.routeLast.del||[]).length)) out.routeLast = _csMapApply(out.routeLast || {}, p.routeLast);   /* ★ 90-K */
   out.carlog.plans   = _csMapApply(out.carlog.plans, p.plans);
   out.carlog.records = _csRecApply(out.carlog.records, p.recs);
   if(p.att) out.att = _csAttApply(out.att, p.att);
@@ -2388,6 +2401,7 @@ function driverCarStateLocal(cid){
   }catch(e){}
   try{ var _ro = loadRouteOrder(); Object.keys(_ro||{}).forEach(function(k){ if(String(k).indexOf(cid+'|')===0 && Array.isArray(_ro[k])){ mine.routeOrder = mine.routeOrder||{}; mine.routeOrder[String(k).slice(cid.length+1)] = _ro[k]; } }); }catch(e){}   /* ★ 90-I */
   try{ var _rf = loadRouteFix(); Object.keys(_rf||{}).forEach(function(k){ var v=_rf[k]; if(String(k).indexOf(cid+'|')===0 && v && typeof v==='object' && !Array.isArray(v)){ mine.routeFix = mine.routeFix||{}; mine.routeFix[String(k).slice(cid.length+1)] = v; } }); }catch(e){}   /* ★ 90-J */
+  try{ var _rl = loadRouteLast(); Object.keys(_rl||{}).forEach(function(k){ var v=_rl[k]; if(String(k).indexOf(cid+'|')===0 && v && typeof v==='object' && Array.isArray(v.ids)){ mine.routeLast = mine.routeLast||{}; mine.routeLast[String(k).slice(cid.length+1)] = v; } }); }catch(e){}   /* ★ 90-K */
   return mine;
 }
 /* 서버에서 받은 값 R 에 **아직 안 올린 내 변경**(기준본 B → 지금 로컬 L)을 얹는다.
@@ -2495,6 +2509,7 @@ function _addsOnlyCs(srvCs, p){
     dropAt:    _addsOnlyMap(s.dropAt,    p.dropAt),
     routeOrder: _addsOnlyMap(s.routeOrder, p.routeOrder || {set:{},del:[]}),
     routeFix:   _addsOnlyMap(s.routeFix,   p.routeFix   || {set:{},del:[]}),
+    routeLast:  _addsOnlyMap(s.routeLast,  p.routeLast  || {set:{},del:[]}),
     plans:     _addsOnlyMap((s.carlog||{}).plans, p.plans),
     recs:      _addsOnlyRec((s.carlog||{}).records, p.recs)
   };
@@ -2994,7 +3009,9 @@ function payPersonOfCar(car){ var p=carPay(car||{}); return { id: String((car&&c
       **두 쪽을 합치지 않는다**(일찍 40분 + 늦게 40분 = 둘 다 묻지 않음) · 쪽마다 60분(`PAY_OT_MIN`) **미만**이면 기본으로 자름(묻지 않음) · **이상**이면 그 쪽 「초과 인정 대기」.
    ② 결정 = `payrollManual.otOk[사람키_날짜] = {in:true|false, out:true|false}`(칸 없음 = 대기 또는 문턱 미만) · 인정 → 그 쪽만 찍은 시각 · 불인정·대기 → 그 쪽은 기본(v366 과 같은 금액) ·
       **옛 `true`(86-B 그날 「초과 인정」) = 두 쪽 모두 인정**(옛 금액 그대로).
-   ③ 토·일·임시공휴일(`payIsSpecialDay` 한 벌 — 급여 특근 판정도 이것) = 기본 시간을 안 쓰고 **찍은 시각 그대로**(묻지 않음) · 법정공휴일 자동 판정은 없다(종전).
+   ③ 토·일·임시공휴일(`payIsSpecialDay` 한 벌 — 급여 특근 판정도 이것) = 기본 시간을 안 쓰고 **찍은 시각 그대로**(묻지 않음).
+      ★★ 90-K(v375): **법정공휴일도 자동** — 세무 일정의 공휴일 표 `TAX_HOLIDAYS` **한 벌**을 같이 본다(표를 둘로 나누지 않는다 · 해마다 고칠 자리 그대로 한 곳) ·
+      표에 없는 해는 종전처럼 토·일·임시공휴일만 + 급여상세·근태 달력에 「○○년 공휴일 표 없음」 작은 글(`payHolNoteHtml`).
    ④ 기본 칸이 빈 사람은 종전 그대로(`calcPayMinutes` 가 종전 함수를 부른다).
    ★ 인정·불인정 단추는 **그 쪽이 60분을 넘을 때만**(대기 목록 · 근태 시각 창) — 넘지 않으면 어디에도 없다(사장님 19:21) · 옛 `true` 가 켜진 날은 끌 수 있게 두 쪽 다 보인다.
    ★ 로그아웃 짝: 새 전역·기기 칸·리스너·타이머 0(자료는 종전 `payrollManual.otOk` 칸 · 깊이 그대로 2). */
@@ -3003,7 +3020,17 @@ function payIsSpecialDay(ds){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(ds||''))) return false;
   var dow=new Date(ds+'T12:00:00').getDay();
   if(dow===0 || dow===6) return true;
+  if(payLegalHoliday(ds)) return true;                    /* ★ 90-K: 법정공휴일(세무 표 한 벌) */
   try{ return payrollHolidays(ds.slice(0,7)).indexOf(ds)>=0; }catch(e){ return false; }
+}
+/* ★ 90-K: 그날이 법정공휴일인가 — `TAX_HOLIDAYS`(세무 일정 표) 한 벌 · 표에 없는 해는 거짓(종전) */
+function payLegalHoliday(ds){
+  try{ if(typeof TAX_HOLIDAYS==='undefined' || !TAX_HOLIDAYS) return false; var hl=TAX_HOLIDAYS[String(ds).slice(0,4)]; return !!(hl && hl.indexOf(String(ds).slice(5,10))>=0); }catch(e){ return false; }
+}
+/* ★ 90-K: 그해 공휴일 표가 없으면 작은 안내 한 줄(있으면 빈 글 — 화면 바이트 그대로) */
+function payHolNoteHtml(y){
+  try{ if(typeof TAX_HOLIDAYS!=='undefined' && TAX_HOLIDAYS && Object.prototype.hasOwnProperty.call(TAX_HOLIDAYS, String(y))) return ''; }catch(e){ return ''; }
+  return '<div class="pay-hol-note" style="font-size:11px;color:#B54708;margin:4px 0 6px;">'+escapeMasterHtml(String(y))+'년 공휴일 표 없음 — 토·일·임시공휴일만 특근으로 셈해요</div>';
 }
 function payOtState(pid, ds){
   try{
@@ -3260,7 +3287,7 @@ function buildPayrollData(ym){
     var ds=ym+'-'+String(d).padStart(2,'0');
     var _dw=new Date(ds+'T00:00:00').getDay();
     dayDows.push(_dw);
-    dayHol.push(!!holSet[ds]);
+    dayHol.push(!!holSet[ds] || payLegalHoliday(ds));   /* ★ 90-K: 법정공휴일도 빨강·「공휴」 */
     /* 원본 양식대로 실제 날짜 표기 */
     dayCols.push(mon+'/'+d+'('+요일[_dw]+')');
   }
@@ -3356,7 +3383,7 @@ function exportPayrollDetail(ym){
   var head=['NO','시급','식대','성명','구분'].concat(dayCols).concat(['근무시간','급여','합계',dedName,'공제후','실급여(식대포함)']);
   var aoa=[
     ['급여상세내역 ('+ym+')'],
-    ['※ 임시공휴일로 지정한 날은 특근으로 계산됩니다. 그 밖의 법정공휴일은 자동 판정하지 않으니 필요시 임시공휴일에 추가하세요.　'+XLS_LOCK_GUIDE],
+    ['※ 토·일·법정공휴일(앱의 공휴일 표)·임시공휴일로 지정한 날은 특근으로 계산됩니다. 표에 없는 쉬는 날은 임시공휴일에 추가하세요.　'+XLS_LOCK_GUIDE],
     [],
     head
   ];
@@ -3756,7 +3783,7 @@ function pvPrintHtml(D, cars, footer){
     return '<td style="'+HD+col+'">'+(di+1)+'('+DOWS.charAt(D.dayDows[di])+')'+(D.dayHol[di]?'<br/>공휴':'')+'</td>';
   }
   var h='<div style="width:100%;font-family:\'Malgun Gothic\',\'맑은 고딕\',sans-serif;">';
-  h+='<div style="font-size:15px;font-weight:800;color:#1D2939;margin-bottom:8px;">급여상세내역 ('+esc(D.ym)+')</div>';
+  h+='<div style="font-size:15px;font-weight:800;color:#1D2939;margin-bottom:8px;">급여상세내역 ('+esc(D.ym)+')</div>'+payHolNoteHtml(String(D.ym).slice(0,4));
 
   (cars||D.cars).forEach(function(P){
     var modeLabel=(P.mode==='insure4')?'4대보험':'3.3%';
@@ -4531,7 +4558,7 @@ function renderAttCalendar(y, mo){
     }
     c+='</div>';
   }
-  c+='</div></div>';
+  c+='</div>'+payHolNoteHtml(y)+'</div>';
   return c;
 }
 /* 날짜 상세 패널 — 기사별 출근·퇴근·근무시간·계기판 km */
@@ -8066,7 +8093,7 @@ var HELP_QA=[
   {role:'admin', keys:['근태','출퇴근','달력'], t:'근태 달력으로 출근 현황 보기',
    a:'1. 관리자 → 근태 화면 맨 위에 월 달력이 있어요 (◀ ▶ 로 월 이동, 「📅 달력」 버튼으로 접기/펼치기)\n2. 날짜 칸의 「3명」은 그날 출근한 기사·직원 수 — ⚠ 가 붙으면 퇴근 체크를 안 한 사람이 있다는 뜻이에요\n3. 날짜를 누르면 아래에 그날 상세(기사별 출근·퇴근 시각, 근무시간, 계기판 km)가 열려요. 같은 날짜를 다시 누르면 닫혀요\n4. 퇴근이 「미체크」로 빨갛게 뜨면 그 기사는 근무시간이 계산되지 않아요 — 아래 목록에서 퇴근을 체크해 주세요'},
   {role:'admin', keys:['급여','급여상세','시급','공제','임시공휴일','잔업','4대보험','요율','국민연금','건강보험','기본근무','기본출근','초과인정'], t:'급여상세 내보내기',
-   a:'1. 기사는 차량 정보, 직원은 근태관리 「👤 직원 근태」에 시급·식대·공제 방식(3.3%/4대보험) 입력\n2. 근태 화면 → 「📋 급여상세 보기」 → 완성된 양식이 화면에 그대로 떠요 (제목의 월 표시(▾)를 눌러 월 변경)\n3. 기본/잔업/특근 자동 분류 — 잔업·특근 모두 시급의 1.5배로 계산돼요\n3-1. <b>기본 근무시간</b>(86-B) — 직원 정보 창·차량관리 기사 급여 줄에 「기본 출근 · 기본 퇴근」을 넣으면, 기본 출근보다 일찍 찍어도 기본 출근부터, 기본 퇴근보다 늦게 찍어도 기본 퇴근까지만 급여에 세요. 지각·조퇴는 찍은 시각 그대로 덜 세요. 기록(찍은 시각)은 바뀌지 않아요 · 비우면 종전처럼 찍은 시각 그대로예요\n3-2. <b>초과 인정 — 출근 쪽·퇴근 쪽 따로</b>(v367) — 기본 출근보다 <b>1시간 넘게 일찍</b> 왔거나 기본 퇴근보다 <b>1시간 넘게 늦게</b> 남은 쪽만 근태 화면 위 <b>「⏱ 초과 인정 대기」</b>에 떠요(관리 탭 머리에 작은 숫자 · 현황에도 한 줄) — 쪽마다 <b>[인정]</b>(그 쪽은 찍은 시각 그대로) · <b>[불인정]</b>(기본 시간까지)을 눌러요 · 1시간이 안 되는 쪽은 묻지 않고 기본 시간까지 세요(일찍 40분 + 늦게 40분처럼 합치지 않아요) · 정한 것은 그 사람 줄 「✏ 시각」에서 쪽마다 바꿀 수 있어요\n3-3. <b>토·일·임시공휴일</b>은 기본 근무시간을 쓰지 않고 찍은 시각 그대로 세요(특근) · 급여상세에서 기본 근무시간으로 바뀐 날은 숫자 옆 작은 ↺ 와 아래 「↺ 기본 근무시간으로 계산한 날」 줄로 보여요(시간 칸을 누르면 그날 시각 창이 열려요)\n4. 회색 칸(심야·주휴수당·명절휴가비 시간, 심야·명절휴가비 시급)만 눌러 직접 입력하면 바로 저장·재계산\n5. 하단 「임시공휴일」에 날짜를 넣으면 그날 근무는 특근으로 자동 이동\n6. 엑셀은 「📄 급여상세 내보내기」 — 화면과 같은 값으로 만들어져요\n7. 4대보험 요율은 근태 화면에서 매년 수정 (급여상세 버튼 아래 요율 칸 — 양식 하단엔 읽기 전용으로 보여요)\n8. 내보낸 엑셀의 회색 칸은 잠겨 있어요 — 흰 칸에만 입력, 잠금 해제는 엑셀 검토 → 시트 보호 해제\n9. 인쇄는 가로 A4로 나와요 (날짜가 31칸이라 세로에는 안 들어가요). 기사 한 명당 한 장씩 나오니까 각자에게 그대로 떼어 주시면 돼요 (4대보험 요율표·임시공휴일은 맨 마지막 장에)\n10. 인쇄본은 한 사람을 위아래 2단(앞 15일 / 나머지)으로 나눠 칸을 넓게 쓰고, 날짜는 「1(목)」처럼 요일까지 나와요 (토 파랑·일 빨강, 임시공휴일은 빨강+공휴)\n11. 사람마다 급여명세서를 카톡으로 보낼 수 있어요 — 아래 「급여명세서 카톡으로 보내기」 참고'},
+   a:'1. 기사는 차량 정보, 직원은 근태관리 「👤 직원 근태」에 시급·식대·공제 방식(3.3%/4대보험) 입력\n2. 근태 화면 → 「📋 급여상세 보기」 → 완성된 양식이 화면에 그대로 떠요 (제목의 월 표시(▾)를 눌러 월 변경)\n3. 기본/잔업/특근 자동 분류 — 잔업·특근 모두 시급의 1.5배로 계산돼요\n3-1. <b>기본 근무시간</b>(86-B) — 직원 정보 창·차량관리 기사 급여 줄에 「기본 출근 · 기본 퇴근」을 넣으면, 기본 출근보다 일찍 찍어도 기본 출근부터, 기본 퇴근보다 늦게 찍어도 기본 퇴근까지만 급여에 세요. 지각·조퇴는 찍은 시각 그대로 덜 세요. 기록(찍은 시각)은 바뀌지 않아요 · 비우면 종전처럼 찍은 시각 그대로예요\n3-2. <b>초과 인정 — 출근 쪽·퇴근 쪽 따로</b>(v367) — 기본 출근보다 <b>1시간 넘게 일찍</b> 왔거나 기본 퇴근보다 <b>1시간 넘게 늦게</b> 남은 쪽만 근태 화면 위 <b>「⏱ 초과 인정 대기」</b>에 떠요(관리 탭 머리에 작은 숫자 · 현황에도 한 줄) — 쪽마다 <b>[인정]</b>(그 쪽은 찍은 시각 그대로) · <b>[불인정]</b>(기본 시간까지)을 눌러요 · 1시간이 안 되는 쪽은 묻지 않고 기본 시간까지 세요(일찍 40분 + 늦게 40분처럼 합치지 않아요) · 정한 것은 그 사람 줄 「✏ 시각」에서 쪽마다 바꿀 수 있어요\n3-3. <b>토·일·법정공휴일·임시공휴일</b>은 기본 근무시간을 쓰지 않고 찍은 시각 그대로 세요(특근) · 급여상세에서 기본 근무시간으로 바뀐 날은 숫자 옆 작은 ↺ 와 아래 「↺ 기본 근무시간으로 계산한 날」 줄로 보여요(시간 칸을 누르면 그날 시각 창이 열려요)\n4. 회색 칸(심야·주휴수당·명절휴가비 시간, 심야·명절휴가비 시급)만 눌러 직접 입력하면 바로 저장·재계산\n5. 법정공휴일(설·추석·대체공휴일 등 — 세무 일정과 같은 공휴일 표)은 저절로 특근이에요 · 표에 없는 쉬는 날은 하단 「임시공휴일」에 날짜를 넣으면 그날 근무가 특근으로 자동 이동 · 그해 공휴일 표가 아직 없으면 화면에 「○○년 공휴일 표 없음」이 떠요\n6. 엑셀은 「📄 급여상세 내보내기」 — 화면과 같은 값으로 만들어져요\n7. 4대보험 요율은 근태 화면에서 매년 수정 (급여상세 버튼 아래 요율 칸 — 양식 하단엔 읽기 전용으로 보여요)\n8. 내보낸 엑셀의 회색 칸은 잠겨 있어요 — 흰 칸에만 입력, 잠금 해제는 엑셀 검토 → 시트 보호 해제\n9. 인쇄는 가로 A4로 나와요 (날짜가 31칸이라 세로에는 안 들어가요). 기사 한 명당 한 장씩 나오니까 각자에게 그대로 떼어 주시면 돼요 (4대보험 요율표·임시공휴일은 맨 마지막 장에)\n10. 인쇄본은 한 사람을 위아래 2단(앞 15일 / 나머지)으로 나눠 칸을 넓게 쓰고, 날짜는 「1(목)」처럼 요일까지 나와요 (토 파랑·일 빨강, 임시공휴일은 빨강+공휴)\n11. 사람마다 급여명세서를 카톡으로 보낼 수 있어요 — 아래 「급여명세서 카톡으로 보내기」 참고'},
   {role:'admin', keys:['급여명세서','임금명세서','명세서카톡','급여카톡','지급일','급여공유'], t:'급여명세서 카톡으로 보내기',
    a:'1. 근태 화면 → 「📋 급여상세 보기」 → 사람 이름 칸의 「💬 카톡」을 누르세요 (인쇄·PDF·엑셀에는 이 단추가 안 나와요)\n2. 확인창에 이름·대상월·실지급액이 보이고, 그 아래 「지급일」 칸이 있어요 — 지급일은 반드시 넣어야 보내기가 열려요 (임금명세서 필수 항목이에요)\n3. 한 번 넣으면 그 \'일\'을 기억해서, 다음부터는 대상월 다음 달의 그 날짜가 기본값으로 채워져요 (그 달 말일보다 크면 말일로 맞춰요)\n4. 「💬 카톡으로 보내기」를 누르면 카카오톡이 열려요. 컴퓨터면 「🔗 링크 복사」로 복사해 붙여넣으면 돼요\n5. 카톡 카드에는 이름·대상월·지급일·기관 이름만 보여요 — 금액은 카드에 안 나와요 (단톡방 미리보기에 급여가 비치지 않게 했어요)\n6. 링크를 열면 임금명세서 양식이 나와요 — 성명(기사/직원) · 대상 기간 · 지급일 · 항목별 시간×시급과 금액 · 식대 · 지급 합계 · 공제 내역과 합계 · 실지급액 · 출근일수와 총 근로시간(출퇴근 기록 기준 — 주휴수당·명절휴가비 시간은 빠져요)\n7. 링크는 7일 뒤 자동으로 만료돼요 (급여라서 거래명세서 30일보다 짧게 뒀어요)\n8. 링크에는 그 사람 자료만 담겨요 — 연락처·PIN·차량번호나 다른 사람 급여는 들어가지 않아요 (같은 이름이 둘 이상일 때만 구분용으로 연락처 끝 4자리를 이름 뒤에 붙여요)\n9. 4대보험 공제는 요율 기준 참고 계산이에요 — 실제 고지액과 다를 수 있어요\n10. 이 양식이 법에서 정한 임금명세서 요건을 모두 갖췄는지는 앱이 판단하지 않아요 — 노무사와 한 번 확인하세요'},
   {role:'all', keys:['승인대기','승인','입금','계좌','대기','잠김'], t:'승인 대기 화면이 나와요',
@@ -9319,7 +9346,7 @@ function loadDropoffAt(){ try{ return JSON.parse(localStorage.getItem(dropoffAtK
 function deliveryAtKey(){ try{ return 'tkd_delivery_at_'+getFbOrgId(); }catch(e){ return 'tkd_delivery_at_org'; } }
 function loadDeliveryAt(){ try{ return JSON.parse(localStorage.getItem(deliveryAtKey())||'{}'); }catch(e){ return {}; } }
 function csAtSetLocal(mg){ try{ localStorage.setItem(deliveryAtKey(), JSON.stringify((mg&&mg.deliveryAt)||{})); localStorage.setItem(dropoffAtKey(), JSON.stringify((mg&&mg.dropoffAt)||{})); }catch(e){}
-  saveRouteOrderLocal((mg&&mg.routeOrder)||{}); saveRouteFixLocal((mg&&mg.routeFix)||{}); }   /* ★ 90-I: 직접 정한 순서도 같은 네 자리(동기화·리스너 둘·차량 바뀜)에서 · ★ 90-J 앞·끝 고정도 */
+  saveRouteOrderLocal((mg&&mg.routeOrder)||{}); saveRouteFixLocal((mg&&mg.routeFix)||{}); saveRouteLastLocal((mg&&mg.routeLast)||{}); }   /* ★ 90-I: 직접 정한 순서도 같은 네 자리(동기화·리스너 둘·차량 바뀜)에서 · ★ 90-J 앞·끝 고정도 */
 /* ══ ★★ 90-I(v371 · 사장님 12-09 11:54 「경유지를 고정하거나 순서를 정할 수 있으면」) — 경유지 순서 직접 정하기 ══
    사장님 답: ① 관리자·기사(도우미) 모두 ② ▲▼ 로 전부 손으로 줄 세움 → 그 순서대로 T맵 도착 예정만 다시 셈 ③ 지울 때까지 유지.
    · 저장 자리 = 차량 기록 문서 **`carState/{차량}.routeOrder["코스|요일|구간"] = [id 차례]`** — 기사·도우미가 이미 쓰는
@@ -9384,6 +9411,7 @@ function routeEditSave(){
   var k = 0; full = full.map(function(id){ return act[id] ? _roEdit[k++] : id; });
   all[slot] = full; saveRouteOrderLocal(all);
   _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
+  routeLastSet();                                          /* ★ 90-K */
   try{ saveCarState(); }catch(e){}
   showToast('📌 이 순서로 저장했어요 — 「🔀 도착 예정 셈」을 누르면 이 순서대로 도착 예정을 셈해요');
   renderDrive();
@@ -9395,6 +9423,7 @@ function routeFixSave(){
   saveRouteFixLocal(all);
   var ro = loadRouteOrder(); if(ro[slot]){ delete ro[slot]; saveRouteOrderLocal(ro); }   /* 고정을 저장하면 전체 순서는 지운다 */
   _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
+  routeLastSet();                                          /* ★ 90-K */
   try{ saveCarState(); }catch(e){}
   showToast((_roFix.first || _roFix.last) ? '📌 맨 앞·맨 끝을 고정했어요 — 「🔀 최적화」를 누르면 나머지를 자동으로 정해요' : '고정을 풀었어요');
   renderDrive();
@@ -9404,6 +9433,7 @@ function routeOrderClearAsk(){
   showConfirmModal(function(){
     var all = loadRouteOrder(); delete all[routeOrderSlot()]; saveRouteOrderLocal(all);
     var rf = loadRouteFix(); delete rf[routeOrderSlot()]; saveRouteFixLocal(rf);   /* ★ 90-J: 고정도 */
+    var rl = loadRouteLast(); delete rl[routeOrderSlot()]; saveRouteLastLocal(rl);   /* ★ 90-K: 마지막 결과 차례도 */
     _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
     try{ saveCarState(); }catch(e){}
     showToast('↺ 자동 순서로 돌렸어요'); renderDrive(); try{ liveEta(); }catch(e){}
@@ -9457,6 +9487,25 @@ function liveOrderIds(){
     return routeOrderSort(all).map(function(s){ return String(s.id); });
   }catch(e){ return []; }
 }
+/* ══ ★★ 90-K(v375) — 출발 전 보호자 위치 화면 번호도 「정한 차례」 ══
+   · 관리자·기사가 **최적화하거나 순서·고정을 저장할 때** 그 칸의 결과 차례(아이디만)를 남긴다 —
+     **`carState/{차량}.routeLast["코스|요일|구간"] = { ids:[…], at }`**(90-I/J 와 같은 자리 · 규칙 0줄 · 좌표·이름 0) ·
+     폰 칸 `tkd_route_last_<업체>` = { "차량|코스|요일|구간": {ids, at} }(업체 자료 · 로그아웃은 새로 받기가 거둔다).
+   · 서버(`lib/live-core.js routeLastFor`)는 운행 문서 `carLive.order` 가 **없을 때만** 그날·그 구간·그 아이가 든 칸을 쓴다(7일 넘으면 안 씀) →
+     없으면 종전(도착 예정 → 명단). 빠진 곳 건너뜀 · 새 곳은 끝(90-I 와 같은 규칙 · `stopsView` 그대로).
+   · 「↺ 자동 순서로」는 그 칸도 지운다. */
+function routeLastKey(){ try{ return 'tkd_route_last_'+getFbOrgId(); }catch(e){ return 'tkd_route_last_org'; } }
+function loadRouteLast(){ try{ var o=JSON.parse(localStorage.getItem(routeLastKey())||'{}'); return (o && typeof o==='object' && !Array.isArray(o)) ? o : {}; }catch(e){ return {}; } }
+function saveRouteLastLocal(o){ try{ localStorage.setItem(routeLastKey(), JSON.stringify(o||{})); }catch(e){} }
+/* 지금 칸의 결과 차례를 폰에 적는다(서버로는 부르는 쪽의 saveCarState 가 올린다) · 빈 차례면 그 칸을 지운다 */
+function routeLastSet(){
+  try{
+    var slot = routeOrderSlot(); if(!currentCarId) return;
+    var ids = liveOrderIds(), all = loadRouteLast();
+    if(ids && ids.length) all[slot] = { ids: ids.slice(0, 200), at: Date.now() }; else delete all[slot];
+    saveRouteLastLocal(all);
+  }catch(e){}
+}
 /* 「🔀 최적화」 — 고정이 있을 때. 하나도 안 걸리면(그날 빠짐·끝남) 거짓 → 종전 최적화 그대로.
    T맵 호출: 맨 끝만 = 1(optimize · 가운데 1곳 이하면 sequential 1) · 맨 앞 있음 = 2(optimize + 업체 출발 기준 sequential) · 가운데 1곳 이하 = sequential 1. */
 async function routeFixOptimize(all, active, f){
@@ -9491,6 +9540,7 @@ async function routeFixOptimize(all, active, f){
     }
     var seq = (a ? [a] : []).concat(midOrder, endPt ? [endPt] : []);
     optimizedOrder = seq.concat(noGeo);
+    routeLastSet(); try{ saveCarState(); }catch(e){}      /* ★ 90-K */
     stage = 'eta';
     if(optData && !a){
       etaPlanFromOptimize(optData, mids, endPt);            /* 업체에서 출발한 최적화라 그 시각이 곧 전 구간 */
@@ -10534,6 +10584,7 @@ async function optimizeRoute(){
     /* 서버가 준 경유지 순서 + 마지막에 가장 먼 곳 */
     const order = data.order || [];
     optimizedOrder = (order.length ? order.map(function(i){ return mids[i]; }) : mids).concat([far]);
+    routeLastSet(); try{ saveCarState(); }catch(e){}      /* ★ 90-K: 출발 전 보호자 화면 번호도 이 차례 */
 
     /* ★★ 77-C: 도착 예정은 **지점별 T맵 시간**(서버 `stops`·`endSec`)으로 — v336 까지는 총 시간을
        고르게 나눠(`(i+1)*totalSec/n`) 첫 집이 멀면 수십 분 틀렸다(77-B0 알려 둘 것 ①).

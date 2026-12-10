@@ -60,6 +60,12 @@ async function paint(p, mode, kind, pop, open) {
     const c = wxCoords(); _wx.key = c.key; _wx.data = JSON.parse(body); _wx.at = Date.now(); _wx.open = !!open;
     wxFill();
     await new Promise((r) => setTimeout(r, 450));
+    /* ★ 90-K: 부하가 걸리면 첫 프레임이 450ms 안에 안 올 수 있다 — 캔버스가 있으면 그려질 때까지 2초 더 기다린다(없으면 그대로) */
+    for (let i = 0; i < 40; i++) {
+      const cv0 = document.querySelector('canvas.wx-rain'); if (!cv0 || !cv0.width) break;
+      const d0 = cv0.getContext('2d').getImageData(0, 0, cv0.width, cv0.height).data; let k0 = 0; for (let j = 3; j < d0.length; j += 4) if (d0[j] > 0) { k0++; if (k0 > 50) break; }
+      if (k0 > 50) break; await new Promise((r) => setTimeout(r, 50));
+    }
     const box = document.getElementById(mode === 'admin' ? 'wx-dash' : 'wx-drv-card');
     const cv = box.querySelector('canvas.wx-rain');
     const cs = cv ? getComputedStyle(cv) : null, br = box.getBoundingClientRect();
