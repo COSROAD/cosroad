@@ -158,5 +158,6 @@ run pin90h2.js     node pin90h2.js
 run route90i.mjs   node route90i.mjs
 run route90j.mjs   node route90j.mjs
 run wx89d.js       node wx89d.js
+run wx89d2.js      node wx89d2.js
 echo "────────────────────────────────────────"
-echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 142 · 142 · 0)"
+echo "돈 묶음 $N 개 · 통과 $OK · 문제 $BAD   (기대: 143 · 143 · 0)"
