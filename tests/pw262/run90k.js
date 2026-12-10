@@ -30,6 +30,8 @@ async function open(b, file) {
   const HOL = ['2026-02-17', '2026-09-25', '2026-05-05', '2026-03-02', '2027-02-09', '2027-09-15', '2027-05-05', '2027-05-03'];
   const raw = await A.p.evaluate(({ person, HOL }) => HOL.map((ds) => { const rec = { in: '07:30', out: '20:10' }; return calcPayMinutes(rec, person, ds, false) + '=' + calcWorkMinutes(rec.in, rec.out); }), { person, HOL });
   say(raw.every((x) => { const a = x.split('='); return a[0] === a[1]; }), '★ 법정공휴일 8곳 — 기본 시간 안 쓰고 찍은 그대로(특근)', raw.join(' '));
+  const jh = await A.p.evaluate(({ person }) => { const rec = { in: '07:30', out: '20:10' }; return payIsSpecialDay('2026-07-17') + ' ' + calcPayMinutes(rec, person, '2026-07-17', false) + '=' + calcWorkMinutes(rec.in, rec.out); }, { person });
+  say(/^true (\d+)=\1$/.test(jh), '★ 90-K2: 2026-07-17 제헌절(금) — 특근 · 찍은 그대로', jh);
   const oldRaw = await O.p.evaluate(({ person, HOL }) => HOL.map((ds) => { const rec = { in: '07:30', out: '20:10' }; return calcPayMinutes(rec, person, ds, false) + '=' + calcWorkMinutes(rec.in, rec.out); }), { person, HOL });
   say(oldRaw.some((x) => { const a = x.split('='); return a[0] !== a[1]; }), '  대조 — v374 는 그날을 평일로 셈(기본 시간까지)', oldRaw.slice(0, 3).join(' '));
   /* 평일 무작위 300 — v374 와 같은 값 */
