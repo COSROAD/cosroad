@@ -15,6 +15,8 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 
 function serve() {
   const srv = http.createServer((req, res) => { let q = String(req.url).split('?')[0]; if (q === '/') q = '/home.html';
     /* ★ 89-D(v373): 계절 넷 SVG 층은 89-C 약속 — 봄이 새 그림(층 0)으로 바뀌었으므로 그 칸만 27308b4(v372) 홈으로 잰다 */
+    /* ★ 89-E(v376): 89-C 약속(오늘 날짜 SVG 계절 층)은 겨울이 옛 그림이던 89-D 판까지만 맞다 — 홈 칸은 1097a36(v373) 판으로 잰다 */
+    if (q === '/home_pin.html') { res.writeHead(200, { 'Content-Type': TYPE['.html'] }); return res.end(require('child_process').execSync('git -C ' + COS_ROOT + ' show 1097a36:home.html', { maxBuffer: 1 << 26 })); }
     if (q === '/home_v372.html') { res.writeHead(200, { 'Content-Type': TYPE['.html'] }); return res.end(require('child_process').execSync('git -C ' + COS_ROOT + ' show 27308b4:home.html', { maxBuffer: 1 << 26 })); }
     const f = path.join(COS_ROOT, decodeURIComponent(q));
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f)); });
@@ -76,7 +78,7 @@ const OTHER = { academy: ['거래명세서 작성', '물류'], public: ['거래�
       p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 120)));
       await p.route('**', (r) => (r.request().url().indexOf('http://127.0.0.1:') === 0 ? r.continue() : r.abort()));
       await p.route('https://cosroad.vercel.app/api/weather**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(WX(kind)) }));
-      await p.goto('http://127.0.0.1:' + S0.port + '/home.html', { waitUntil: 'domcontentloaded' });
+      await p.goto('http://127.0.0.1:' + S0.port + '/home_pin.html', { waitUntil: 'domcontentloaded' });
       await p.waitForFunction(() => document.querySelectorAll('#biz .wx-chip').length === 4, {}, { timeout: 8000 }).catch(() => {});
       await wait(p, 500);
       const tag = w + ' ' + kind;
@@ -120,7 +122,7 @@ const OTHER = { academy: ['거래명세서 작성', '물류'], public: ['거래�
     const p = await ctx.newPage();
     await p.route('**', (r) => (r.request().url().indexOf('http://127.0.0.1:') === 0 ? r.continue() : r.abort()));
     await p.route('https://cosroad.vercel.app/api/weather**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(WX('rain')) }));
-    await p.goto('http://127.0.0.1:' + S0.port + '/home.html', { waitUntil: 'domcontentloaded' });
+    await p.goto('http://127.0.0.1:' + S0.port + '/home_pin.html', { waitUntil: 'domcontentloaded' });
     await wait(p, 1500);
     const r = await p.evaluate(() => { const c = document.querySelector('canvas.wx-canvas'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++; return { inked: k, st: window.__cosWx.state() }; });
     say(r && r.inked > 100 && !r.st.running, '★ 동작 줄이기 — 빗줄기 한 장은 그려지고 움직임 0', r && JSON.stringify({ inked: r.inked, running: r.st.running }));

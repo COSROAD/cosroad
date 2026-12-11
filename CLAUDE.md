@@ -544,6 +544,9 @@
       지금 표 = 봄만 `spring_day`(여름·가을·겨울·비·눈은 허브 「탑재 시험 후 결정」 — **그림을 받으면 표에 이름만**) · 시험값 `?hero=spring`·`?season=`(그 탭만) ·
       그림 칸 src 는 그 표 스크립트만 정한다(봄에 옛 그림을 먼저 받지 않게 · noscript 옛 그림) · 새 그림이면 `.hero-art.hero-new` → 89-C SVG 계절 층·창 불빛 0(비·눈 어둡게 한 겹 · 캔버스 그대로) ·
       옛 그림일 때는 v372 와 그림 칸 픽셀 같음(`pw262/run89d.js`).
+    · ★★ **89-E(v376): 홈 배경 여섯 장 모두 탑재** — `HERO` 표 = spring_day · summer_day · autumn_day · winter_day · rain · snow(허브 V0.4 PNG → Lanczos · WebP q82 method 6 · 3200 은 축소 없이) ·
+      옛 그림(legacy-1600.jpg)은 noscript 에만 남는다 · `__cosWx.preview(계절, 날씨)` 는 **계절만** 정하고 그림은 실제 흐름(`applyFor` — 비·소나기·진눈깨비 → rain · 눈 → snow · 그 밖 → 계절)과 같은 규칙 ·
+      주소 `?hero=` 는 그대로 이긴다 · 묶음 `pw262/run89e.js` · 89-D 약속 묶음 `run89d.js` 는 홈을 1097a36 판에 고정.
     · ★★ 89-D: **날씨 그림 7종** `img/wx/{sun,cloud_sun,cloud,rain,shower,snow,sleet}.webp`(128px 투명) — 꼴 → 파일 표 한 벌(앱 `WX_ICON_FILE`·`wxIconHtml` = 홈 `WXF`·`ico` · 묶음이 맞댄다) ·
       alt = 뜻 글자 · width/height 로 자리 고정 · 그림이 안 열리면 이모지(`data-e` · onerror) · 서버 `ICON`(이모지)은 그대로.
     · ★★ **89-D2(v374): 앱 비 효과 = 캔버스**(시안 `COSROAD_비효과_시안_V0.1`) — `wxFxHtml(kind, pop)` 한 벌(현황 줄·기사 카드) · 기울어진 빗줄기 3겹 원근 + 가까운 겹만 바닥 물튀김 ·
@@ -1323,7 +1326,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **144** · 에뮬레이터 **35** · 크롬 **99**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **144** · 에뮬레이터 **35** · 크롬 **100**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).

@@ -31,14 +31,28 @@ async function home(b, url, w, kind, opt) {
   const p = await ctx.newPage(); p.__errs = []; p.__img = {};
   p.on('pageerror', (e) => p.__errs.push(String(e && e.message).slice(0, 140)));
   p.on('response', async (r) => { const u = r.url(); if (/img\/(hero|wx)\//.test(u)) { try { p.__img[u.replace(/^.*img\//, '')] = (await r.body()).length; } catch (e) {} } });
-  await p.route('**', (r) => (r.request().url().startsWith('file://') ? r.continue() : r.abort()));
+  await p.route('**', (r) => {
+    const u = r.request().url();
+    if (!u.startsWith('file://')) return r.abort();
+    /* ★ 89-E: 고정한 홈(pin_run89d_home.html)은 tests/pw262 에 있어 img/ 가 저장소 뿌리에 없다 → 그 요청만 뿌리 img/ 로 */
+    const m = u.match(/\/tests\/pw262\/(img\/.*)$/);
+    if (m) { const f = COS_ROOT + '/' + decodeURIComponent(m[1]); return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: /\.jpg$/.test(f) ? 'image/jpeg' : 'image/webp', body: fs.readFileSync(f) }) : r.abort(); }
+    return r.continue();
+  });
   await p.route('https://cosroad.vercel.app/api/weather**', (r) => (kind ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: wxBody(kind) }) : r.abort()));
   if (opt.breakIcon) await p.route('**/img/wx/**', (r) => r.abort());
   await p.goto(url, { waitUntil: 'load' });
   await p.waitForTimeout(kind ? 1400 : 900);
   p.__ctx = ctx; return p;
 }
-const H = (q) => 'file:///' + COS_ROOT + '/home.html' + (q || '');
+/* ★ 89-E(v376): 이 묶음은 89-D 회차 약속(봄만 새 그림 · 그 밖은 옛 그림)이다 — 89-E 가 다섯 장을 더 넣었으므로
+   홈은 **1097a36(v373) 판**에 못 박는다(그림 경로만 저장소 뿌리로 바꿔 끼움 · 그림 파일은 그대로 있다).
+   COS_SRC_NEW_REF='' 면 작업트리를 본다. 89-E 의 새 꼴은 run89e.js 가 잰다. */
+const PIN89D = ('COS_SRC_NEW_REF' in process.env) ? process.env.COS_SRC_NEW_REF : '1097a36';
+const HOMEPIN = __dirname.replace(/\\/g, '/') + '/pin_run89d_home.html';
+if (PIN89D) fs.writeFileSync(HOMEPIN, cp.execSync('git -C ' + COS_ROOT + ' show ' + PIN89D + ':home.html', { maxBuffer: 1 << 26 }).toString()
+);   /* 그림은 아래 home() 의 그물이 저장소 img/ 에서 준다(경로 글자는 그대로) */
+const H = (q) => 'file:///' + (PIN89D ? HOMEPIN : COS_ROOT + '/home.html') + (q || '');
 const heroInfo = (p) => p.evaluate(() => {
   const art = document.querySelector('.hero-art'), img = document.getElementById('hero-img') || art.querySelector('img');
   const r = art.getBoundingClientRect(), bd = art.querySelector('.wx-hero'), br = bd && bd.getBoundingClientRect();

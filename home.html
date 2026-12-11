@@ -268,11 +268,12 @@
 <script>
 /* ══ ★★ 89-D(v373 · 허브 12-10 00:26 · Owner 12-10 승인): 홈 맨 위 그림 — **계절·날씨 → 그림 표 한 벌** ══
    · 그림이 있는 칸만 새 그림(img/hero/<이름>-800|1600|3200.webp) · 없으면 **옛 그림**(img/hero/legacy-1600.jpg — 전에 base64 로 박혀 있던 그 바이트).
-   · 허브가 그림을 더 주면 **이 표에 이름만** 넣는다(여름·가을·겨울·비·눈은 「탑재 시험 후 결정」).
-   · 탑재 시험: 주소에 `?hero=spring`(또는 `?season=spring`) — 그 탭만 · 저장 0. `__cosWx.preview(계절, 날씨)` 도 이 표를 따른다.
+   · 허브가 그림을 더 주면 **이 표에 이름만** 넣는다(여름·가을·겨울·비·눈은 89-E 탑재(V0.4)).
+   · 탑재 시험: 주소에 `?hero=spring`(또는 `?season=spring`) — 그 탭만 · 저장 0. `__cosWx.preview(계절, 날씨)` 도 이 표를 따른다
+     (★ 89-E: preview 는 계절만 정하고 그림은 실제 흐름과 같은 규칙 — 비·소나기·진눈깨비 → rain · 눈 → snow · 그 밖 → 계절 그림).
    · 새 그림이면 .hero-art 에 `hero-new` — 89-C SVG 계절 층·창 불빛은 끈다(그림에 이미 있다) · 비·눈 캔버스는 그대로. */
 window.__cosHero=(function(){
-  var HERO={ spring:'spring_day', summer:null, autumn:null, winter:null, rain:null, snow:null };
+  var HERO={ spring:'spring_day', summer:'summer_day', autumn:'autumn_day', winter:'winter_day', rain:'rain', snow:'snow' };
   var W=[800,1600,3200];
   function season(d){ var m=(d||new Date()).getMonth()+1; return (m>=3&&m<=5)?'spring':(m>=6&&m<=8)?'summer':(m>=9&&m<=11)?'autumn':'winter'; }
   var force=''; try{ var q=new URLSearchParams(location.search); force=String(q.get('hero')||q.get('season')||'').toLowerCase(); if(!(force in HERO)) force=''; }catch(e){}
@@ -1209,7 +1210,7 @@ document.addEventListener('DOMContentLoaded', ensureHelperBtn);
   }
   window.__cosWx={ season:season, seasonPaint:seasonPaint, paint:paint, load:load, set:function(d){ _data=d; paint(); }, fx:fx,
     /* 시안·묶음용 — 계절·날씨를 정해 그린다(서버 0) */
-    preview:function(sn, kind){ _forceSeason=sn; try{ window.__cosHero.setForce(sn); }catch(e){} seasonPaint(new Date()); fx(kind); }, state:function(){ return { season:_scene.season, kind:_scene.kind, running:!!_rain.raf, parts:_rain.parts.length, hero:(window.__cosHero && window.__cosHero.current()) || 'legacy' }; } };
+    preview:function(sn, kind){ _forceSeason=sn; seasonPaint(new Date()); fx(kind); },   /* ★ 89-E: 그림을 계절로 고정하지 않는다(applyFor 가 날씨까지 본다) · 주소 ?hero= 는 그대로 이긴다 */ state:function(){ return { season:_scene.season, kind:_scene.kind, running:!!_rain.raf, parts:_rain.parts.length, hero:(window.__cosHero && window.__cosHero.current()) || 'legacy' }; } };
   function start(){ seasonPaint(new Date()); setTimeout(load, 600); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
