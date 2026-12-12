@@ -69,6 +69,23 @@
   .tk-small{font-size:.8rem;color:#667085;line-height:1.6;margin:4px 0;}
   .tk-warn{font-size:.85rem;font-weight:700;color:#B54708;background:#FFFAEB;border:1px solid #FEC84B;border-radius:8px;padding:6px 10px;margin:6px 0;}
   .tk-map{width:100%;height:56vh;max-height:420px;min-height:220px;border-radius:12px;border:1px solid #EAECF0;margin:8px 0;background:#F9FAFB;}
+  /* ★ 90-L: 카카오T 「안심공유」 꼴 — 위 큰 지도(화면 높이 약 58%) + 아래 카드 */
+  .tk-mapwrap{position:relative;margin:0 0 10px;}
+  .tk-mapwrap .tk-map{height:58vh;max-height:none;min-height:260px;margin:0;}
+  .tk-fit{position:absolute;right:10px;bottom:10px;z-index:3;border:1px solid #D0D5DD;background:#fff;color:#344054;border-radius:18px;padding:6px 12px;font-size:.8rem;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.18);cursor:pointer;}
+  .tk-card{background:#fff;border:1px solid #EAECF0;border-radius:16px;padding:14px 16px;box-shadow:0 1px 6px rgba(16,24,40,.06);}
+  .tk-tag{display:inline-block;font-size:.75rem;font-weight:800;color:#1D4ED8;background:#EFF4FF;border-radius:10px;padding:2px 9px;margin-bottom:4px;}
+  .tk-min{font-size:1.45rem;line-height:1.35;margin:6px 0 2px;}
+  .tk-sub{margin:0 0 6px;}
+  .tk-who{font-size:.9rem;color:#475467;margin:2px 0;}
+  .tk-rows{border-top:1px solid #F2F4F7;margin-top:10px;padding-top:8px;}
+  .tk-row{display:flex;align-items:baseline;gap:8px;font-size:.95rem;line-height:1.7;color:#344054;}
+  .tk-rk{flex:none;color:#667085;font-size:.85rem;}
+  .tk-rv{min-width:0;font-weight:700;}
+  .tk-dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;}
+  .tk-dot-s{background:#12B76A;} .tk-dot-e{background:#1D4ED8;}
+  .tk-pin{color:#fff;font-size:13px;font-weight:800;border-radius:12px;padding:3px 9px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);}
+  .tk-pin-e{background:#1D4ED8;} .tk-pin-s{background:#12B76A;}
   .tk-call{display:block;text-align:center;margin:14px 0 2px;padding:13px;border-radius:12px;background:#12B76A;color:#fff;font-size:1rem;font-weight:800;text-decoration:none;}
   /* ★ 77-G: 경유 순서 번호 · 우리 지점 · 끝난 지점 · 🚐(지도 위 · 이름·주소 글 0) */
   .tk-order{font-weight:700;}
@@ -92,6 +109,10 @@
     body[data-kind="track"] .tk-big b{color:#B692F6;}
     body[data-kind="track"] .tk-ok{color:#47CD89;}
     body[data-kind="track"] .tk-map{border-color:#344054;background:#344054;}
+    body[data-kind="track"] .tk-card{background:#1D2939;border-color:#344054;}
+    body[data-kind="track"] .tk-row, body[data-kind="track"] .tk-who{color:#D0D5DD;}
+    body[data-kind="track"] .tk-rows{border-top-color:#344054;}
+    body[data-kind="track"] .tk-fit{background:#1D2939;color:#F2F4F7;border-color:#475467;}
   }
   @media print{
     body{background:white;padding:0;}

@@ -734,7 +734,7 @@ if('serviceWorker' in navigator){
 }
 // ── 앱 버전 자동 갱신 ──
 // 새 버전 배포 시: 아래 APP_VERSION 숫자를 +1, version.json의 version도 같은 숫자로 올림
-const APP_VERSION = 376;
+const APP_VERSION = 377;
 /* ★ 80-E2: 배포 기준일(KST) — 날짜 없는 옛 꺼짐(학원·공공)은 이 날 「뒤」부터 켠다(`rideRollover`).
    ★ 여기(글 맨 위)에 두는 까닭: `let members=loadMembers()` 가 **로그인 전 맨 위에서** 돌아 `rideRollover` 를
      부른다 — 아래쪽에 `var` 로 두면 그때는 아직 `undefined` 라 판정이 조용히 빠진다. */
@@ -9410,7 +9410,7 @@ function routeEditSave(){
   /* 빠진 곳·완료한 곳은 **제 자리 그대로** · 지금 고른 곳들만 그 자리들에 새 차례로 */
   var k = 0; full = full.map(function(id){ return act[id] ? _roEdit[k++] : id; });
   all[slot] = full; saveRouteOrderLocal(all);
-  _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
+  _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {}; _routeGeo = {};
   routeLastSet();                                          /* ★ 90-K */
   try{ saveCarState(); }catch(e){}
   showToast('📌 이 순서로 저장했어요 — 「🔀 도착 예정 셈」을 누르면 이 순서대로 도착 예정을 셈해요');
@@ -9422,7 +9422,7 @@ function routeFixSave(){
   if(_roFix.first || _roFix.last) all[slot] = { first: _roFix.first || '', last: _roFix.last || '' }; else delete all[slot];
   saveRouteFixLocal(all);
   var ro = loadRouteOrder(); if(ro[slot]){ delete ro[slot]; saveRouteOrderLocal(ro); }   /* 고정을 저장하면 전체 순서는 지운다 */
-  _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
+  _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {}; _routeGeo = {};
   routeLastSet();                                          /* ★ 90-K */
   try{ saveCarState(); }catch(e){}
   showToast((_roFix.first || _roFix.last) ? '📌 맨 앞·맨 끝을 고정했어요 — 「🔀 최적화」를 누르면 나머지를 자동으로 정해요' : '고정을 풀었어요');
@@ -9433,7 +9433,8 @@ function routeOrderClearAsk(){
   showConfirmModal(function(){
     var all = loadRouteOrder(); delete all[routeOrderSlot()]; saveRouteOrderLocal(all);
     var rf = loadRouteFix(); delete rf[routeOrderSlot()]; saveRouteFixLocal(rf);   /* ★ 90-J: 고정도 */
-    var rl = loadRouteLast(); delete rl[routeOrderSlot()]; saveRouteLastLocal(rl);   /* ★ 90-K: 마지막 결과 차례도 */
+    var rl = loadRouteLast(); delete rl[routeOrderSlot()]; saveRouteLastLocal(rl);   /* ★ 90-K: 마지막 결과 차례도(★ 90-L 선도 같은 칸이라 함께 지워진다) */
+    _routeGeo = {};
     _roEdit = null; optimizedOrder = null; _etaPlan = null; etaMap = {};
     try{ saveCarState(); }catch(e){}
     showToast('↺ 자동 순서로 돌렸어요'); renderDrive(); try{ liveEta(); }catch(e){}
@@ -9497,12 +9498,36 @@ function liveOrderIds(){
 function routeLastKey(){ try{ return 'tkd_route_last_'+getFbOrgId(); }catch(e){ return 'tkd_route_last_org'; } }
 function loadRouteLast(){ try{ var o=JSON.parse(localStorage.getItem(routeLastKey())||'{}'); return (o && typeof o==='object' && !Array.isArray(o)) ? o : {}; }catch(e){ return {}; } }
 function saveRouteLastLocal(o){ try{ localStorage.setItem(routeLastKey(), JSON.stringify(o||{})); }catch(e){} }
+/* ★★ 90-L(v377): 티맵 응답의 **구간별 도로 선**(서버 rc-quick `geo` — 이미 받은 응답 · 추가 호출 0)을 «회원» 아이디에 붙여 둔다 ·
+   선 하나 = 그 곳으로 **들어가는** 길(앞 곳 또는 출발지에서) · 다음 최적화·순서 저장·↺ 때 새로 비운다(화면 메모리 · 기기·서버 저장은 routeLast.geo 로만) */
+var _routeGeo = {};
+function routeGeoTake(data, vias, endItem){
+  try{
+    (data && Array.isArray(data.geo) ? data.geo : []).forEach(function(g){
+      var it = (Number(g.i) === -1) ? endItem : (vias || [])[Number(g.i)];
+      if(it && it.id != null && typeof g.line === 'string' && g.line) _routeGeo[String(it.id)] = g.line;
+    });
+  }catch(e){}
+}
+var ROUTE_GEO_KEEP_MS = 7 * 24 * 3600 * 1000, ROUTE_GEO_MAX_CH = 300000;   /* 차량 하나의 선 글자 상한(문서 1MB 안 · 가장 오래된 칸부터 선만 뺀다) */
 /* 지금 칸의 결과 차례를 폰에 적는다(서버로는 부르는 쪽의 saveCarState 가 올린다) · 빈 차례면 그 칸을 지운다 */
 function routeLastSet(){
   try{
     var slot = routeOrderSlot(); if(!currentCarId) return;
     var ids = liveOrderIds(), all = loadRouteLast();
-    if(ids && ids.length) all[slot] = { ids: ids.slice(0, 200), at: Date.now() }; else delete all[slot];
+    if(ids && ids.length){
+      var e = { ids: ids.slice(0, 200), at: Date.now() };
+      var geo = e.ids.map(function(id){ return _routeGeo[String(id)] || ''; });
+      if(geo.some(function(g){ return !!g; })) e.geo = geo;      /* ★ 90-L: ids 와 같은 차례 · 선이 하나도 없으면 칸 0(종전 꼴) */
+      all[slot] = e;
+    } else delete all[slot];
+    /* ★ 90-L: 같은 차량의 선 — 7일 넘은 칸은 선만 빼고 · 합이 상한을 넘으면 오래된 칸부터 선만 뺀다(차례 ids 는 남긴다) */
+    var pre = String(currentCarId) + '|', now = Date.now();
+    var mine = Object.keys(all).filter(function(k){ return k.indexOf(pre) === 0 && all[k] && Array.isArray(all[k].geo); });
+    mine.forEach(function(k){ if(now - Number(all[k].at || 0) > ROUTE_GEO_KEEP_MS) delete all[k].geo; });
+    mine = mine.filter(function(k){ return Array.isArray(all[k].geo); }).sort(function(a, b){ return Number(all[a].at || 0) - Number(all[b].at || 0); });
+    var ch = function(){ return mine.reduce(function(t, k){ return t + (Array.isArray(all[k].geo) ? all[k].geo.join('').length : 0); }, 0); };
+    for(var n = 0; n < mine.length && ch() > ROUTE_GEO_MAX_CH; n++){ if(mine[n] !== slot) delete all[mine[n]].geo; }
     saveRouteLastLocal(all);
   }catch(e){}
 }
@@ -9540,6 +9565,8 @@ async function routeFixOptimize(all, active, f){
     }
     var seq = (a ? [a] : []).concat(midOrder, endPt ? [endPt] : []);
     optimizedOrder = seq.concat(noGeo);
+    _routeGeo = {};
+    if(optData && !a) routeGeoTake(optData, mids, endPt);  /* ★ 90-L: 업체에서 출발한 최적화 — 그 선이 곧 전 구간 */
     routeLastSet(); try{ saveCarState(); }catch(e){}      /* ★ 90-K */
     stage = 'eta';
     if(optData && !a){
@@ -9549,6 +9576,7 @@ async function routeFixOptimize(all, active, f){
       var sd = await post({ action:'sequential', sx: orgSettings.destLon, sy: orgSettings.destLat, sname: orgSettings.destName+'(출발)',
         ex: last.lon, ey: last.lat, ename: last.name, vias: vias.map(function(s){ return { name:s.name, lat:s.lat, lon:s.lon }; }) });
       etaPlanFromOptimize(sd, vias, last);
+      routeGeoTake(sd, vias, last); routeLastSet(); try{ saveCarState(); }catch(e){}   /* ★ 90-L: 업체 출발 다중 경유지 선 */
     }
     etaRecalc();
     renderDrive();
@@ -10584,6 +10612,7 @@ async function optimizeRoute(){
     /* 서버가 준 경유지 순서 + 마지막에 가장 먼 곳 */
     const order = data.order || [];
     optimizedOrder = (order.length ? order.map(function(i){ return mids[i]; }) : mids).concat([far]);
+    _routeGeo = {}; routeGeoTake(data, mids, far);        /* ★ 90-L: 구간별 도로 선 */
     routeLastSet(); try{ saveCarState(); }catch(e){}      /* ★ 90-K: 출발 전 보호자 화면 번호도 이 차례 */
 
     /* ★★ 77-C: 도착 예정은 **지점별 T맵 시간**(서버 `stops`·`endSec`)으로 — v336 까지는 총 시간을
@@ -10618,6 +10647,7 @@ async function routeSeqEta(all, active){
     if(!data || !data.ok) throw new Error((data && data.message) || 'T맵 응답 없음');
     optimizedOrder = all.slice();          /* 정한 차례 그대로(위치 없는 곳도 제자리에 · 도착 예정만 없음) */
     etaPlanFromOptimize(data, mids, far);
+    _routeGeo = {}; routeGeoTake(data, mids, far); routeLastSet(); try{ saveCarState(); }catch(e){}   /* ★ 90-L: 정한 순서의 도로 선 */
     etaRecalc();
     renderDrive();
     showStatus('✅ 정한 순서대로 도착 예정을 셈했어요 (T맵 실시간 교통 반영)','success');

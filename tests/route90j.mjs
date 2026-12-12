@@ -202,7 +202,8 @@ console.log(NL + '════ ④ 서버 — 위치 화면 번호');
 console.log(NL + '════ ⑤ 소스 약속');
 {
   ck('★ 규칙 ' + BASE + ' 과 같음', LF(fs.readFileSync(COS_ROOT + '/firestore.rules', 'utf8')) === gshow(BASE, 'firestore.rules'), true);
-  ck('  rc-quick 0줄(sequential·optimize 그대로 씀)', LF(fs.readFileSync(COS_ROOT + '/api/rc-quick.js', 'utf8')) === gshow(BASE, 'api/rc-quick.js'), true);
+  /* ★ 90-L(v377): rc-quick 에 도로 선(geo)을 더했다 — 이 칸은 90-J 회차 약속이라 그 커밋 판으로 잰다 */
+  ck('  rc-quick 0줄(sequential·optimize 그대로 씀)', (THIS_REF ? gshow(THIS_REF, 'api/rc-quick.js') : LF(fs.readFileSync(COS_ROOT + '/api/rc-quick.js', 'utf8'))) === gshow(BASE, 'api/rc-quick.js'), true);
   const envs = (s) => Array.from(new Set(s.match(/process\.env\.[A-Z_]+/g) || [])).sort().join(',');
   ck('  새 env 0(live.js · live-core)', envs(LF(fs.readFileSync(COS_ROOT + '/api/live.js', 'utf8')) + LF(fs.readFileSync(COS_ROOT + '/lib/live-core.js', 'utf8'))) === envs(gshow(BASE, 'api/live.js') + gshow(BASE, 'lib/live-core.js')), true);
   ck('  api 함수 14', fs.readdirSync(COS_ROOT + '/api').filter((f) => /\.js$/.test(f)).length, 14);

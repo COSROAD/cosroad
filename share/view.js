@@ -324,7 +324,7 @@ function carSrc(biz){ const s = CAR_SVG[String(biz || '')]; return s ? 'data:ima
 function carGlyph(biz){ const u = carSrc(biz); return u ? '<img class="tk-car-mini" src="' + u + '" alt="">' : '🚐'; }
 function wordOf(j){ return BIZ_WORD[String(j.biz||'') + ':' + String(j.leg||'')] || LEG_WORD[j.leg] || LEG_WORD.pick; }
 let _tk = { token: '', timer: null, stopped: false, last: null, fails: 0, map: null, mapTried: false, carMk: null, placeMk: null,
-            path: [], line: null, stopOv: [], route: null, carAt: null, anim: 0 };   /* ★ 77-G2: 노선 선 · 미끄러짐 */   /* ★ 77-G: 선(열려 있는 동안 받은 점만 · 서버·기기 저장 0) · 경유 번호 */
+            path: [], line: null, stopOv: [], route: null, carAt: null, anim: 0, road: null, tagOv: [] };   /* ★ 77-G2: 노선 선 · 미끄러짐 */   /* ★ 77-G: 선(열려 있는 동안 받은 점만 · 서버·기기 저장 0) · 경유 번호 */
 /* ★★ 77-G: 경유 순서 — 「N곳 중 K번째 · 앞에 M곳 남음」 · 번호는 원 숫자 · 이름·주소 0 */
 const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 function circ(n){ return (n >= 1 && n <= 20) ? CIRC.charAt(n - 1) : String(n); }
@@ -346,6 +346,29 @@ function orderHtml(j, w){
        + ' · 앞에 <b>'+esc(String(j.ahead || 0))+'곳</b> 남음</div>';
 }
 
+/* ★★ 90-L(v377): 카카오T 「안심공유」 꼴 — 위 큰 지도(도로 따라 「차 → 우리 지점」 실선 · 「도착」 말풍선) + 아래 카드(「N분 이내에 도착해요」).
+   도로 선 = 서버 view 의 `route`(polyline 6자리 · 서버 lib/live-core.js lineEncode 와 같은 꼴 — 묶음이 두 벌을 맞댄다) · 없으면 종전 점선.
+   기사 이름·차량번호 0(「업체 · 1호차」만 — 사장님 12-11 21:43 ①). */
+function lineDecode(str){
+  const s = String(str || ''), out = []; let i = 0, la = 0, lo = 0;
+  const one = () => { let r = 0, sh = 0, b; do { if (i >= s.length) return null; b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); return (r & 1) ? ~(r >> 1) : (r >> 1); };
+  while (i < s.length) { const a = one(), b = one(); if (a === null || b === null) break; la += a; lo += b; out.push([la / 1e6, lo / 1e6]); }
+  return out;
+}
+function minText(j){
+  const m = (j.minLeft === null || j.minLeft === undefined || j.minLeft === '') ? null : Number(j.minLeft);
+  if(m === null || !isFinite(m)) return '도착 예정 정보가 아직 없어요';
+  if(m < 0) return '잠시 후 도착해요';
+  if(m <= 1) return '곧 도착해요';
+  return m + '분 이내에 도착해요';
+}
+function cardRows(j, w){
+  const st = String(j.startLabel || '');
+  return '<div class="tk-rows">'
+    + (st ? '<div class="tk-row"><i class="tk-dot tk-dot-s"></i><span class="tk-rk">출발</span><span class="tk-rv">'+esc(st)+'</span></div>' : '')
+    + '<div class="tk-row"><i class="tk-dot tk-dot-e"></i><span class="tk-rk">도착</span><span class="tk-rv">'+esc(j.place ? (j.place.label || '등록된 장소') : (w.place + ' 위치 정보 없음'))+'</span></div>'
+    + '</div>';
+}
 function hm(ms){ const d = new Date(Number(ms)||0); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function agoText(ms){
   const m = Math.max(0, Math.round((Date.now() - Number(ms||0)) / 60000));
@@ -398,11 +421,13 @@ function telHtml(j){
 /* 화면 틀은 **한 번만** 만든다 — 지도 칸(#tk-map)이 다시 그리기에 지워지지 않게(지도는 하나 · 점만 옮긴다) */
 function trackShell(){
   if(document.getElementById('tk-map')) return;
-  _tk.map = null; _tk.carMk = null; _tk.placeMk = null; _tk.line = null; _tk.stopOv = []; _tk.route = null; _tk.carAt = null;
+  _tk.map = null; _tk.carMk = null; _tk.placeMk = null; _tk.line = null; _tk.stopOv = []; _tk.route = null; _tk.carAt = null; _tk.road = null; _tk.tagOv = [];
+  /* ★ 90-L: 위 큰 지도 + 아래 카드(카카오T 꼴) · 「⌖ 전체 보기」 = 처음 맞춤으로 다시 */
   root.innerHTML = '<div class="doc tk" role="status" aria-live="polite">'
-    + '<div id="tk-top"></div><div id="tk-mid"></div>'
-    + '<div class="tk-map" id="tk-map" role="img" aria-label="차량과 도착 지점 지도"></div>'
-    + '<div id="tk-bot"></div></div>';
+    + '<div class="tk-mapwrap" id="tk-mapwrap"><div class="tk-map" id="tk-map" role="img" aria-label="차량과 도착 지점 지도"></div>'
+    + '<button type="button" class="tk-fit" id="tk-fit" aria-label="전체 보기">⌖ 전체 보기</button></div>'
+    + '<div class="tk-card"><div id="tk-top"></div><div id="tk-mid"></div><div id="tk-bot"></div></div></div>';
+  const fb = document.getElementById('tk-fit'); if(fb) fb.onclick = function(){ trackFit(true); };
 }
 function renderTrack(j, offline){
   const w = wordOf(j);
@@ -424,26 +449,38 @@ function renderTrack(j, offline){
     mid = '<div class="tk-big tk-paused">⏸ 잠시 위치를 볼 수 없어요</div>'
         + '<div class="tk-small">기사님이 위치 공유를 잠시 멈췄어요 — 다시 켜지면 여기에 저절로 보여요.</div>' + eta2 + orderHtml(j, w);
   } else {
-    const eta = j.eta ? '<div class="tk-big">'+esc(w.what)+' 예정 <b>'+esc(j.eta)+'</b></div>'
-                      : '<div class="tk-small">도착 예정 정보가 아직 없어요</div>';
-    const where = (j.state === 'live' && j.car)
-      ? '<div class="tk-line">'+carGlyph(j.biz)+' 마지막 위치 <b>'+esc(agoText(j.car.at))+'</b></div>'
-      : '<div class="tk-line">'+carGlyph(j.biz)+' 차량이 아직 위치를 보내지 않았어요</div>';
-    mid = eta + where + orderHtml(j, w);
+    /* ★ 90-L: 큰 글씨 「N분 이내에 도착해요」 · 작은 줄 「14:09 도착 예정 · 마지막 위치 5분 전」 */
+    const sub = [];
+    if(j.eta) sub.push(esc(j.eta)+' 도착 예정');
+    if(j.state === 'live' && j.car) sub.push(carGlyph(j.biz)+' 마지막 위치 '+esc(agoText(j.car.at)));
+    else sub.push(carGlyph(j.biz)+' 차량이 아직 위치를 보내지 않았어요');
+    mid = '<div class="tk-big tk-min">'+esc(minText(j))+'</div>'
+        + '<div class="tk-small tk-sub">'+sub.join(' · ')+'</div>' + orderHtml(j, w);
   }
-  const place = j.place
-    ? '<div class="tk-line">📍 '+esc(w.place)+': '+esc(j.place.label || '등록된 장소')+'</div>'
-    : '<div class="tk-line">📍 '+esc(w.place)+' 위치 정보 없음</div>';
+  const live = (j.state === 'wait' || j.state === 'live' || j.state === 'paused');
   trackShell();
   document.getElementById('tk-top').innerHTML =
-      '<div class="org">'+esc(j.orgName || '')+(j.carName ? ' · '+esc(j.carName) : '')+'</div>'
-    + '<h1>'+esc(j.name ? j.name + w.sfx + ' ' : '')+esc(w.what)+'</h1>'
+      '<span class="tk-tag">'+esc(w.what)+'</span>'
+    + '<div class="org">'+esc(j.orgName || '')+(j.carName ? ' · '+esc(j.carName) : '')+'</div>'
+    + (j.name ? '<div class="tk-who">'+esc(j.name + w.sfx)+'</div>' : '')
     + (offline ? '<div class="tk-warn">연결이 끊겼어요 — 다시 시도 중</div>' : '');
   document.getElementById('tk-mid').innerHTML = mid;
-  document.getElementById('tk-bot').innerHTML = place + telHtml(j);
-  const box = document.getElementById('tk-map');
-  if(j.state === 'wait' || j.state === 'live' || j.state === 'paused') trackMap(j);
-  else if(box) box.style.display = 'none';
+  document.getElementById('tk-bot').innerHTML = (live ? cardRows(j, w) : '') + telHtml(j);
+  const box = document.getElementById('tk-map'), wrap = document.getElementById('tk-mapwrap');
+  if(live){ if(wrap) wrap.style.display = ''; trackMap(j); }
+  else { if(box) box.style.display = 'none'; if(wrap) wrap.style.display = 'none'; }
+}
+/* ★ 90-L: 처음 한 번 **차 + 우리 지점 + 남은 선**이 다 들어오게 · 그 뒤 15초마다 다시 맞추지 않음 · 「⌖ 전체 보기」 로만 다시 */
+function trackFit(force){
+  const K = window.kakao && window.kakao.maps; const j = _tk.last;
+  if(!(K && _tk.map && j) || (_tk.fitted && !force)) return;
+  const bd = new K.LatLngBounds(); let n = 0;
+  const add = function(la, lo){ if(isFinite(la) && isFinite(lo)){ bd.extend(new K.LatLng(la, lo)); n++; } };
+  if(j.place) add(j.place.lat, j.place.lon);
+  if(j.state === 'live' && j.car) add(j.car.lat, j.car.lon);
+  (_tk.roadPts || []).forEach(function(p){ add(p[0], p[1]); });
+  if(n >= 2){ _tk.map.setBounds(bd); _tk.fitted = true; }
+  else if(n === 1 && force){ _tk.map.setCenter(j.place ? new K.LatLng(j.place.lat, j.place.lon) : new K.LatLng(j.car.lat, j.car.lon)); }
 }
 /* 카카오 지도 — **이 화면에서만** SDK 를 부른다 · 지도는 하나 · 15초마다 차량 점만 옮긴다 ·
    못 띄우면 지도 칸을 숨기고 글로만(지점·도착 예정·전화). */
@@ -485,9 +522,27 @@ function trackMap(j){
         _tk.stopOv.push(new K.CustomOverlay({ map: _tk.map, position: new K.LatLng(st.lat, st.lon), content: el, yAnchor: 0.5, zIndex: st.me ? 3 : 2 }));
       });
     }
+    /* ★★ 90-L: 도로 따라 그린 「차 → 우리 지점」 **진한 실선**(서버 route) — 있으면 직선 점선·지나간 선은 안 그린다 */
+    const roadPts = j.route ? lineDecode(j.route) : [];
+    _tk.roadPts = roadPts;
+    const hasRoad = roadPts.length >= 2 && !!K.Polyline;
+    if(hasRoad){
+      const rp2 = roadPts.map(function(p){ return new K.LatLng(p[0], p[1]); });
+      if(!_tk.road) _tk.road = new K.Polyline({ map: _tk.map, path: rp2, strokeWeight: 7, strokeColor: '#1D4ED8', strokeOpacity: 0.9, strokeStyle: 'solid', zIndex: 2 });
+      else { _tk.road.setPath(rp2); _tk.road.setMap(_tk.map); }
+    } else if(_tk.road){ _tk.road.setMap(null); }
+    /* 「도착」 말풍선(우리 지점) · 출발 전이면 선 첫 점에 「출발」 꼬리표 */
+    _tk.tagOv.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); _tk.tagOv = [];
+    if(K.CustomOverlay){
+      const tag = function(la, lo, cls, txt){ const el = document.createElement('div'); el.className = 'tk-pin ' + cls; el.textContent = txt;
+        _tk.tagOv.push(new K.CustomOverlay({ map: _tk.map, position: new K.LatLng(la, lo), content: el, yAnchor: 1.6, zIndex: 6 })); };
+      if(j.place) tag(j.place.lat, j.place.lon, 'tk-pin-e', '도착');
+      if(hasRoad && !(j.state === 'live' && j.car)) tag(roadPts[0][0], roadPts[0][1], 'tk-pin-s', '출발');
+    }
     /* ★★ 77-G2(사장님 12-04 ⑤): 그날 그 차 **전체 노선 선** — 들르는 곳을 번호 차례(①②③…)대로 잇는다 ·
-       점은 서버가 준 번호·좌표뿐(이름·주소 0) · 아래에 깔고(점선) 지나간 선·🚐 가 그 위 */
-    if(hasStops && K.Polyline){
+       점은 서버가 준 번호·좌표뿐(이름·주소 0) · 아래에 깔고(점선) 지나간 선·🚐 가 그 위 · ★ 90-L: 도로 선이 있으면 감춘다 */
+    if(hasRoad){ if(_tk.route) _tk.route.setMap(null); }
+    else if(hasStops && K.Polyline){
       const rp = j.stops.slice().sort(function(a, b){ return a.n - b.n; }).map(function(st){ return new K.LatLng(st.lat, st.lon); });
       if(rp.length >= 2){
         if(!_tk.route) _tk.route = new K.Polyline({ map: _tk.map, path: rp, strokeWeight: 4, strokeColor: '#7C3AED', strokeOpacity: 0.55, strokeStyle: 'shortdash', zIndex: 1 });
@@ -501,7 +556,7 @@ function trackMap(j){
         const c = { lat: Number(j.car.lat), lon: Number(j.car.lon), at: Number(j.car.at), acc: j.car.acc };
         if(pathOk(prev, c)) _tk.path.push(c);
       }
-      if(_tk.path.length >= 2 && K.Polyline){
+      if(_tk.path.length >= 2 && K.Polyline && !hasRoad){
         const pts = _tk.path.map(function(p){ return new K.LatLng(p.lat, p.lon); });
         if(!_tk.line) _tk.line = new K.Polyline({ map: _tk.map, path: pts, strokeWeight: 5, strokeColor: '#1A6BFF', strokeOpacity: 0.75, strokeStyle: 'solid' });
         else _tk.line.setPath(pts);
@@ -525,8 +580,9 @@ function trackMap(j){
         carGlide(K, _tk.carAt, to);
       }
     } else if(_tk.carMk){ _tk.carMk.setMap(null); }
-    /* 확대는 **둘을 함께 담게** — 차량 점이 처음 생길 때 한 번(15초마다 다시 맞추지 않는다) */
-    if(cl && pl && !_tk.fitted){ const bd = new K.LatLngBounds(); bd.extend(pl); bd.extend(cl); _tk.map.setBounds(bd); _tk.fitted = true; }
+    if(hasRoad && _tk.line){ _tk.line.setMap(null); }
+    /* 확대 — ★ 90-L: 처음 한 번 차 + 우리 지점 + 남은 선 전부(trackFit) · 15초마다 다시 맞추지 않는다 */
+    trackFit(false);
   }catch(e){ _tk.mapFailed = true; box.style.display = 'none'; }
 }
 /* ★ 77-G2: 두 점 사이 거리(m) · 방향(도 · 북 0 · 동 90) */

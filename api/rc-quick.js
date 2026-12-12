@@ -13,6 +13,7 @@ const TMAP = (process.env.RC_TMAP_KEY || process.env.TMAP_KEY || '').trim();
    창구를 지운 것과 **같은 꼴**). 숫자·까닭은 `lib/rate-limit.js` 에 모아 두었다.
    ★ **CORS `'*'` 는 그대로 둔다** — 바로 아래 쪽지대로 카톡 인앱 브라우저 때문이다. */
 import { rlGuard } from '../lib/rate-limit.js';
+import { lineEncode, lineCap, LINE_MAX_PTS, LINE_TOL_M } from '../lib/live-core.js';   /* ★ 90-L: 도로 선 한 벌 */
 
 export default async function handler(req, res) {
   /* 카카오톡 인앱 브라우저는 origin을 다르게 보내 허용목록 방식이 CORS로 막힌다.
@@ -235,14 +236,38 @@ export default async function handler(req, res) {
         });
       }
 
-      return res.status(200).json({
+      /* ★★ 90-L: **도로 선(LineString)** — 공식 문서 「경유지 순서 최적화」·「다중 경유지 안내」 Response 예시에서 Point 마다 뒤에
+         geometry.type = LineString · properties(index·viaPointId·pointType)가 **그 지점으로 들어가는 선**이다(B1 = 출발→1번째 … E = 도착지로).
+         구간별로 모아(같은 지점 여러 줄이면 잇는다) 함께 줄이고(전체 1,500점 이하) polyline 6자리로 보낸다.
+         geo: [{ i: 원래 경유지 번호 · 도착지는 -1, line }] (방문 순서) · LineString 이 없으면 칸 자체가 없다(종전 응답 그대로). */
+      const segMap = {}, segOrd = [];
+      (j.features || []).forEach(function (f) {
+        if (!f || !f.geometry || f.geometry.type !== 'LineString' || !f.properties || !Array.isArray(f.geometry.coordinates)) return;
+        const q = f.properties, pt = String(q.pointType || ''), id = String(q.viaPointId === undefined ? '' : q.viaPointId);
+        let key = null;
+        if (pt === 'E') key = -1;
+        else if (/^B/.test(pt) && /^[0-9]+$/.test(id)) { const n = Number(id) - 1; if (n >= 0 && n < vias.length) key = n; }
+        if (key === null) return;
+        const pts = f.geometry.coordinates.filter(function (c) { return Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]); })
+          .map(function (c) { return [Number(c[1]), Number(c[0])]; });
+        if (!pts.length) return;
+        if (!segMap[key]) { segMap[key] = []; segOrd.push({ key: key, idx: Number(q.index || 0) }); }
+        segMap[key] = segMap[key].concat(pts);
+      });
+      segOrd.sort(function (a, b) { return a.idx - b.idx; });
+      const capped = lineCap(segOrd.map(function (x) { return segMap[x.key]; }), LINE_MAX_PTS, LINE_TOL_M);
+      const geo = segOrd.map(function (x, n) { return { i: x.key, line: lineEncode(capped[n]) }; }).filter(function (g) { return g.line; });
+
+      const body = {
         ok: true,
         order: order,                           // 경유지 최적 순서 (원래 배열 번호)
         timeSec: Number(p.totalTime) || 0,
         distanceM: Number(p.totalDistance) || 0,
         stops: stops,                           // ★ 77-C 더함: 경유지별 출발부터 주행 초(방문 순서)
         endSec: endSec                          // ★ 77-C 더함: 도착지까지 주행 초(없으면 null)
-      });
+      };
+      if (geo.length) body.geo = geo;           // ★ 90-L 더함: 구간별 도로 선(없으면 칸 0 — 로드잡이 받는 칸 그대로)
+      return res.status(200).json(body);
     }
 
     /* ── 좌표 -> 주소 (내 위치) ── */

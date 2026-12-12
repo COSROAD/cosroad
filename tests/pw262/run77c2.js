@@ -111,12 +111,16 @@ const summary = (p, leg) => p.evaluate((leg) => {
   return it.map((e) => e.querySelector('.summary-num').textContent.trim() + ' ' + e.querySelector('.summary-label').textContent.trim()).join(' · ');
 }, leg || null);
 
+const PIN77C2 = ('COS_SRC_NEW_REF' in process.env) ? process.env.COS_SRC_NEW_REF : '5fb81a1';
 const TYPE = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 function serve() {
   const hits = [];
   const srv = http.createServer((req, res) => {
     const u = String(req.url || '/'); hits.push(u);
     let q = u.split('?')[0]; if (q === '/') q = '/index.html';
+    /* ★ 90-L(v377): 위치 화면이 카카오T 「안심공유」 꼴(위 큰 지도 + 아래 카드)로 바뀌었다 — 이 묶음은 77-C2 낱말·지도 약속이라
+       화면 글(share/view.js·view.css)은 **90-L 직전 판(5fb81a1)** 으로 낸다 · COS_SRC_NEW_REF='' 면 작업트리 */
+    if (PIN77C2 && (q === '/share/view.js' || q === '/share/view.css')) { res.writeHead(200, { 'Content-Type': TYPE[path.extname(q)] }); return res.end(cp.execSync('git -C ' + COS_ROOT + ' show ' + PIN77C2 + ':' + q.slice(1), { maxBuffer: 1 << 26 })); }
     let f = path.join(COS_ROOT, q);
     if (!fs.existsSync(f) && fs.existsSync(f + '.html')) f = f + '.html';
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('404'); }

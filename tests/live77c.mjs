@@ -181,7 +181,8 @@ const runDoc = (org, car) => S.docs['carLive/' + org + '_' + car];
 /* ════════════════════════════════════════════════════════════════════ */
 import vm from 'vm';
 const KEYS_BASE = 'car,doneAt,eta,leg,name,ok,orgName,carName,place,state';
-const keysOf = (o) => Object.keys(o || {}).sort().join(',');
+/* ★ 90-L(v377): view 에 minLeft·route·startLabel 세 칸을 더했다(안심공유 꼴) — 이 묶음은 77-C 의 B-2 칸 약속이라 그 셋은 빼고 센다 */
+const keysOf = (o) => Object.keys(o || {}).filter((k) => ['minLeft', 'route', 'startLabel'].indexOf(k) < 0).sort().join(',');
 /* ★ 77-C2: B-2 에 `biz` 한 칸 — wait·live·done·ended 에 있고 **expired 에는 없다** */
 /* ★ 77-G: wait·live 에는 경유 지점 칸 넷(stops·myN·total·ahead)이 더 붙는다 — 이름·주소·아이디 0 은 live77g 가 잰다 */
 const withTel = KEYS_BASE.split(',').concat(['driverTel', 'biz', 'stops', 'myN', 'total', 'ahead']).sort().join(',');

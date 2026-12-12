@@ -371,6 +371,13 @@
       폰 칸 `tkd_route_last_<업체>` · 차량 기록 한 벌에 routeOrder·routeFix 와 나란히 · ↺ 가 지움 · `routeLastSet`) · 서버 `LV.routeLastFor`(그날 요일 · 그 구간 pick→pickup·drop→dropoff·depart→go ·
       그 아이가 든 칸 · 7일 안 · 가장 새것) — view 가 **이미 읽는 carState 문서**에서 고른다(읽기 추가 0 · api/live.js 0줄) · 운행 문서 `carLive.order` 가 있으면 그것이 먼저 · 비었으면 routeLast ·
       없으면 종전(도착 예정 → 명단) · 묶음 `live90k.mjs` · `pw262/run90k.js`.
+    ★★ **90-L(v377 · 사장님 12-11 21:43): 위치 화면 = 카카오T 「안심공유」 꼴 · 도로 선은 티맵이 이미 주는 것만(추가 호출 0)** —
+      rc-quick optimize·sequential 응답의 **LineString**(공식 문서 Response 예시 — Point 뒤 같은 index·viaPointId·pointType 의 선 = 그 지점으로 들어가는 길)을
+      구간별로 모아 줄이고(Douglas-Peucker 15m → 전체 1,500점 이하까지 1.5배씩) polyline 6자리로 `geo:[{i, line}]`(도착 -1 · 없으면 칸 0 · 로드잡 칸 그대로) ·
+      앱 `routeGeoTake` → `routeLast[칸].geo`(ids 와 같은 차례 · 7일 넘은 칸·차량당 글자 30만 넘으면 오래된 칸부터 선만 뺌) ·
+      서버 `LV.routeCut` — 지금 차례 = 그 칸 ids 일 때만 · 끝난 구간 건너뜀 · 차 위치부터(300m 넘게 벗어나면 '') · 우리 다음 구간 0 · 멈춤이면 0 ·
+      view 에 `route`·`minLeft`(올림 · 지나면 음수)·`startLabel`(orgDriver.destName → 토큰 문서) · 읽기 추가 0 · 도로 선 한 벌 `lineEncode/lineDecode/lineSimplify/lineCap`(화면 `share/view.js lineDecode` 와 맞댐) ·
+      화면 = 위 큰 지도(58vh · 진한 실선 · 「도착」·출발 전 「출발」 말풍선 · 처음 한 번 맞춤 · 「⌖ 전체 보기」) + 아래 카드(꼬리표 · 「N분 이내에 도착해요」 · 「업체 · 1호차」 · ● 출발/● 도착) · 묶음 `live90l.mjs`·`pw262/run90l.js`.
     앱 도착 예정은 `etaPlanFromOptimize`·`etaRecalc` 한 벌 · 기준 = 「출발 알림」 누른 때(`_departAt`) → 없으면 코스 출발 ·
     칸이 없으면 **고르게 나누지 않고** 「도착 예정 정보 없음」.
   - `helper-chat.js` 코스 AI(Anthropic Messages · `claude-haiku-4-5`) — ★★ **88-A(v356): 실패를 조용히 삼키지 않는다**
@@ -1326,7 +1333,7 @@ C. **오류 수정**: 오류 원문(로그·스크린샷) 확보가 먼저다. �
   **새 회차 묶음도 거기에** 넣고 돌림판(`tests/runall275.sh`
   ·`tests/rulestest/runall41.sh`·`tests/pw262/runall41.sh`)에 **적는다.**
   · **돌지 않는 묶음은 통과도 실패도 아니다** — 회귀를 돌릴 때 **돌림판 끝줄의 「돈 묶음 수」를
-    먼저 본다**(기대: 스텁 **144** · 에뮬레이터 **35** · 크롬 **100**). 통과율부터 보지 말 것.
+    먼저 본다**(기대: 스텁 **145** · 에뮬레이터 **35** · 크롬 **101**). 통과율부터 보지 말 것.
   · **묶음이 아닌 것은 돌림판에 적지 않는다** — 공용 헬퍼(`env246`·`detect`·`qa252`·`drvenv`·`thisref`
     ·`sendenv`·`otpenv`·`env261`) · 측정 도구(`pw262/run262.js`) · 씨앗 자료.
     통과 문구를 내지 않는 것은 묶음이 아니다(41에서 「문제 1건」으로 잡혔다).
